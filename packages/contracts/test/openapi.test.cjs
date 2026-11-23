@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { checkOpenApi, generateOpenApi } = require('../scripts/openapi.cjs');
 
-test('OpenAPI validates, is deterministic and identifies planned auth routes', async () => {
+test('OpenAPI validates, is deterministic and identifies auth routes', async () => {
   const document = await checkOpenApi();
   assert.deepEqual(document, generateOpenApi());
   assert.equal(document.openapi, '3.1.0');
@@ -57,8 +57,11 @@ test('OpenAPI validates, is deterministic and identifies planned auth routes', a
     ['/api/v1/me', 'get', 200, [401, 503]],
   ]) {
     const operation = document.paths[path][method];
-    assert.match(operation.description, /PLANNED/);
-    for (const status of [success, ...errors])
+    assert.match(operation.description, /X-Frame-Client/);
+    assert.match(operation.description, /fresh independent sessions/);
+    assert.match(operation.description, /without revoking prior sessions/);
+    assert.match(operation.description, /fixed seven days/);
+    for (const status of [success, ...errors, 500])
       assert.equal(
         operation.responses[status].headers['Cache-Control'].schema.const,
         'private, no-store',
@@ -67,6 +70,11 @@ test('OpenAPI validates, is deterministic and identifies planned auth routes', a
       assert.equal(operation.responses[success].content, undefined);
     if (method === 'post') assert.ok(operation.requestBody.required);
   }
+  assert.equal(
+    document.paths['/api/v1/auth/login'].post.responses[409],
+    undefined,
+  );
+  assert.ok(document.paths['/api/v1/auth/register'].post.responses[409]);
   assert.deepEqual(document.paths['/api/v1/me'].get.security, [
     { SessionCookie: [] },
   ]);

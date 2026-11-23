@@ -108,7 +108,7 @@ export const authResponseSchema = z.strictObject({ user: publicUserSchema });
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type AuthResponse = z.infer<typeof authResponseSchema>;
-// Descriptors are planned A2 routes, not evidence that controllers exist.
+// Authentication route descriptors shared by API and clients.
 export const authContracts = {
   register: {
     method: 'post',

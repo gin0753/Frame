@@ -207,3 +207,11 @@ Verification: pnpm run contracts:test; pnpm run api:test; pnpm run openapi:check
 ## Stage 6.1A A1 authentication foundation
 
 The Session schema and planned auth contracts are specified in [ADR-002](../../docs/decisions/adr-002-authentication-and-ingress.md). A1 does not implement auth routes, password hashing, sessions or cookie behavior. Migration deployment must precede A2 code; never edit the foundation migration. Removing the new table on rollback invalidates all sessions, so coordinate application rollback and backup first. Production ingress, throttling, email verification/recovery and cleanup gates remain open.
+
+## Stage 6.1A A2 authentication
+
+Auth endpoints use opaque seven-day sessions and Argon2id (19 MiB, two iterations, parallelism one), with at most four active password operations per process. Set `FRAME_WEB_ORIGIN` to the exact browser origin and `FRAME_AUTH_COOKIE_MODE=secure` for HTTPS production. Production requires a database configuration. Local HTTP defaults to `http://localhost:3000` and `local` cookie mode; the local mode only permits loopback origins. Unsafe auth requests require exact Origin, JSON and `X-Frame-Client: web`. The production cookie is `__Host-frame_session`; local HTTP uses `frame_session`.
+
+Every successful login or registration creates a fresh session. Existing sessions remain active until expiry or explicit revocation, including after account switching. Logout revokes only the session presented by that request. Explicit session-management and account-security controls remain future work.
+
+Login and registration are limited to five requests per minute per direct socket address and endpoint, in process memory. Forwarded headers are not trusted. Behind an ingress clients may share an address, and limits are not shared across replicas: production use remains blocked until trusted client attribution, distributed limits, ingress and cookie behavior are verified. Email verification, recovery and expired-session cleanup remain release prerequisites. Duplicate registration returns 409 and exposes account existence.

@@ -27,9 +27,8 @@ function generateOpenApi() {
   registry.registerComponent('securitySchemes', 'SessionCookie', {
     type: 'apiKey',
     in: 'cookie',
-    name: 'frame_session',
-    description:
-      'Planned opaque session cookie; endpoints are not implemented in A1.',
+    name: '__Host-frame_session',
+    description: 'Opaque session cookie; local HTTP uses frame_session.',
   });
   registry.register('RequestId', apiErrorSchema.shape.error.shape.requestId);
   const cache = {
@@ -159,7 +158,7 @@ function generateOpenApi() {
         ? {}
         : { content: { 'application/json': { schema: authUser } } }),
     };
-    for (const status of statuses) {
+    for (const status of [...statuses, 500]) {
       const codes = {
         400: 'VALIDATION_ERROR',
         401: 'UNAUTHENTICATED',
@@ -167,9 +166,10 @@ function generateOpenApi() {
         409: 'CONFLICT',
         429: 'RATE_LIMITED',
         503: 'HTTP_ERROR',
+        500: 'INTERNAL_ERROR',
       };
       responses[status] = {
-        ...errorResponse(`Planned error: ${codes[status]}.`),
+        ...errorResponse(`Error: ${codes[status]}.`),
         headers: {
           ...privateHeaders,
           'X-Request-Id': {
@@ -183,7 +183,7 @@ function generateOpenApi() {
       path: contract.path,
       operationId: contract.operationId,
       description:
-        'PLANNED: A1 defines this contract only; no authentication endpoint is implemented. Unsafe browser requests require exact Origin and CSRF protection.',
+        'Unsafe browser requests require exact Origin, application/json and X-Frame-Client: web. Cookie-backed authentication uses private, no-store responses. Successful login and registration create fresh independent sessions without revoking prior sessions. Logout revokes only the session presented in its cookie. Sessions expire after a fixed seven days.',
       ...(name === 'me' ? { security: [{ SessionCookie: [] }] } : {}),
       ...('request' in contract
         ? {

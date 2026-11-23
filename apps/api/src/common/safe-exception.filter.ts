@@ -4,7 +4,7 @@ import {
   ExceptionFilter,
   HttpException,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { STATUS_CODES } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { apiErrorSchema } from '@frame/contracts';
@@ -30,10 +30,18 @@ export class SafeExceptionFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const body = safeError(error);
     const requestId = `req_${randomUUID()}`;
+    const request = host.switchToHttp().getRequest<Request>();
+    // Express accepts case and trailing-slash aliases; use the registered route.
+    const path =
+      typeof request.route?.path === 'string'
+        ? request.route.path
+        : request.path.toLowerCase().replace(/\/+$/, '');
+    const privateRoute =
+      path === '/api/v1/me' || path.startsWith('/api/v1/auth/');
     host
       .switchToHttp()
       .getResponse<Response>()
-      .set('Cache-Control', 'no-store')
+      .set('Cache-Control', privateRoute ? 'private, no-store' : 'no-store')
       .set('X-Request-Id', requestId)
       .status(body.statusCode)
       .json(

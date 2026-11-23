@@ -1,0 +1,32 @@
+﻿import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import type { Request } from 'express';
+import { AuthConfig } from './auth.config';
+import { AuthService } from './auth.service';
+
+export type AuthenticatedRequest = Request & {
+  frameUser?: { id: string; email: string; displayName: string };
+};
+export function sessionCookie(
+  request: Request,
+  name: string,
+): string | undefined {
+  const matches = (request.headers.cookie ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith(`${name}=`));
+  return matches.length === 1 ? matches[0].slice(name.length + 1) : undefined;
+}
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(
+    private readonly auth: AuthService,
+    private readonly config: AuthConfig,
+  ) {}
+  async canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    request.frameUser = await this.auth.current(
+      sessionCookie(request, this.config.cookie),
+    );
+    return true;
+  }
+}
