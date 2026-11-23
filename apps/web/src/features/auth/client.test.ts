@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { authClient, AuthError } from './client';
+
+const user = {
+  id: '11111111-1111-4111-8111-111111111111',
+  email: 'a@example.com',
+  displayName: 'A',
+};
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('browser auth transport', () => {
+  it('uses relative same-origin requests, normalized contracts, and no token storage', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ user }))
+      .mockResolvedValueOnce(Response.json({ user }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ user }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(
+      await authClient.login({ email: ' A@EXAMPLE.COM ', password: ' pass ' }),
+    ).toEqual({ user });
+    expect(
+      await authClient.register({
+        email: 'a@example.com',
+        password: 'twelve chars!',
+        displayName: ' A ',
+      }),
+    ).toEqual({ user });
+    expect(await authClient.me()).toEqual({ user });
+    await authClient.logout();
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      '/api/v1/auth/login',
+      '/api/v1/auth/register',
+      '/api/v1/me',
+      '/api/v1/auth/logout',
+    ]);
+    for (const [, options] of fetchMock.mock.calls) {
+      expect(options.credentials).toBe('same-origin');
+      expect(options.cache).toBe('no-store');
+      expect(options.redirect).toBe('error');
+      if (options.method === 'POST')
+        expect(options.headers).toEqual({
+          'Content-Type': 'application/json',
+          'X-Frame-Client': 'web',
+        });
+    }
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      email: 'a@example.com',
+      password: ' pass ',
+    });
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({});
+    expect(JSON.stringify(user)).not.toMatch(/token|password/i);
+  });
+  it.each([
+    [401, 'unauthenticated'],
+    [409, 'conflict'],
+    [429, 'rate-limited'],
+    [500, 'server'],
+    [503, 'unavailable'],
+  ])('maps %s without leaking server data', async (status, kind) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('secret', { status })),
+    );
+    try {
+      await authClient.me();
+      throw new Error('expected failure');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AuthError);
+      expect((error as AuthError).kind).toBe(kind);
+      expect(JSON.stringify(error)).not.toContain('secret');
+    }
+  });
+  it('retains client field issues and rejects invalid responses and network errors', async () => {
+    await expect(
+      authClient.login({ email: 'invalid', password: '' }),
+    ).rejects.toMatchObject({
+      kind: 'validation',
+      validation: {
+        issues: expect.arrayContaining([
+          expect.objectContaining({ path: ['email'] }),
+        ]),
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json({ user, token: 'secret' })),
+    );
+    await expect(authClient.me()).rejects.toMatchObject({ kind: 'server' });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('secret')));
+    await expect(authClient.me()).rejects.toMatchObject({
+      kind: 'unavailable',
+      message: 'Authentication request failed.',
+    });
+  });
+});
