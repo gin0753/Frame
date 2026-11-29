@@ -3,6 +3,7 @@
   ExecutionContext,
   ForbiddenException,
   HttpException,
+  Inject,
   Injectable,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -17,8 +18,8 @@ export class MutationGuard implements CanActivate {
     { count: number; until: number }
   >();
   constructor(
-    private readonly config: AuthConfig,
-    private readonly reflector: Reflector,
+    @Inject(AuthConfig) private readonly config: AuthConfig,
+    @Inject(Reflector) private readonly reflector: Reflector,
   ) {}
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();

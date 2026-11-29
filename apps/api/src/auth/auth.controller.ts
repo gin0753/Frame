@@ -4,6 +4,7 @@
   Get,
   Header,
   HttpCode,
+  Inject,
   Post,
   Req,
   Res,
@@ -32,8 +33,8 @@ import {
 @Controller()
 export class AuthController {
   constructor(
-    private readonly auth: AuthService,
-    private readonly config: AuthConfig,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(AuthConfig) private readonly config: AuthConfig,
   ) {}
   private cookie(response: Response, token: string) {
     response.cookie(this.config.cookie, token, {

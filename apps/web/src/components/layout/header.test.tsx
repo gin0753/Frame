@@ -1,7 +1,23 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AuthState } from '@/features/auth/provider';
 import { Header } from './header';
+const auth = vi.hoisted(() => ({
+  state: { status: 'unauthenticated' } as AuthState,
+  logout: vi.fn(),
+  revalidate: vi.fn(),
+}));
+vi.mock('@/features/auth/provider', () => ({ useAuth: () => auth }));
+const accountUser = {
+  id: 'account-a',
+  displayName: 'Film Fan',
+  email: 'fan@example.com',
+};
+beforeEach(() => {
+  auth.state = { status: 'unauthenticated' };
+});
+afterEach(() => vi.resetAllMocks());
 it('opens an accessible mobile navigation and dismisses it with Escape', async () => {
   const user = userEvent.setup();
   render(<Header />);
@@ -32,11 +48,12 @@ it.each(['Films', 'Collections'])(
     expect(trigger).toHaveFocus();
   },
 );
-it('enables Search while keeping accounts unavailable without visible SOON labels', () => {
+it('enables Search and client-side Sign in without visible SOON labels', () => {
   render(<Header />);
-  expect(
-    screen.getByRole('button', { name: 'Account — coming soon' }),
-  ).toBeDisabled();
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    '/login',
+  );
   const search = screen.getByRole('link', { name: 'Search' });
   expect(search).toHaveAttribute('href', '/search');
   expect(screen.queryByText('SOON')).not.toBeInTheDocument();
@@ -90,4 +107,145 @@ it('marks Discover current in desktop and mobile navigation', async () => {
   ).toHaveAttribute('aria-current', 'page');
   await user.keyboard('{Escape}');
   expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveFocus();
+});
+
+it('opens the account menu by keyboard and restores focus on Escape', async () => {
+  auth.state = { status: 'authenticated', user: accountUser };
+  const user = userEvent.setup();
+  render(<Header />);
+  const trigger = screen.getByRole('button', { name: 'Open account menu' });
+  trigger.focus();
+  await user.keyboard('{Enter}');
+  expect(screen.getByRole('menu')).toBeInTheDocument();
+  expect(screen.getByText(accountUser.email)).toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});
+
+it('prevents duplicate logout and renders Sign in after confirmed provider success', async () => {
+  auth.state = { status: 'authenticated', user: accountUser };
+  let finish!: () => void;
+  auth.logout.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const { rerender } = render(<Header context="detail" />);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open account menu' }),
+  );
+  const item = screen.getByRole('menuitem', { name: 'Log out' });
+  fireEvent.click(item);
+  fireEvent.click(item);
+  expect(auth.logout).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('status')).toHaveTextContent('Logging out');
+  expect(
+    screen.queryByRole('link', { name: 'Sign in' }),
+  ).not.toBeInTheDocument();
+  await act(async () => {
+    auth.state = { status: 'unauthenticated' };
+    finish();
+  });
+  rerender(<Header context="detail" />);
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    '/login',
+  );
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+});
+
+it('keeps the account and shows a recoverable logout error on failure', async () => {
+  auth.state = { status: 'authenticated', user: accountUser };
+  auth.logout.mockRejectedValue(new Error('private server detail'));
+  render(<Header />);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open account menu' }),
+  );
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'We could not log you out. Please try again.',
+  );
+  expect(screen.getByRole('menuitem', { name: 'Log out' })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect(
+    screen.queryByRole('link', { name: 'Sign in' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText('private server detail')).not.toBeInTheDocument();
+});
+
+it('distinguishes provider loading and unavailability from signed out', async () => {
+  auth.state = { status: 'loading' };
+  const { rerender } = render(<Header />);
+  expect(
+    screen.getByRole('button', { name: 'Checking account' }),
+  ).toBeDisabled();
+  expect(
+    screen.queryByRole('link', { name: 'Sign in' }),
+  ).not.toBeInTheDocument();
+  auth.state = { status: 'unavailable' };
+  rerender(<Header />);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Retry account connection' }),
+  );
+  expect(auth.revalidate).toHaveBeenCalledTimes(1);
+  expect(
+    screen.queryByRole('link', { name: 'Sign in' }),
+  ).not.toBeInTheDocument();
+});
+
+it('updates account identity and removes stale logout errors when the user changes', async () => {
+  auth.state = { status: 'authenticated', user: accountUser };
+  auth.logout.mockRejectedValue(new Error());
+  const { rerender } = render(<Header />);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open account menu' }),
+  );
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+  await screen.findByRole('alert');
+  auth.state = {
+    status: 'authenticated',
+    user: {
+      ...accountUser,
+      id: 'account-b',
+      displayName: 'New Fan',
+      email: 'new@example.com',
+    },
+  };
+  rerender(<Header />);
+  expect(screen.getByText('new@example.com')).toBeInTheDocument();
+  expect(screen.queryByText(accountUser.email)).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('provides Sign in inside the existing mobile navigation', async () => {
+  render(<Header />);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open navigation' }),
+  );
+  const dialog = screen.getByRole('dialog');
+  const link = within(dialog).getByRole('link', { name: 'Sign in' });
+  expect(link).toHaveAttribute('href', '/login');
+  await userEvent.click(link);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('provides authenticated identity and logout inside the mobile navigation', async () => {
+  auth.state = { status: 'authenticated', user: accountUser };
+  auth.logout.mockRejectedValue(new Error());
+  render(<Header />);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open navigation' }),
+  );
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText(accountUser.displayName)).toBeInTheDocument();
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Log out' }),
+  );
+  expect(auth.logout).toHaveBeenCalledTimes(1);
+  expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
 });

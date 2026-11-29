@@ -1,5 +1,6 @@
 ﻿import {
   ConflictException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   ServiceUnavailableException,
@@ -28,7 +29,7 @@ function digest(token: string | undefined): string | undefined {
 export class AuthService {
   private running = 0;
   private dummy?: Promise<string>;
-  constructor(private readonly db: DatabaseService) {}
+  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
   private async password<T>(work: () => Promise<T>): Promise<T> {
     if (this.running >= 4) throw new ServiceUnavailableException();
     this.running++;

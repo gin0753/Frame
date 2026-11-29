@@ -1,7 +1,12 @@
 'use client';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Menu, X, Search, UserRound } from 'lucide-react';
+import { Menu, X, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DesktopAccount,
+  MobileAccount,
+  useHeaderAccount,
+} from './header-account';
 
 const links = [
   { href: '/discover', label: 'Discover' },
@@ -14,6 +19,7 @@ export function Header({
 }: {
   context?: 'home' | 'search' | 'discover' | 'detail';
 }) {
+  const account = useHeaderAccount();
   const searchPage = context === 'search';
   const secondary = context !== 'home';
   const home = secondary ? '/' : '';
@@ -47,7 +53,9 @@ export function Header({
           <Button
             variant="header"
             size="icon"
-            className={searchPage ? 'text-primary' : undefined}
+            className={
+              searchPage ? 'header-search text-primary' : 'header-search'
+            }
             asChild
           >
             <a
@@ -58,16 +66,7 @@ export function Header({
               <Search aria-hidden="true" />
             </a>
           </Button>
-          <Button
-            variant="header"
-            size="icon"
-            className="hidden md:inline-flex"
-            disabled
-            aria-label="Account — coming soon"
-            title="Accounts are not available yet"
-          >
-            <UserRound aria-hidden="true" />
-          </Button>
+          <DesktopAccount account={account} />
           <Dialog.Root>
             <Dialog.Trigger asChild>
               <Button
@@ -125,9 +124,7 @@ export function Header({
                     </a>
                   </Dialog.Close>
                 </nav>
-                <p className="mobile-account-note">
-                  Accounts are not available yet.
-                </p>
+                <MobileAccount account={account} />
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>

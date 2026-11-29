@@ -1,0 +1,240 @@
+'use client';
+
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import * as Dialog from '@radix-ui/react-dialog';
+import { LogOut, UserRound } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/features/auth/provider';
+import styles from './header-account.module.css';
+
+export function useHeaderAccount() {
+  const { state, logout, revalidate } = useAuth();
+  const [pending, setPending] = useState<'logout' | 'retry' | null>(null);
+  const [failure, setFailure] = useState<{
+    userId: string;
+    message: string;
+  } | null>(null);
+  const busy = useRef(false);
+  const mounted = useRef(false);
+  const focusSignIn = useRef(false);
+  const desktopSignInRef = useRef<HTMLAnchorElement>(null);
+  const mobileSignInRef = useRef<HTMLAnchorElement>(null);
+  const recoveryRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (state.status === 'unauthenticated' && !pending && focusSignIn.current) {
+      focusSignIn.current = false;
+      (mobileSignInRef.current ?? desktopSignInRef.current)?.focus();
+    }
+  }, [state.status, pending]);
+  const signOut = async () => {
+    if (busy.current || state.status !== 'authenticated') return;
+    busy.current = true;
+    setPending('logout');
+    setFailure(null);
+    try {
+      await logout();
+      focusSignIn.current = true;
+    } catch {
+      if (mounted.current)
+        setFailure({
+          userId: state.user.id,
+          message: 'We could not log you out. Please try again.',
+        });
+    } finally {
+      busy.current = false;
+      if (mounted.current) setPending(null);
+    }
+  };
+  const retry = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setPending('retry');
+    try {
+      await revalidate();
+    } finally {
+      busy.current = false;
+      if (mounted.current) setPending(null);
+    }
+  };
+  const error =
+    failure &&
+    state.status === 'authenticated' &&
+    failure.userId === state.user.id
+      ? failure.message
+      : null;
+  return {
+    state,
+    pending,
+    error,
+    signOut,
+    retry,
+    desktopSignInRef,
+    mobileSignInRef,
+    recoveryRef,
+  };
+}
+type Account = ReturnType<typeof useHeaderAccount>;
+
+export function DesktopAccount({ account }: { account: Account }) {
+  const { state, pending, error, desktopSignInRef, recoveryRef } = account;
+  return (
+    <div className={styles.desktop}>
+      {state.status === 'unauthenticated' ? (
+        <Button variant="header" size="icon" asChild>
+          <Link href="/login" aria-label="Sign in" ref={desktopSignInRef}>
+            <UserRound aria-hidden="true" />
+          </Link>
+        </Button>
+      ) : state.status === 'authenticated' ? (
+        <DropdownMenu.Root modal={false}>
+          <DropdownMenu.Trigger asChild>
+            <Button variant="header" size="icon" aria-label="Open account menu">
+              <UserRound aria-hidden="true" />
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              className={styles.menu}
+              aria-label="Account"
+              align="end"
+              sideOffset={10}
+              onCloseAutoFocus={(event) => {
+                const destination =
+                  desktopSignInRef.current ?? recoveryRef.current;
+                if (destination) {
+                  event.preventDefault();
+                  destination.focus();
+                }
+              }}
+            >
+              <DropdownMenu.Label className={styles.identity}>
+                <span>{state.user.displayName}</span>
+                <span>{state.user.email}</span>
+              </DropdownMenu.Label>
+              <DropdownMenu.Separator className={styles.separator} />
+              <DropdownMenu.Item
+                className={styles.item}
+                disabled={pending !== null}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  void account.signOut();
+                }}
+              >
+                <LogOut aria-hidden="true" />
+                {pending === 'logout' ? 'Logging out…' : 'Log out'}
+              </DropdownMenu.Item>
+              {pending === 'logout' && (
+                <p className={styles.feedback} role="status">
+                  Logging out…
+                </p>
+              )}
+              {error && (
+                <p className={styles.feedback} role="alert">
+                  {error}
+                </p>
+              )}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      ) : (
+        <>
+          <Button
+            ref={recoveryRef}
+            variant="header"
+            size="icon"
+            disabled={state.status === 'loading' || pending !== null}
+            aria-label={
+              state.status === 'loading' || pending
+                ? 'Checking account'
+                : 'Retry account connection'
+            }
+            title={
+              state.status === 'unavailable'
+                ? 'Account connection unavailable. Try again.'
+                : 'Checking your account'
+            }
+            onClick={() => void account.retry()}
+          >
+            <UserRound aria-hidden="true" />
+          </Button>
+          {state.status === 'unavailable' && (
+            <span className="sr-only" role="status">
+              Account connection unavailable. Try again.
+            </span>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function MobileAccount({ account }: { account: Account }) {
+  const { state, pending, error, mobileSignInRef } = account;
+  return (
+    <div className={styles.mobile}>
+      {state.status === 'unauthenticated' ? (
+        <Dialog.Close asChild>
+          <Link
+            href="/login"
+            className={styles.mobileAction}
+            ref={mobileSignInRef}
+          >
+            Sign in <UserRound aria-hidden="true" />
+          </Link>
+        </Dialog.Close>
+      ) : state.status === 'authenticated' ? (
+        <>
+          <div className={styles.identity}>
+            <span>{state.user.displayName}</span>
+            <span>{state.user.email}</span>
+          </div>
+          <button
+            type="button"
+            className={styles.mobileAction}
+            disabled={pending !== null}
+            onClick={() => void account.signOut()}
+          >
+            {pending === 'logout' ? 'Logging out…' : 'Log out'}
+            <LogOut aria-hidden="true" />
+          </button>
+          {pending === 'logout' && (
+            <p role="status" className={styles.feedback}>
+              Logging out…
+            </p>
+          )}
+          {error && (
+            <p role="alert" className={styles.feedback}>
+              {error}
+            </p>
+          )}
+        </>
+      ) : state.status === 'loading' ? (
+        <p role="status" className={styles.feedback}>
+          Checking your account…
+        </p>
+      ) : (
+        <>
+          <p className={styles.feedback} role="status">
+            Account connection unavailable.
+          </p>
+          <button
+            type="button"
+            className={styles.mobileAction}
+            disabled={pending !== null}
+            onClick={() => void account.retry()}
+          >
+            {pending ? 'Checking account…' : 'Try again'}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

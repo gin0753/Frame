@@ -32,11 +32,7 @@
       rgba(16, 17, 19, 0.5) 48%,
       transparent 78%
     ),
-    linear-gradient(
-      0deg,
-      #101113 0%,
-      transparent 38%
-    );
+    linear-gradient(0deg, #101113 0%, transparent 38%);
 }
 .heroContent {
   width: min(100% - 2 * var(--gutter), var(--container));
@@ -331,7 +327,7 @@
     width: calc(100% - 72px);
   }
   :global(.detail-site-header .desktop-nav),
-  :global(.detail-site-header .header-actions) {
+  :global(.detail-site-header .header-search) {
     display: none;
   }
 }

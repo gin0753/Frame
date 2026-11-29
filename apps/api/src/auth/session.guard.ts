@@ -1,4 +1,9 @@
-﻿import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+﻿import {
+  CanActivate,
+  ExecutionContext,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthConfig } from './auth.config';
 import { AuthService } from './auth.service';
@@ -19,8 +24,8 @@ export function sessionCookie(
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
-    private readonly auth: AuthService,
-    private readonly config: AuthConfig,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(AuthConfig) private readonly config: AuthConfig,
   ) {}
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();

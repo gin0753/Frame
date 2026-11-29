@@ -1,0 +1,105 @@
+.stage {
+  background: var(--surface);
+}
+.visual {
+  z-index: 2;
+  background: transparent;
+  overflow: visible;
+  isolation: isolate;
+}
+.surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #151923;
+}
+.light {
+  inset: -25%;
+  transition: none;
+}
+.formPanel {
+  z-index: 1;
+}
+.copy {
+  z-index: 1;
+}
+.sceneStack {
+  display: grid;
+}
+.sceneStack > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.visualScene > p:last-child {
+  margin-top: 1.5rem;
+  max-width: 22rem;
+  color: #d0ccd0;
+  line-height: 1.7;
+  font-size: 0.9rem;
+}
+.ctaLabels {
+  display: grid;
+}
+.ctaLabels > * {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+.cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 12rem;
+  margin-top: 2rem;
+  padding: 0.75rem 1.4rem;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.cta:active {
+  transform: scale(0.97);
+}
+.outline {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(244 242 238 / 65%);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.cta:hover .outline {
+  border-color: var(--accent);
+}
+@media (min-width: 1024px) {
+  .stage {
+    min-height: 43rem;
+  }
+}
+@media (width < 1024px) {
+  .visual {
+    overflow: hidden;
+  }
+  .cta {
+    margin-top: 1rem;
+  }
+}
+.copy > div > p:last-child {
+  margin-top: 1.5rem;
+  max-width: 22rem;
+  color: #d0ccd0;
+  line-height: 1.7;
+  font-size: 0.9rem;
+}
+@media (max-width: 767px) {
+  .visualScene > p:last-child {
+    margin-top: 0.65rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  .copy > div > p:last-child {
+    margin-top: 0.65rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+}
