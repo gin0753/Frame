@@ -103,3 +103,25 @@
     line-height: 1.5;
   }
 }
+
+@media (min-width: 1024px) {
+  .foregroundForm {
+    z-index: 3;
+    padding-top: 4rem;
+    padding-bottom: 1.5rem;
+  }
+  .rail {
+    position: absolute;
+    top: 0.5rem;
+    left: 0;
+    width: 55%;
+    z-index: 4;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .rail .cta {
+    margin-top: 0;
+    pointer-events: auto;
+  }
+}
