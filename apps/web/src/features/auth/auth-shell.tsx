@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { AuthError } from './client';
+import { AuthAmbient } from './auth-ambient';
 import { useAuth } from './provider';
 import styles from './auth-shell.module.css';
 const advanced = styles;
@@ -42,11 +43,18 @@ const motionSnapshot = () => window.matchMedia(motionQuery).matches;
 const motionServerSnapshot = () => true;
 const scenes: Mode[] = ['login', 'register'];
 
-export function AuthShell() {
+export function AuthShell({
+  comparison,
+}: { comparison?: 'framed' | 'full' } = {}) {
   const pathname = usePathname();
   const router = useRouter();
   const { state: authState, login, register, revalidate } = useAuth();
-  const routeMode: Mode = pathname === '/register' ? 'register' : 'login';
+  const [comparisonMode, setComparisonMode] = useState<Mode>('login');
+  const routeMode: Mode = comparison
+    ? comparisonMode
+    : pathname === '/register'
+      ? 'register'
+      : 'login';
   // Preview the requested scene while App Router commits the canonical URL.
   const [mode, requestMode] = useOptimistic(routeMode);
   const reduced = useSyncExternalStore(
@@ -74,8 +82,9 @@ export function AuthShell() {
     };
   }, []);
   useEffect(() => {
-    if (authState.status === 'authenticated') router.replace('/');
-  }, [authState.status, router]);
+    if (!comparison && authState.status === 'authenticated')
+      router.replace('/');
+  }, [authState.status, router, comparison]);
   const onField = (scene: Mode, field: Field, value: string) => {
     setFeedback((previous) => ({
       ...previous,
@@ -95,7 +104,11 @@ export function AuthShell() {
     event: React.FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
-    if (pendingRef.current || authState.status !== 'unauthenticated') return;
+    if (
+      pendingRef.current ||
+      (!comparison && authState.status !== 'unauthenticated')
+    )
+      return;
     const draft = drafts[scene];
     const parsed =
       scene === 'register'
@@ -128,6 +141,7 @@ export function AuthShell() {
           ?.focus();
       return;
     }
+    if (comparison) return;
     pendingRef.current = true;
     setPending(scene);
     setFeedback((previous) => ({ ...previous, [scene]: { fields: {} } }));
@@ -172,6 +186,10 @@ export function AuthShell() {
     }
   };
   const onMode = (scene: Mode) => {
+    if (comparison) {
+      setComparisonMode(scene);
+      return;
+    }
     startTransition(() => {
       requestMode(scene);
       router.push(scene === 'register' ? '/register' : '/login');
@@ -261,9 +279,9 @@ export function AuthShell() {
     x: desktop ? (scene === 'login' ? loginX : registerX) : 0,
   });
   return (
-    <main id="main" className={styles.page}>
+    <main id="main" className={styles.page} data-layout={comparison ?? 'full'}>
       <div className={styles.top}>
-        <Link href="/" className={styles.brand}>
+        <Link href="/#top" className={styles.brand}>
           FRAME<span>.</span>
         </Link>
         <span>YOUR WINDOW TO CINEMA</span>
@@ -284,6 +302,11 @@ export function AuthShell() {
             <motion.div
               className={`${styles.light} ${advanced.light}`}
               style={{ x: desktop ? lightX : 0 }}
+            />
+            <AuthAmbient
+              progress={progress}
+              mode={mode}
+              travelling={travelling}
             />
           </motion.div>
           <div className={styles.visualTop}>
@@ -497,7 +520,7 @@ export function AuthShell() {
                       type="submit"
                       disabled={
                         pending !== null ||
-                        authState.status !== 'unauthenticated'
+                        (!comparison && authState.status !== 'unauthenticated')
                       }
                       className={styles.submit}
                     >
@@ -528,12 +551,12 @@ export function AuthShell() {
                       <span aria-hidden="true">→</span>
                     </button>
                   </p>
-                  {authState.status === 'loading' && (
+                  {!comparison && authState.status === 'loading' && (
                     <p role="status" className={styles.disclaimer}>
                       Checking your account…
                     </p>
                   )}
-                  {authState.status === 'unavailable' && (
+                  {!comparison && authState.status === 'unavailable' && (
                     <div role="alert" className={styles.disclaimer}>
                       We can’t check your account right now.{' '}
                       <button

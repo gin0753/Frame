@@ -578,3 +578,56 @@
   display: grid;
   gap: 0.35rem;
 }
+
+/* Framed Fit remains available only in the development comparison. */
+@media (min-width: 1024px) {
+  .page[data-layout='framed'] {
+    padding-block: 1.5rem;
+    gap: 1rem;
+  }
+  .page[data-layout='framed'] > .stage {
+    min-height: min(43rem, calc(100svh - 6rem));
+  }
+}
+.page[data-layout='full'] {
+  position: relative;
+  min-height: 100svh;
+  padding: 0;
+  gap: 0;
+}
+.page[data-layout='full'] > .top {
+  position: absolute;
+  z-index: 3;
+  top: max(1.25rem, env(safe-area-inset-top));
+  left: 0;
+  max-width: none;
+  padding-inline: max(1.5rem, env(safe-area-inset-left))
+    max(1.5rem, env(safe-area-inset-right));
+  pointer-events: none;
+}
+.page[data-layout='full'] .brand {
+  pointer-events: auto;
+}
+.page[data-layout='full'] > .stage {
+  max-width: none;
+  min-height: 100svh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.page[data-layout='full'] .visualTop {
+  visibility: hidden;
+}
+@media (min-width: 1024px) {
+  .page[data-layout='full'] .formPanel {
+    padding-top: max(5rem, calc(env(safe-area-inset-top) + 4rem));
+  }
+}
+@media (width < 1024px) {
+  .page[data-layout='full'] .visual {
+    padding-top: max(4.5rem, calc(env(safe-area-inset-top) + 3.5rem));
+  }
+  .page[data-layout='full'] .formPanel {
+    padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
+  }
+}

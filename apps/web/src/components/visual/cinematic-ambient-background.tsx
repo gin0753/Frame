@@ -15,18 +15,22 @@ export function CinematicAmbientBackground({
   settings,
   running,
   onStatus,
+  fragmentSource = ambientFragment,
+  sceneProgress,
 }: {
   settings: AmbientSettings;
   running: boolean;
   onStatus: (status: 'ready' | 'fallback') => void;
+  fragmentSource?: string;
+  sceneProgress?: { get: () => number };
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const latest = useRef({ settings, running, onStatus });
+  const latest = useRef({ settings, running, onStatus, sceneProgress });
   const wake = useRef<(() => void) | null>(null);
   useEffect(() => {
-    latest.current = { settings, running, onStatus };
+    latest.current = { settings, running, onStatus, sceneProgress };
     wake.current?.();
-  }, [settings, running, onStatus]);
+  }, [settings, running, onStatus, sceneProgress]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -109,7 +113,7 @@ export function CinematicAmbientBackground({
       // Uniforms update color, brightness and stars without rebuilding shaders.
       program = new Program(gl, {
         vertex: ambientVertex,
-        fragment: ambientFragment,
+        fragment: fragmentSource,
         depthTest: false,
         depthWrite: false,
         uniforms: {
@@ -117,6 +121,7 @@ export function CinematicAmbientBackground({
           uTime: { value: 0 },
           uIntensity: { value: 1 },
           uStars: { value: 0.35 },
+          uScene: { value: 0 },
           uBlue: { value: [0.04, 0.17, 0.4] },
           uPurple: { value: [0.25, 0.07, 0.4] },
         },
@@ -137,6 +142,8 @@ export function CinematicAmbientBackground({
         program.uniforms.uTime.value = time;
         program.uniforms.uIntensity.value = s.intensity;
         program.uniforms.uStars.value = s.stars;
+        program.uniforms.uScene.value =
+          latest.current.sceneProgress?.get() ?? 0;
         program.uniforms.uPurple.value =
           s.palette === 'indigo' ? [0.25, 0.07, 0.4] : [0.035, 0.23, 0.35];
         renderer.render({ scene: mesh });
@@ -187,7 +194,7 @@ export function CinematicAmbientBackground({
     return () => {
       dispose?.();
     };
-  }, []);
+  }, [fragmentSource]);
 
   return (
     <canvas

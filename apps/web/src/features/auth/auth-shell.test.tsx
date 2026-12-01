@@ -13,6 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthError } from './client';
 import { AuthShell } from './auth-shell';
 
+vi.mock('./auth-ambient', () => ({
+  AuthAmbient: () => <div data-testid="auth-ambient" />,
+}));
+
 const context = vi.hoisted(() => ({
   path: '/login',
   router: { push: vi.fn(), replace: vi.fn() },
@@ -58,6 +62,45 @@ function activeForm() {
 }
 
 describe('authentication forms', () => {
+  it.each(['/login', '/register'])(
+    'uses the approved full viewport layout at %s',
+    (path) => {
+      context.path = path;
+      render(<AuthShell />);
+      expect(screen.getByRole('main')).toHaveAttribute('data-layout', 'full');
+    },
+  );
+
+  it('points the explicit home logo to the document top', () => {
+    render(<AuthShell />);
+    expect(screen.getByRole('link', { name: /FRAME/i })).toHaveAttribute(
+      'href',
+      '/#top',
+    );
+  });
+
+  it('keeps comparison navigation local and disables authentication mutations', async () => {
+    render(<AuthShell comparison="framed" />);
+    const form = activeForm();
+    await userEvent.type(
+      within(form).getByLabelText('Email address'),
+      'test@example.com',
+    );
+    await userEvent.type(within(form).getByLabelText('Password'), 'password');
+    await userEvent.click(
+      within(form).getByRole('button', { name: /sign in/i }),
+    );
+    expect(context.login).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Create an account' })[0],
+    );
+    expect(context.router.push).not.toHaveBeenCalled();
+    expect(
+      document
+        .querySelector('[data-scene="register"] form')
+        ?.closest('[inert]'),
+    ).toBeNull();
+  });
   it('keeps an optimistic scene inert until its canonical navigation commits', async () => {
     let finish!: () => void;
     const navigation = new Promise<void>((resolve) => {
