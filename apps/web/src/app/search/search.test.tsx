@@ -3,6 +3,13 @@ import { expect, it, vi, beforeEach } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { parseSearchParams } from '@/features/movies/data/search-params';
 vi.mock('server-only', () => ({}));
+vi.mock('@/features/auth/provider', () => ({
+  useAuth: () => ({
+    state: { status: 'unauthenticated' },
+    logout: vi.fn(),
+    revalidate: vi.fn(),
+  }),
+}));
 vi.mock('@/lib/server/catalog', async (original) => ({
   ...(await original<typeof import('@/lib/server/catalog')>()),
   searchMovies: vi.fn(),
