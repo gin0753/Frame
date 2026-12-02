@@ -2,6 +2,8 @@ import { HeroCarousel } from './hero-carousel';
 import { MovieRail } from './movie-rail';
 import { GenreBrowser } from './genre-browser';
 import type { HomepageData } from '../data/homepage';
+import { UnavailableHeroAmbient } from './unavailable-hero-ambient';
+import styles from './homepage-unavailable.module.css';
 
 /** Static skeletons avoid motion and interactive loading controls. */
 export function SectionState({
@@ -10,12 +12,14 @@ export function SectionState({
   loading = false,
   hero = false,
   message,
+  unavailable = false,
 }: {
   id: string;
   title: string;
   loading?: boolean;
   hero?: boolean;
   message?: string;
+  unavailable?: boolean;
 }) {
   return (
     <section
@@ -30,15 +34,17 @@ export function SectionState({
         ) : (
           <h2 id={`${id}-state-heading`}>{title}</h2>
         )}
-        <p
-          className="rail-description"
-          role={loading && hero ? 'status' : undefined}
-        >
-          {loading
-            ? `Loading ${title.toLowerCase()}...`
-            : (message ??
-              'This film selection is temporarily unavailable. Explore the other collections below.')}
-        </p>
+        {!unavailable && (
+          <p
+            className="rail-description"
+            role={loading && hero ? 'status' : undefined}
+          >
+            {loading
+              ? `Loading ${title.toLowerCase()}...`
+              : (message ??
+                'This film selection is temporarily unavailable. Explore the other collections below.')}
+          </p>
+        )}
         {loading && hero && (
           <div className="hero-placeholder" aria-hidden="true">
             <div className="skeleton skeleton-title" />
@@ -48,6 +54,12 @@ export function SectionState({
           </div>
         )}
       </div>
+      {unavailable && (
+        <div className={styles.collectionState}>
+          <span className={styles.marker} aria-hidden="true" />
+          <p>This collection is temporarily unavailable.</p>
+        </div>
+      )}
       {loading && !hero && (
         <div
           aria-hidden="true"
@@ -85,16 +97,31 @@ export async function HomepageHero({ data }: { data: HomepageData }) {
       />
     );
   const source = await data.trending;
+  if (source.status === 'failure')
+    return (
+      <section
+        id="discover"
+        className="cinema-hero"
+        aria-labelledby="discover-state-heading"
+      >
+        <UnavailableHeroAmbient />
+        <div className={styles.shade} aria-hidden="true" />
+        <div className="hero-content container-shell">
+          <p className="hero-kicker">THE FRAME EDIT</p>
+          <h1 id="discover-state-heading">A moment between stories.</h1>
+          <p className="hero-overview">
+            The featured film is temporarily unavailable. Please check back
+            soon.
+          </p>
+        </div>
+      </section>
+    );
   return (
     <SectionState
       id="discover"
       title="Featured film unavailable"
       hero
-      message={
-        source.status === 'failure'
-          ? 'The featured film is temporarily unavailable. Explore the other collections below.'
-          : 'No featured film is available in this selection yet. Explore the collections below.'
-      }
+      message="No featured film is available in this selection yet. Explore the collections below."
     />
   );
 }
@@ -109,7 +136,7 @@ export async function HomepageRail({
   const id = popular ? 'films' : 'trending';
   const title = popular ? 'Popular Films' : 'Trending Now';
   if (result.status === 'failure')
-    return <SectionState id={id} title={title} />;
+    return <SectionState id={id} title={title} unavailable />;
   if (!result.data.length)
     return (
       <SectionState

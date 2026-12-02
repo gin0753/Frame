@@ -1,0 +1,53 @@
+.ambient,
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ambient {
+  z-index: -2;
+  background:
+    radial-gradient(ellipse at 75% 40%, #26304a, transparent 55%),
+    linear-gradient(135deg, #10141f, #171824 65%, #101113);
+}
+
+.shade {
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #070b12e8 0%, #070b12b8 25%, transparent 62%),
+    linear-gradient(0deg, #10111380, transparent 20%);
+}
+
+.collectionState {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  background: linear-gradient(110deg, #20242e, #1a1c21);
+  color: #c4c7ce;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.marker {
+  flex: none;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: #a2a8bf;
+}
+
+@media (max-width: 767px) {
+  .shade {
+    background: linear-gradient(
+      0deg,
+      #101113ed,
+      #101113c0 25%,
+      transparent 68%
+    );
+  }
+}
