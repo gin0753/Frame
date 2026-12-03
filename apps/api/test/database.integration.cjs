@@ -148,7 +148,11 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
         const history = await admin.query(
           `SELECT migration_name, finished_at, rolled_back_at FROM "${schema}"._prisma_migrations`,
         );
-        assert.equal(history.rowCount, 2);
+        assert.deepEqual(history.rows.map((migration) => migration.migration_name).sort(), [
+          '20261026000000_foundation',
+          '20261121000000_auth_sessions',
+          '20261203000000_oauth_identity',
+        ]);
         for (const migration of history.rows) {
           assert.ok(migration.finished_at);
           assert.equal(migration.rolled_back_at, null);

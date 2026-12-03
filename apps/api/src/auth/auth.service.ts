@@ -136,7 +136,8 @@ export class AuthService {
           return false;
         }
       });
-      if (!user || user.deletedAt || !valid) throw new UnauthorizedException();
+      if (!user || !user.passwordHash || user.deletedAt || !valid)
+        throw new UnauthorizedException();
       const token = this.token();
       const publicUser = await client.$transaction(async (tx) => {
         const current = await tx.user.findFirst({
