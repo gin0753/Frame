@@ -35,6 +35,19 @@ model OAuthIdentity {
   @@unique([userId, provider])
 }
 
+model OAuthTransaction {
+  id          String   @id @default(uuid()) @db.Uuid
+  stateHash   String   @unique @db.Char(64)
+  bindingHash String   @unique @db.Char(64)
+  verifier    String
+  nonce       String
+  source      String
+  expiresAt   DateTime @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
 model Session {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid

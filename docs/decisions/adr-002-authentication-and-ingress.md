@@ -2,6 +2,12 @@
 
 Status: A2 implements email/password authentication, cookie issuance, CSRF and process-local throttling. Production ingress and distributed throttling remain unverified.
 
+Stage 6.6 adds Google OIDC Authorization Code authentication using openid-client with PKCE S256, state, nonce and explicit ID-token signature verification. Google subject, not email, identifies the external account; email equality never links accounts automatically. Identity creation and existing opaque session issuance share one database transaction, and account eligibility is row-locked without changing User.updatedAt. Existing password authentication and mutation protections remain in force. Google access, refresh and ID tokens are not persisted.
+
+OAuth attempts use database records with ten-minute expiry, bounded opportunistic cleanup, and a host-only HttpOnly SameSite=Lax browser-binding cookie. A new attempt replaces a matching outstanding transaction; stale cookies allow retry and are overwritten. Consumed binding cookies expire naturally rather than being cleared by callbacks. Concurrent initiation responses may arrive out of order; the current browser cookie determines the usable attempt. An incoming callback with an existing valid session does not switch identity, but another request can establish a session while the callback is processing; the final cookie then depends on response ordering. There is no persistent browser coordination.
+
+Production release still requires a confirmed HTTPS web origin, same-origin API ingress and cookie forwarding, protection against direct API bypass, trusted client-IP attribution, distributed rate limits, callback query and secret redaction at ingress, and verification of the deployed Node runtime. These requirements are not validated by local tests. Live Google credentials and browser sign-in acceptance remain later-stage work.
+
 Production browser requests use HTTPS on the web origin. Deployment ingress routes `/api/v1/*` to NestJS, preserving the prefix, and other paths to Next.js. Nest remains the authentication authority. Prevent direct API bypass or apply equivalent protections there. The ingress provider and configuration remain unselected and unverified.
 
 Local development uses the existing opt-in loopback Next rewrite with an explicitly configured local web origin (normally `http://localhost:3000`) and loopback API origin. Local HTTP uses a non-Secure development cookie; production must require Secure and HTTPS. Do not conflate localhost and 127.0.0.1 cookie hosts.

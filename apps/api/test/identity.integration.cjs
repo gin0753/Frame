@@ -49,7 +49,7 @@ test('Google identity resolution and password compatibility on isolated PostgreS
         const deadline = Date.now() + 800;
         let waiting = 0;
         while (Date.now() < deadline) {
-          const result = await pool.query("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND objid = 665566 AND NOT granted");
+          const result = await pool.query("SELECT count(*)::int AS n FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid WHERE l.locktype = 'advisory' AND l.objid = 665566 AND NOT l.granted AND a.query LIKE $1", [`%${schema}%`]);
           waiting = result.rows[0].n;
           if (waiting >= inputs.length) break;
           await new Promise((resolve) => setTimeout(resolve, 10));

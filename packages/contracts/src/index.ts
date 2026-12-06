@@ -108,6 +108,14 @@ export const authResponseSchema = z.strictObject({ user: publicUserSchema });
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+export const googleOAuthAvailabilitySchema = z.strictObject({ available: z.boolean() });
+export const googleOAuthErrorSchema = z.enum(['oauth_cancelled', 'oauth_expired', 'oauth_conflict', 'oauth_unavailable', 'oauth_failed']);
+export const googleOAuthSourceSchema = z.enum(['login', 'register']);
+export const googleOAuthContracts = {
+  start: { method: 'get', path: '/api/v1/auth/google', operationId: 'startGoogleOAuth' },
+  callback: { method: 'get', path: '/api/v1/auth/google/callback', operationId: 'googleOAuthCallback' },
+  availability: { method: 'get', path: '/api/v1/auth/google/availability', operationId: 'googleOAuthAvailability', response: googleOAuthAvailabilitySchema },
+} as const;
 // Authentication route descriptors shared by API and clients.
 export const authContracts = {
   register: {

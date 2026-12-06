@@ -6,10 +6,10 @@
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { createHash, randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
 import type { LoginRequest, RegisterRequest } from '@frame/contracts';
 import { DatabaseService } from '../database/database.service';
+import { createSession, sessionDigest, sessionToken } from './session';
 
 const options = {
   type: argon2.argon2id,
@@ -17,14 +17,6 @@ const options = {
   timeCost: 2,
   parallelism: 1,
 } as const;
-const lifetime = 7 * 24 * 60 * 60 * 1000;
-function digest(token: string | undefined): string | undefined {
-  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return undefined;
-  const decoded = Buffer.from(token, 'base64url');
-  if (decoded.length !== 32 || decoded.toString('base64url') !== token)
-    return undefined;
-  return createHash('sha256').update(token).digest('hex');
-}
 @Injectable()
 export class AuthService {
   private running = 0;
@@ -60,14 +52,11 @@ export class AuthService {
       throw new InternalServerErrorException();
     throw new ServiceUnavailableException();
   }
-  private token() {
-    return randomBytes(32).toString('base64url');
-  }
   async register(input: RegisterRequest) {
     const hash = await this.password(() =>
       argon2.hash(input.password, options),
     );
-    const token = this.token();
+    const token = sessionToken();
     let userUniqueViolation = false;
     try {
       const user = await this.client().$transaction(async (tx) => {
@@ -88,13 +77,7 @@ export class AuthService {
               error.code === 'P2002';
             throw error;
           });
-        await tx.session.create({
-          data: {
-            userId: created.id,
-            tokenHash: digest(token)!,
-            expiresAt: new Date(Date.now() + lifetime),
-          },
-        });
+        await createSession(tx, created.id, token);
         return created;
       });
       return { user, token };
@@ -138,7 +121,7 @@ export class AuthService {
       });
       if (!user || !user.passwordHash || user.deletedAt || !valid)
         throw new UnauthorizedException();
-      const token = this.token();
+      const token = sessionToken();
       const publicUser = await client.$transaction(async (tx) => {
         const current = await tx.user.findFirst({
           where: {
@@ -149,13 +132,7 @@ export class AuthService {
           select: { id: true, email: true, displayName: true },
         });
         if (!current) throw new UnauthorizedException();
-        await tx.session.create({
-          data: {
-            userId: current.id,
-            tokenHash: digest(token)!,
-            expiresAt: new Date(Date.now() + lifetime),
-          },
-        });
+        await createSession(tx, current.id, token);
         return current;
       });
       return { user: publicUser, token };
@@ -164,7 +141,7 @@ export class AuthService {
     }
   }
   async current(token?: string) {
-    const hash = digest(token);
+    const hash = sessionDigest(token);
     if (!hash) throw new UnauthorizedException();
     try {
       const session = await this.client().session.findFirst({
@@ -184,7 +161,7 @@ export class AuthService {
     }
   }
   async logout(token?: string) {
-    const hash = digest(token);
+    const hash = sessionDigest(token);
     if (!hash) return;
     try {
       await this.client().session.deleteMany({ where: { tokenHash: hash } });

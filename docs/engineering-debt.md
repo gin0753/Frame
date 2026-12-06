@@ -4,6 +4,8 @@ Updated 26 October 2026. This is the maintained current-status companion to the 
 
 ## Open quality risks
 
+- **Homepage transport image-request assertion: pre-existing failure.** On 3 December 2026, the production Homepage transport test at `tests/transport/transport.test.cjs:764` observed five distinct synthetic image URLs where it expects two. The same result was reproduced on Phase C and an isolated, unmodified `00d7816ec5ef1ef65a8e36fe607ed23eb131415b` baseline after production builds using the same runtime, locked dependencies, configuration and test data. The CDP listener counts matching image requests across the whole page, while Homepage rails as well as the hero can request backdrops; the specific request initiators and whether the assertion or image-loading behavior should change remain unverified. Do not weaken the assertion without a separate investigation.
+
 - **Input responsiveness: FAIL.** Stage 0.4.2 retains the unchanged lab targets p95 <=100ms and maximum <=200ms. C1/B1/L1 functional changes were conditionally accepted; G1 disclosure feedback was accepted with conditions. N1 mobile menu entrance remains deferred because menu responsiveness is over budget. Stage 13 must investigate and revalidate without weakening thresholds.
 - **Desktop LCP exceeds the 2.5s goal.** Historical median samples were 2660/2664ms. This debt remains separate from input responsiveness; no Hero redesign is authorized by acceptance of existing work.
 - **Measurement limits.** Corrected Event Timing collection requires explicit action boundaries, nonzero interaction-ID grouping, visible settling between actions, a complete final drain and uncensored late entries. Keep traced diagnostics separate from untraced acceptance runs. Historical 728-872ms entries had overlap/presentation-reporting limitations; focused investigation established neither a safe production optimization nor causation attributable to Stage 0.4.2. Retain all runs, including failures.
@@ -12,6 +14,8 @@ Updated 26 October 2026. This is the maintained current-status companion to the 
 The approved Homepage, six fixtures, attribution, reduced motion, Radix focus behavior and Genre Browser D1 correction must survive future integration. Before changing visual behavior, establish a comparable production browser baseline; preserve the existing design rather than rebuild it around API data.
 
 ## Integration gates
+
+- Google OAuth backend: production ingress must preserve same-origin cookies, redact callback queries and secrets, prevent API bypass, establish trusted client-IP attribution and provide distributed throttling. Verify HTTPS origin and deployed Node runtime; live Google credential and browser acceptance remains outstanding. Concurrent authentication responses can overwrite each other's session cookie according to arrival order.
 
 - Repository: web, Nest API, PostgreSQL/Prisma and shared health/readiness/error contracts are initialized. Stage 2.1 adds an internal opt-in TMDB provider; normalized business contracts, public catalog endpoints, auth and live Homepage composition remain deferred.
 - Real API transport: verify successful direct and same-origin health requests, preserved prefix/query/method/body, errors/timeouts, Host/protocol/address and spoofed forwarded headers. Use narrow proxy trust; a failed upstream connection is not end-to-end success.

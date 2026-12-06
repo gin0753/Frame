@@ -13,6 +13,8 @@ const {
   apiErrorSchema,
   catalogContracts,
   authContracts,
+  googleOAuthContracts,
+  googleOAuthSourceSchema,
 } = require('@frame/contracts');
 
 function generateOpenApi() {
@@ -198,6 +200,24 @@ function generateOpenApi() {
       responses,
     });
   }
+  const redirectHeaders = {
+    ...privateHeaders,
+    'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } },
+    Location: { description: 'Google authorization URL, /, or /login or /register with an allowlisted OAuth error.', schema: { type: 'string' } },
+    'Set-Cookie': { description: 'On successful initiation, a short-lived HttpOnly binding cookie; on successful callback, the FRAME session cookie. Host-only, SameSite=Lax, Path=/; Secure in production.', schema: { type: 'string' } },
+  };
+  for (const [name, contract] of Object.entries({ start: googleOAuthContracts.start, callback: googleOAuthContracts.callback })) {
+    registry.registerPath({
+      method: contract.method, path: contract.path, operationId: contract.operationId,
+      description: 'Browser navigation only. Success returns to /; failures return to /login or /register with oauth_cancelled, oauth_expired, oauth_conflict, oauth_unavailable or oauth_failed. No arbitrary return URL is accepted.',
+      request: { query: name === 'start' ? z.object({ source: googleOAuthSourceSchema }) : z.object({ state: z.string(), code: z.string().optional(), error: z.string().optional(), iss: z.string().optional(), error_description: z.string().optional(), error_uri: z.string().optional() }) },
+      responses: { 303: { description: 'Browser redirect. Binding and session cookies are set only on their respective successful paths.', headers: redirectHeaders } },
+    });
+  }
+  registry.registerPath({ method: 'get', path: googleOAuthContracts.availability.path, operationId: googleOAuthContracts.availability.operationId,
+    description: 'Reports whether both credentials are configured; does not establish provider reachability or validate credentials.',
+    responses: { 200: { description: 'Non-secret configuration availability.', headers: { ...privateHeaders, 'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } } }, content: { 'application/json': { schema: googleOAuthContracts.availability.response } } } },
+  });
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
     info: { title: 'FRAME API', version: '1.0.0' },

@@ -152,6 +152,7 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
           '20261026000000_foundation',
           '20261121000000_auth_sessions',
           '20261203000000_oauth_identity',
+          '20261204000000_oauth_transactions',
         ]);
         for (const migration of history.rows) {
           assert.ok(migration.finished_at);
@@ -161,7 +162,7 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
           'SELECT conname FROM pg_constraint WHERE connamespace = $1::regnamespace AND contype = $2',
           [schema, 'c'],
         );
-        assert.equal(checks.rowCount, 5); // SQL checks are not represented by Prisma drift tooling.
+        assert.equal(checks.rowCount, 6); // SQL checks are not represented by Prisma drift tooling.
       },
     );
     const email = `${schema}@example.invalid`;

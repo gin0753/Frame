@@ -19,6 +19,9 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
     '/api/v1/auth/login',
     '/api/v1/auth/logout',
     '/api/v1/me',
+    '/api/v1/auth/google',
+    '/api/v1/auth/google/callback',
+    '/api/v1/auth/google/availability',
   ]);
   for (const [route, statuses, schema] of [
     ['/api/v1/health', ['200', '500'], 'HealthResponse'],
@@ -80,6 +83,11 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
   ]);
   assert.equal(document.components.securitySchemes.SessionCookie.in, 'cookie');
   assert.equal(document.servers, undefined); // No local origins or credentials.
+  for (const path of ['/api/v1/auth/google', '/api/v1/auth/google/callback']) {
+    assert.ok(document.paths[path].get.responses['303']);
+    assert.equal(document.paths[path].get.responses['303'].content, undefined);
+  }
+  assert.ok(document.paths['/api/v1/auth/google/availability'].get.responses['200']);
   assert.ok(
     !/passwordHash|DATABASE_URL|Prisma|postgresql:\/\//.test(
       JSON.stringify(document),

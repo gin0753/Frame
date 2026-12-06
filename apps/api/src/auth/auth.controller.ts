@@ -22,6 +22,7 @@ import {
 } from '@frame/contracts';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AuthConfig } from './auth.config';
+import { setSessionCookie } from './session-cookie';
 import { AuthService } from './auth.service';
 import { AUTH_THROTTLE, MutationGuard } from './mutation.guard';
 import {
@@ -36,15 +37,6 @@ export class AuthController {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(AuthConfig) private readonly config: AuthConfig,
   ) {}
-  private cookie(response: Response, token: string) {
-    response.cookie(this.config.cookie, token, {
-      httpOnly: true,
-      secure: this.config.secure,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-  }
   @Post('auth/register')
   @SetMetadata(AUTH_THROTTLE, 'register')
   @UseGuards(MutationGuard)
@@ -55,7 +47,7 @@ export class AuthController {
   ) {
     const result = await this.auth.register(input);
     const body = authResponseSchema.parse({ user: result.user });
-    this.cookie(response, result.token);
+    setSessionCookie(response, this.config, result.token);
     return body;
   }
   @Post('auth/login')
@@ -69,7 +61,7 @@ export class AuthController {
   ) {
     const result = await this.auth.login(input);
     const body = authResponseSchema.parse({ user: result.user });
-    this.cookie(response, result.token);
+    setSessionCookie(response, this.config, result.token);
     return body;
   }
   @Post('auth/logout')

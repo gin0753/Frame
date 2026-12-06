@@ -6,9 +6,13 @@ import { AuthService } from './auth.service';
 import { MutationGuard } from './mutation.guard';
 import { SessionGuard } from './session.guard';
 import { IdentityService } from './identity.service';
+import { OAuthTransactionService } from './oauth-transaction.service';
+import { GoogleOAuthConfig } from './google-oauth.config';
+import { GoogleOidcService } from './google-oidc.service';
+import { GoogleOAuthController } from './google-oauth.controller';
 @Module({
   imports: [DatabaseModule],
-  controllers: [AuthController],
-  providers: [AuthConfig, AuthService, IdentityService, MutationGuard, SessionGuard],
+  controllers: [AuthController, GoogleOAuthController],
+  providers: [AuthConfig, AuthService, IdentityService, MutationGuard, SessionGuard, GoogleOAuthConfig, OAuthTransactionService, GoogleOidcService],
 })
 export class AuthModule {}
