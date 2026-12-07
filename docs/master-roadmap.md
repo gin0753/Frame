@@ -77,6 +77,8 @@ The prior mobile report leaves browser checks unverified, so this gate is pendin
 
 ## 6. Quality gates and handoff template
 
+For user-facing work, plan deliberate visual and interaction design before implementation approval, with planning depth proportionate to the change; trivial refinements do not require elaborate mockups. Apply the [permanent product design principle](product-specification.md#premium-consumer-product-design-and-frontend-craftsmanship) consistently across high- and low-frequency surfaces. New or materially changed experiences require human visual review, and visual and UX acceptance accompany functional and engineering acceptance. Functional correctness alone is insufficient for frontend stage acceptance.
+
 For every substage, Codex must report: (1) exact implemented scope; (2) changed files; (3) architecture decisions; (4) commands/results for lint, typecheck, unit/e2e/build as applicable; (5) screenshots or visual review notes for UI work; (6) known limitations; (7) explicit non-goals; (8) confirmation no future stage was implemented. Fail a gate if critical checks are skipped without explanation.
 
 **Release test:** clean-account public discovery → movie details → auth → Watchlist → Watched → rating/review → explainable For You → save another movie → sign out/in and verify state. Simulate missing TMDB metadata, upstream outage and private-resource access from another account.

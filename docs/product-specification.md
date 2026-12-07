@@ -46,6 +46,16 @@ Streaming/playback; public reviews, comments, likes or social graph; follower no
 
 ## 6. UX and visual baseline
 
+### Premium consumer product design and frontend craftsmanship
+
+FRAME is a premium consumer-facing Movie Discovery Platform, not a functional CRUD application or an administrative dashboard. Visual sophistication, brand consistency, user experience, interaction quality and frontend engineering craftsmanship are fundamental project requirements, not optional enhancements. They apply to every user-facing surface regardless of usage frequency, functional complexity or business importance.
+
+**Visual complexity may vary between pages, but design quality must not.**
+
+Every user-facing feature must maintain FRAME's visual language and design system; receive deliberate visual and interaction design before implementation; and use refined typography, spacing, composition, surfaces and hierarchy. It must provide meaningful, polished interactions and transitions; complete loading, empty, error, success, disabled and other relevant states; considered responsive layouts; and accessible interaction. Reuse mature components without letting generic default styling dictate the finished product.
+
+Visual and UX acceptance is required alongside functional and engineering acceptance. Functional completeness alone is insufficient for frontend acceptance, and visual and UX quality are not optional polish to defer until after implementation. Sophistication must not justify unnecessary complexity, excessive animation, poor performance or overengineering. This principle applies throughout FRAME's lifecycle, including low-frequency account pages, dialogs, menus and edge states.
+
 **Decision:** the existing repository through Stage 0.2B.3 is authoritative, including `apps/web/src/app/globals.css`: canvas `#101113`, surface `#1C1E22`, primary text `#F4F2EE`, secondary text `#A7A8AC`, accent `#D99C67`; Instrument Serif for editorial/display and Inter for UI/body. Preserve the fluid 90rem container, existing clamp-based gutters/section spacing, breakpoints, carousel peeking and mobile refinements. Do not impose a new column grid or replace typography. Stage 0.4 adds bounded interaction/motion to this baseline; it does not redesign the Homepage.
 
 Preserve the existing Hero, rails/cards, editorial banner, Genre Browser, header/footer, server/client boundaries, Radix focus management and Embla behavior. Maintain visible focus, comfortable touch targets, truthful unavailable controls, mobile header without SOON labels, readable Hero content, native vertical scrolling and reduced-motion support. A reviewed browser screenshot/interaction baseline is mandatory **before any motion changes**; see the roadmap gate.
