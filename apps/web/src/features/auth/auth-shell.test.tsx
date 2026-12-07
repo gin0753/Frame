@@ -28,6 +28,7 @@ const context = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => context.path,
   useRouter: () => context.router,
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock('./provider', () => ({
   useAuth: () => ({
@@ -62,6 +63,12 @@ function activeForm() {
 }
 
 describe('authentication forms', () => {
+  it.each(['/login', '/register'])('preserves the visual caption without a scene counter at %s', (path) => {
+    context.path = path;
+    render(<AuthShell />);
+    expect(screen.getByText('CURATED FOR THE CURIOUS')).toBeInTheDocument();
+    expect(screen.queryByText('01 / 02')).not.toBeInTheDocument();
+  });
   it.each(['/login', '/register'])(
     'uses the approved full viewport layout at %s',
     (path) => {
@@ -238,7 +245,8 @@ describe('authentication forms', () => {
   it('does not redirect while loading or unavailable and offers recovery', () => {
     context.state = { status: 'loading' };
     const { rerender } = render(<AuthShell />);
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Checking your account');
+    expect(screen.getByRole('button', { name: /Checking your account/ })).toBeDisabled();
     expect(context.router.replace).not.toHaveBeenCalled();
     context.state = { status: 'unavailable' };
     rerender(<AuthShell />);

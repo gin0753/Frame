@@ -3,6 +3,7 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import {
   startTransition,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useOptimistic,
@@ -10,11 +11,16 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { loginRequestSchema, registerRequestSchema } from '@frame/contracts';
+import {
+  googleOAuthErrorSchema,
+  loginRequestSchema,
+  registerRequestSchema,
+} from '@frame/contracts';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { AuthError } from './client';
+import { AuthError, authClient } from './client';
+import { GoogleAuthentication } from './google-authentication';
 import { AuthAmbient } from './auth-ambient';
 import { useAuth } from './provider';
 import styles from './auth-shell.module.css';
@@ -42,6 +48,52 @@ const subscribeMotion = (notify: () => void) => {
 const motionSnapshot = () => window.matchMedia(motionQuery).matches;
 const motionServerSnapshot = () => true;
 const scenes: Mode[] = ['login', 'register'];
+type OAuthError = (typeof googleOAuthErrorSchema.options)[number];
+const oauthMessages: Record<OAuthError, string> = {
+  oauth_cancelled: 'Google sign-in was cancelled. You can try again anytime.',
+  oauth_expired: 'Your sign-in request is no longer valid. Please try again.',
+  oauth_conflict:
+    'An account with this email already exists. Please use your existing sign-in method.',
+  oauth_failed:
+    "We couldn't sign you in with Google. Please try again or use another sign-in method.",
+  oauth_unavailable:
+    'Google sign-in is temporarily unavailable. Please try again later.',
+};
+
+function OAuthFeedbackListener({
+  onError,
+}: {
+  onError: (error: OAuthError | undefined) => void;
+}) {
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const cleaned = useRef<string | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const url = new URL(window.location.href);
+      const values = url.searchParams.getAll('error');
+      const parsed =
+        values.length === 1
+          ? googleOAuthErrorSchema.safeParse(values[0])
+          : null;
+      if (parsed?.success) {
+        url.searchParams.delete('error');
+        cleaned.current = `${url.pathname}${url.search}`;
+        onError(parsed.data);
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${url.pathname}${url.search}${url.hash}`,
+        );
+      } else if (cleaned.current !== `${url.pathname}${url.search}`) {
+        cleaned.current = null;
+        onError(undefined);
+      }
+    };
+    read();
+  }, [pathname, search, onError]);
+  return null;
+}
 
 export function AuthShell({
   comparison,
@@ -49,6 +101,42 @@ export function AuthShell({
   const pathname = usePathname();
   const router = useRouter();
   const { state: authState, login, register, revalidate } = useAuth();
+  const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(null);
+  const [oauthError, setOauthError] = useState<OAuthError>();
+  useEffect(() => {
+    const onPopState = () => {
+      const url = new URL(window.location.href);
+      const values = url.searchParams.getAll('error');
+      const parsed =
+        values.length === 1
+          ? googleOAuthErrorSchema.safeParse(values[0])
+          : null;
+      if (parsed?.success) {
+        url.searchParams.delete('error');
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${url.pathname}${url.search}${url.hash}`,
+        );
+      }
+      setOauthError(parsed?.success ? parsed.data : undefined);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+  useEffect(() => {
+    if (comparison) return;
+    const controller = new AbortController();
+    void authClient
+      .googleAvailability(controller.signal)
+      .then((available) => {
+        if (!controller.signal.aborted) setGoogleAvailable(available);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setGoogleAvailable(false);
+      });
+    return () => controller.abort();
+  }, [comparison]);
   const [comparisonMode, setComparisonMode] = useState<Mode>('login');
   const routeMode: Mode = comparison
     ? comparisonMode
@@ -104,6 +192,7 @@ export function AuthShell({
     event: React.FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
+    setOauthError(undefined);
     if (
       pendingRef.current ||
       (!comparison && authState.status !== 'unauthenticated')
@@ -186,6 +275,7 @@ export function AuthShell({
     }
   };
   const onMode = (scene: Mode) => {
+    setOauthError(undefined);
     if (comparison) {
       setComparisonMode(scene);
       return;
@@ -280,6 +370,11 @@ export function AuthShell({
   });
   return (
     <main id="main" className={styles.page} data-layout={comparison ?? 'full'}>
+      {!comparison && (
+        <Suspense fallback={null}>
+          <OAuthFeedbackListener onError={setOauthError} />
+        </Suspense>
+      )}
       <div className={styles.top}>
         <Link href="/#top" className={styles.brand}>
           FRAME<span>.</span>
@@ -387,7 +482,6 @@ export function AuthShell({
           </div>
           <div className={styles.visualBottom}>
             <span>CURATED FOR THE CURIOUS</span>
-            <span>01 / 02</span>
           </div>
         </motion.section>
         <motion.section
@@ -418,8 +512,28 @@ export function AuthShell({
                       ? 'Your next favourite film is waiting.'
                       : 'Sign in and pick up where you left off.'}
                   </p>
+                  {mode === scene && oauthError && (
+                    <p
+                      className={styles.oauthFeedback}
+                      role={
+                        oauthError === 'oauth_cancelled' ? 'status' : 'alert'
+                      }
+                    >
+                      {oauthMessages[oauthError]}
+                    </p>
+                  )}
+                  <GoogleAuthentication
+                    source={scene}
+                    available={comparison ? false : googleAvailable}
+                    onNavigate={() => setOauthError(undefined)}
+                  />
                   <form
                     noValidate
+                    className={
+                      !comparison && googleAvailable !== false
+                        ? styles.googleForm
+                        : undefined
+                    }
                     onSubmit={(event) => void submit(scene, event)}
                     aria-busy={pending === scene}
                   >
@@ -528,11 +642,18 @@ export function AuthShell({
                         ? register
                           ? 'Creating account…'
                           : 'Signing in…'
-                        : register
-                          ? 'Create account'
-                          : 'Sign in'}{' '}
+                        : !comparison && authState.status === 'loading'
+                          ? 'Checking your account…'
+                          : register
+                            ? 'Create account'
+                            : 'Sign in'}{' '}
                       <span aria-hidden="true">→</span>
                     </Button>
+                    {!comparison && authState.status === 'loading' && (
+                      <span role="status" className="sr-only">
+                        Checking your account…
+                      </span>
+                    )}
                     {pending === scene && (
                       <p role="status" className={styles.feedback}>
                         Please wait…
@@ -551,11 +672,6 @@ export function AuthShell({
                       <span aria-hidden="true">→</span>
                     </button>
                   </p>
-                  {!comparison && authState.status === 'loading' && (
-                    <p role="status" className={styles.disclaimer}>
-                      Checking your account…
-                    </p>
-                  )}
                   {!comparison && authState.status === 'unavailable' && (
                     <div role="alert" className={styles.disclaimer}>
                       We can’t check your account right now.{' '}

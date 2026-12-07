@@ -1,5 +1,6 @@
 import {
   authContracts,
+  googleOAuthContracts,
   loginRequestSchema,
   registerRequestSchema,
   type AuthResponse,
@@ -86,6 +87,23 @@ async function request(
 }
 
 export const authClient = {
+  async googleAvailability(signal?: AbortSignal) {
+    try {
+      const response = await fetch(googleOAuthContracts.availability.path, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        signal,
+      });
+      if (!response.ok) throw new Error();
+      return googleOAuthContracts.availability.response.parse(
+        await response.json(),
+      ).available;
+    } catch {
+      throw new AuthError('unavailable');
+    }
+  },
   async register(input: RegisterRequest, signal?: AbortSignal) {
     const parsed = registerRequestSchema.safeParse(input);
     if (!parsed.success) throw new AuthError('validation', parsed.error);
