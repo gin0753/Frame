@@ -98,6 +98,8 @@ export const loginRequestSchema = z.strictObject({
   email: authEmail,
   password: loginPassword,
 });
+export const updateProfileRequestSchema = z.strictObject({ displayName: displayNameSchema });
+export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 export const logoutRequestSchema = z.strictObject({});
 // Canonical ordering is password, then google; reject duplicate/reordered wire data.
 export const authenticationSchema = z.strictObject({
@@ -168,6 +170,13 @@ export const authContracts = {
     operationId: 'getCurrentUser',
     response: authResponseSchema,
     successStatus: 200,
+  },
+} as const;
+
+export const userContracts = {
+  updateProfile: {
+    method: 'patch', path: '/api/v1/me', operationId: 'updateCurrentUserProfile',
+    request: updateProfileRequestSchema, response: authResponseSchema, successStatus: 200,
   },
 } as const;
 

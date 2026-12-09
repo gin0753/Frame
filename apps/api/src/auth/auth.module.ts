@@ -12,6 +12,7 @@ import { GoogleOidcService } from './google-oidc.service';
 import { GoogleOAuthController } from './google-oauth.controller';
 @Module({
   imports: [DatabaseModule],
+  exports: [AuthService, AuthConfig, SessionGuard, MutationGuard],
   controllers: [AuthController, GoogleOAuthController],
   providers: [AuthConfig, AuthService, IdentityService, MutationGuard, SessionGuard, GoogleOAuthConfig, OAuthTransactionService, GoogleOidcService],
 })

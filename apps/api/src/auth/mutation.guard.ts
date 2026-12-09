@@ -5,8 +5,9 @@
   HttpException,
   Inject,
   Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { AuthenticatedRequest } from './session.guard';
 import { Reflector } from '@nestjs/core';
 import { AuthConfig } from './auth.config';
 
@@ -22,14 +23,14 @@ export class MutationGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
   ) {}
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<Request>();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (
       request.get('origin') !== this.config.origin ||
       request.get('x-frame-client') !== 'web' ||
       !request.is('application/json')
     )
       throw new ForbiddenException();
-    const policy = this.reflector.get<'login' | 'register'>(
+    const policy = this.reflector.get<'login' | 'register' | 'profile'>(
       AUTH_THROTTLE,
       context.getHandler(),
     );
@@ -37,15 +38,29 @@ export class MutationGuard implements CanActivate {
     const now = Date.now();
     for (const [key, item] of this.attempts)
       if (item.until <= now) this.attempts.delete(key);
-    const key = `${request.socket.remoteAddress ?? 'unknown'}:${policy}`;
-    let item = this.attempts.get(key);
-    if (!item) {
-      if (this.attempts.size >= 10000)
-        throw new HttpException('Rate limited', 429);
-      item = { count: 0, until: now + 60000 };
-      this.attempts.set(key, item);
+    const address = request.socket.remoteAddress ?? 'unknown';
+    if (policy === 'profile' && !request.frameUser)
+      throw new UnauthorizedException();
+    const limits: Array<[string, number]> =
+      policy === 'profile'
+        ? [
+            [`profile:account:${request.frameUser!.id}`, 10],
+            [`profile:address:${address}`, 30],
+          ]
+        : [[`${address}:${policy}`, 5]];
+    const missing = limits.filter(([key]) => !this.attempts.has(key)).length;
+    if (this.attempts.size + missing > 10000)
+      throw new HttpException('Rate limited', 429);
+    let exceeded = false;
+    for (const [key, limit] of limits) {
+      let item = this.attempts.get(key);
+      if (!item) {
+        item = { count: 0, until: now + 60000 };
+        this.attempts.set(key, item);
+      }
+      if (++item.count > limit) exceeded = true;
     }
-    if (++item.count > 5) throw new HttpException('Rate limited', 429);
+    if (exceeded) throw new HttpException('Rate limited', 429);
     return true;
   }
 }

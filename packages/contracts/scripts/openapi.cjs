@@ -13,6 +13,7 @@ const {
   apiErrorSchema,
   catalogContracts,
   authContracts,
+  userContracts,
   googleOAuthContracts,
   googleOAuthSourceSchema,
 } = require('@frame/contracts');
@@ -200,6 +201,17 @@ function generateOpenApi() {
       responses,
     });
   }
+  const profile = userContracts.updateProfile;
+  registry.registerPath({
+    method: profile.method, path: profile.path, operationId: profile.operationId,
+    security: [{ SessionCookie: [] }],
+    description: 'Update only the authenticated active user displayName. Exact Origin, application/json and X-Frame-Client: web required. Limits: 10/minute/account and 30/minute/socket address, independently enforced in this process. Trim outer whitespace; 1-100 Unicode code points. Unchanged names avoid a write; concurrent edits use ordinary last-committed-write semantics. Response is a fresh canonical identity read, private, no-store. Request-time session authorization does not serialize with logout.',
+    request: { body: { required: true, content: { 'application/json': { schema: profile.request } } } },
+    responses: {
+      200: { description: 'Confirmed canonical current-user identity.', headers: privateHeaders, content: { 'application/json': { schema: authUser } } },
+      ...Object.fromEntries([[400, 'VALIDATION_ERROR'], [401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [503, 'HTTP_ERROR'], [500, 'INTERNAL_ERROR']].map(([status, code]) => [status, { ...errorResponse(`Error: ${code}.`), headers: { ...privateHeaders, 'X-Request-Id': { schema: { $ref: '#/components/schemas/RequestId' } } } }])),
+    },
+  });
   const redirectHeaders = {
     ...privateHeaders,
     'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } },

@@ -116,13 +116,13 @@ test('auth OpenAPI exposes string bounds and notes runtime normalization differe
 });
 
 
-test('canonical identity OpenAPI requires authentication and does not invent future routes', () => {
+test('canonical identity OpenAPI requires authentication and documents only implemented routes', () => {
   const document = generateOpenApi();
   const user = document.components.schemas.AuthResponse.properties.user;
   assert.ok(user.required.includes('authentication'));
   assert.equal(user.properties.authentication.additionalProperties, false);
   assert.deepEqual(user.properties.authentication.required, ['providers', 'canChangePassword']);
   assert.deepEqual(user.properties.authentication.properties.providers.items.enum, ['password', 'google']);
-  assert.equal(document.paths['/api/v1/me'].patch, undefined);
+  assert.ok(document.paths['/api/v1/me'].patch);
   assert.equal(document.paths['/api/v1/me/password'], undefined);
 });

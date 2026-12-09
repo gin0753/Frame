@@ -48,6 +48,7 @@ An endpoint must not silently ignore an unsupported filter. Either implement its
 | POST   | `/auth/login`                       | establish session                                                                                          |
 | POST   | `/auth/logout`                      | revoke current session                                                                                     |
 | GET    | `/me`                               | current authenticated user                                                                                 |
+| PATCH  | `/me`                               | strict `{displayName}`; update the authenticated active user; HTTP 200 canonical `{user}`                    |
 | DELETE | `/me`                               | explicitly authenticated deletion flow with re-auth confirmation                                           |
 | GET    | `/me/library?list=watchlist&page=1` | own lists only; list accepts watchlist, favorites or watched                                               |
 | PATCH  | `/me/library/:tmdbMovieId`          | non-empty partial object of `inWatchlist`, `isFavorite`, `isWatched`, `viewedOn`; omitted fields unchanged |
@@ -61,6 +62,12 @@ An endpoint must not silently ignore an unsupported filter. Either implement its
 | GET    | `/me/recommendations?limit=12`      | own ranked titles + reason codes                                                                           |
 
 All `/me` routes require authentication. Do not accept `userId` from clients to choose whose data is read or changed. `/auth` endpoints need rate limits and CSRF/cookie controls as chosen in the authentication ADR.
+
+**Implemented canonical identity (Stage 6.7 C1):** registration, login and GET `/me` return `{user}` with public `id`, `email`, `displayName` and required `authentication: {providers: Array<"password" | "google">, canChangePassword: boolean}`. Providers and capabilities derive from actual stored account state; providers are unique and ordered password then Google. Capability flags guide frontend presentation and do not grant authorization. Credential, provider-subject and session metadata are not public identity fields.
+
+**Implemented profile mutation (Stage 6.7 C2):** PATCH `/me` accepts only strict `{displayName}`, reusing the shared schema: trim outer whitespace, then accept 1–100 Unicode code points while preserving existing internal whitespace, case and Unicode behavior. Reject unknown or unauthorized fields. The target comes exclusively from authenticated server-side context, and the write requires an active user. Return HTTP 200 with canonical confirmed `{user}`; unchanged normalized names avoid a write. A fresh read may reflect a later concurrent update under ordinary last-committed-write semantics. Authorization is checked at request time; this ordinary mutation does not serialize with concurrent logout. Existing session authentication, exact configured Origin, JSON and `X-Frame-Client: web` mutation protection apply. Success and error responses are `Cache-Control: private, no-store`; successful profile mutation does not change the session cookie. Future Profile Editor validation must reuse the shared schema and count Unicode code points rather than UTF-16 `string.length` or an incompatible native `maxLength` restriction.
+
+The current dedicated profile-mutation policy independently limits requests to 10/minute/authenticated account and 30/minute/source socket address using process-local fixed windows. This is an operational policy, not an immutable transport contract. Account keys come from trusted authentication context; client-supplied forwarding headers are not trusted. Trusted production proxy/client-IP configuration and distributed enforcement remain release gates.
 
 ## 4. DTO samples
 
