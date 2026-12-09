@@ -62,6 +62,7 @@ test('concurrent logins create independent session digests', async () => {
   };
   const sessions = [];
   const tx = {
+    $queryRaw: async (strings) => strings[0].includes('set_config') ? [] : [{ id: user.id }],
     user: { findFirst: async () => user },
     session: { create: async ({ data }) => sessions.push(data) },
   };
@@ -127,6 +128,7 @@ test('HTTP auth errors distinguish duplicate email from session uniqueness and o
       },
       $transaction: async (work) =>
         work({
+            $queryRaw: async (strings) => strings[0].includes('set_config') ? [] : [{ id: user.id }],
           user: {
             create: async ({ data }) => {
               assert.equal(data.email, 'test@example.com');

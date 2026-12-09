@@ -11,6 +11,7 @@ import { AuthService } from './auth.service';
 
 export type AuthenticatedRequest = Request & {
   frameUser?: PublicUser;
+  frameSessionId?: string;
 };
 export function sessionCookie(
   request: Request,
@@ -30,9 +31,11 @@ export class SessionGuard implements CanActivate {
   ) {}
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    request.frameUser = await this.auth.current(
+    const session = await this.auth.currentSession(
       sessionCookie(request, this.config.cookie),
     );
+    request.frameUser = session.user;
+    request.frameSessionId = session.sessionId;
     return true;
   }
 }

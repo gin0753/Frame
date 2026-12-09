@@ -19,6 +19,7 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
     '/api/v1/auth/login',
     '/api/v1/auth/logout',
     '/api/v1/me',
+    '/api/v1/me/password',
     '/api/v1/auth/google',
     '/api/v1/auth/google/callback',
     '/api/v1/auth/google/availability',
@@ -124,5 +125,5 @@ test('canonical identity OpenAPI requires authentication and documents only impl
   assert.deepEqual(user.properties.authentication.required, ['providers', 'canChangePassword']);
   assert.deepEqual(user.properties.authentication.properties.providers.items.enum, ['password', 'google']);
   assert.ok(document.paths['/api/v1/me'].patch);
-  assert.equal(document.paths['/api/v1/me/password'], undefined);
+  assert.ok(document.paths['/api/v1/me/password'].post);
 });

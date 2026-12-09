@@ -17,6 +17,8 @@ export const apiErrorSchema = z.strictObject({
   error: z.strictObject({
     code: z.enum([
       'VALIDATION_ERROR',
+      'INVALID_CURRENT_PASSWORD',
+      'PASSWORD_UNCHANGED',
       'UNAUTHENTICATED',
       'FORBIDDEN',
       'NOT_FOUND',
@@ -98,6 +100,8 @@ export const loginRequestSchema = z.strictObject({
   email: authEmail,
   password: loginPassword,
 });
+export const changePasswordRequestSchema = z.strictObject({ currentPassword: loginPassword, newPassword: registrationPassword });
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 export const updateProfileRequestSchema = z.strictObject({ displayName: displayNameSchema });
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 export const logoutRequestSchema = z.strictObject({});
@@ -174,6 +178,7 @@ export const authContracts = {
 } as const;
 
 export const userContracts = {
+  changePassword: { method: 'post', path: '/api/v1/me/password', operationId: 'changeCurrentUserPassword', request: changePasswordRequestSchema, successStatus: 204 },
   updateProfile: {
     method: 'patch', path: '/api/v1/me', operationId: 'updateCurrentUserProfile',
     request: updateProfileRequestSchema, response: authResponseSchema, successStatus: 200,

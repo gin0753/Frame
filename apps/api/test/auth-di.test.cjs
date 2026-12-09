@@ -90,6 +90,7 @@ for (const inferredMetadata of [true, false]) {
         user: { findUnique: async () => user },
         $transaction: async (work) =>
           work({
+            $queryRaw: async (strings) => strings[0].includes('set_config') ? [] : [{ id: user.id }],
             user: {
               create: async () => user,
               findFirst: async () => user,
@@ -154,14 +155,14 @@ for (const inferredMetadata of [true, false]) {
       await t.test(
         'unexpected guard errors remain internal errors',
         async () => {
-          const current = service.current;
+          const current = service.currentSession;
           try {
-            service.current = async () => {
+            service.currentSession = async () => {
               throw new TypeError('private internal failure');
             };
             await expectError(await me(), 500, 'INTERNAL_ERROR');
           } finally {
-            service.current = current;
+            service.currentSession = current;
           }
         },
       );

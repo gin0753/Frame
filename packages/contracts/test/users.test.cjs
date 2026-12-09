@@ -78,5 +78,5 @@ test('profile OpenAPI agrees with route, strict request, canonical response and 
     route.responses[200].content['application/json'].schema.$ref,
     '#/components/schemas/AuthResponse',
   );
-  assert.equal(doc.paths['/api/v1/me/password'], undefined);
+  assert.ok(doc.paths['/api/v1/me/password'].post);
 });

@@ -1,5 +1,7 @@
 ﻿import {
   ConflictException,
+  ForbiddenException,
+  HttpException,
   Inject,
   Injectable,
   InternalServerErrorException,
@@ -8,9 +10,17 @@
 } from '@nestjs/common';
 import { projectPublicUser, publicUserSelect } from '../common/public-user';
 import * as argon2 from 'argon2';
-import type { LoginRequest, RegisterRequest } from '@frame/contracts';
+import type {
+  ChangePasswordRequest,
+  LoginRequest,
+  RegisterRequest,
+} from '@frame/contracts';
 import { DatabaseService } from '../database/database.service';
 import { createSession, sessionDigest, sessionToken } from './session';
+
+import { lockActiveUser } from './user-lock';
+import { PasswordChangeException } from './password-change.exception';
+import { Prisma } from '../generated/prisma/client';
 
 const options = {
   type: argon2.argon2id,
@@ -125,6 +135,7 @@ export class AuthService {
         throw new UnauthorizedException();
       const token = sessionToken();
       const publicUser = await client.$transaction(async (tx) => {
+        await lockActiveUser(tx, user.id, this.db.schema ?? 'public');
         const current = await tx.user.findFirst({
           where: {
             id: user.id,
@@ -143,6 +154,9 @@ export class AuthService {
     }
   }
   async current(token?: string) {
+    return (await this.currentSession(token)).user;
+  }
+  async currentSession(token?: string) {
     const hash = sessionDigest(token);
     if (!hash) throw new UnauthorizedException();
     try {
@@ -153,13 +167,83 @@ export class AuthService {
           user: { deletedAt: null },
         },
         select: {
+          id: true,
           user: { select: publicUserSelect },
         },
       });
       if (!session) throw new UnauthorizedException();
-      return projectPublicUser(session.user);
+      return { user: projectPublicUser(session.user), sessionId: session.id };
     } catch (error) {
       this.failure(error);
+    }
+  }
+  async changePassword(
+    userId: string,
+    sessionId: string,
+    input: ChangePasswordRequest,
+  ) {
+    try {
+      const client = this.client();
+      const snapshot = await client.user.findUnique({
+        where: { id: userId },
+        select: { passwordHash: true, deletedAt: true },
+      });
+      if (!snapshot || snapshot.deletedAt) throw new UnauthorizedException();
+      if (!snapshot.passwordHash) throw new ForbiddenException();
+      const verifiedHash = snapshot.passwordHash;
+      // One shared reservation covers both expensive operations and always releases.
+      const replacement = await this.password(async () => {
+        if (!(await argon2.verify(verifiedHash, input.currentPassword)))
+          throw new PasswordChangeException('INVALID_CURRENT_PASSWORD');
+        if (input.currentPassword === input.newPassword)
+          throw new PasswordChangeException('PASSWORD_UNCHANGED');
+        return argon2.hash(input.newPassword, options);
+      });
+      await client.$transaction(
+        async (tx) => {
+          await lockActiveUser(tx, userId, this.db.schema ?? 'public');
+          // Logout deletes only Session rows, so it either precedes this lock or
+          // waits until our transaction has committed. It never waits for User.
+          const locked = await tx.$queryRaw<
+            Array<{ id: string }>
+          >`SELECT id FROM "Session" WHERE id = ${sessionId}::uuid AND "userId" = ${userId}::uuid FOR UPDATE`;
+          if (locked.length !== 1) throw new UnauthorizedException();
+          const current = await tx.user.findFirst({
+            where: { id: userId, deletedAt: null, passwordHash: verifiedHash },
+            select: { id: true },
+          });
+          // Separate statement: target-list expressions can be evaluated before a
+          // row-lock wait; transaction-start now() would also accept stale expiry.
+          const eligible = await tx.$queryRaw<
+            Array<{ id: string }>
+          >`SELECT id FROM "Session" WHERE id = ${sessionId}::uuid AND "userId" = ${userId}::uuid AND "expiresAt" > clock_timestamp()`;
+          if (!current || eligible.length !== 1)
+            throw new UnauthorizedException();
+          await tx.user.update({
+            where: { id: userId },
+            data: { passwordHash: replacement },
+          });
+          await tx.session.deleteMany({ where: { userId } });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      );
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      if (
+        error instanceof Prisma.PrismaClientInitializationError ||
+        (error instanceof Prisma.PrismaClientKnownRequestError &&
+          [
+            'P1000',
+            'P1001',
+            'P1002',
+            'P1008',
+            'P1017',
+            'P2024',
+            'P2037',
+          ].includes(error.code))
+      )
+        throw new ServiceUnavailableException();
+      throw error;
     }
   }
   async logout(token?: string) {

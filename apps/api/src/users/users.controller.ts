@@ -2,6 +2,9 @@ import {
   Body,
   Controller,
   Header,
+  HttpCode,
+  Post,
+  Res,
   Inject,
   Patch,
   Req,
@@ -10,17 +13,50 @@ import {
 } from '@nestjs/common';
 import {
   authResponseSchema,
+  changePasswordRequestSchema,
+  type ChangePasswordRequest,
   updateProfileRequestSchema,
   type UpdateProfileRequest,
 } from '@frame/contracts';
 import { AUTH_THROTTLE, MutationGuard } from '../auth/mutation.guard';
 import { SessionGuard, type AuthenticatedRequest } from '../auth/session.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import type { Response } from 'express';
+import { AuthService } from '../auth/auth.service';
+import { AuthConfig } from '../auth/auth.config';
 import { UsersService } from './users.service';
 
 @Controller('me')
 export class UsersController {
-  constructor(@Inject(UsersService) private readonly users: UsersService) {}
+  constructor(
+    @Inject(UsersService) private readonly users: UsersService,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(AuthConfig) private readonly config: AuthConfig,
+  ) {}
+
+  @Post('password')
+  @HttpCode(204)
+  @UseGuards(SessionGuard, MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'password-change')
+  @Header('Cache-Control', 'private, no-store')
+  async changePassword(
+    @Req() request: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(changePasswordRequestSchema))
+    input: ChangePasswordRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.auth.changePassword(
+      request.frameUser!.id,
+      request.frameSessionId!,
+      input,
+    );
+    response.clearCookie(this.config.cookie, {
+      httpOnly: true,
+      secure: this.config.secure,
+      sameSite: 'lax',
+      path: '/',
+    });
+  }
 
   @Patch()
   @UseGuards(SessionGuard, MutationGuard)

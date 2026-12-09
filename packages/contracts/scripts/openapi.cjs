@@ -212,6 +212,17 @@ function generateOpenApi() {
       ...Object.fromEntries([[400, 'VALIDATION_ERROR'], [401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [503, 'HTTP_ERROR'], [500, 'INTERNAL_ERROR']].map(([status, code]) => [status, { ...errorResponse(`Error: ${code}.`), headers: { ...privateHeaders, 'X-Request-Id': { schema: { $ref: '#/components/schemas/RequestId' } } } }])),
     },
   });
+  const password = userContracts.changePassword;
+  registry.registerPath({
+    method: password.method, path: password.path, operationId: password.operationId,
+    security: [{ SessionCookie: [] }],
+    description: 'Verify current credential and hash replacement outside locks under the shared bounded password-work policy. User-first then authorizing Session lock; revalidate credential, eligibility and Session expiry using current database time after waits. Atomically update credential and revoke all user sessions. No replacement session. Exact Origin, JSON and X-Frame-Client: web required. Limits: 5/minute/account and 20/minute/socket address, process-local. Invalid current password and unchanged password are recoverable 400 errors, distinct from 401 session/credential invalidation.',
+    request: { body: { required: true, content: { 'application/json': { schema: password.request } } } },
+    responses: {
+      204: { description: 'Committed credential replacement and all-session revocation; clear session cookie and require re-login.', headers: { ...privateHeaders, 'Set-Cookie': cookieHeader } },
+      ...Object.fromEntries([[400, 'VALIDATION_ERROR, INVALID_CURRENT_PASSWORD or PASSWORD_UNCHANGED'], [401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [503, 'HTTP_ERROR (dependency unavailability or password-work exhaustion)'], [500, 'INTERNAL_ERROR']].map(([status, code]) => [status, { ...errorResponse(`Error: ${code}.`), headers: { ...privateHeaders, 'X-Request-Id': { schema: { $ref: '#/components/schemas/RequestId' } } } }])),
+    },
+  });
   const redirectHeaders = {
     ...privateHeaders,
     'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } },

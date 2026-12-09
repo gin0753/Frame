@@ -8,6 +8,7 @@ import {
 import { loginRequestSchema, registerRequestSchema } from '@frame/contracts';
 import { DatabaseService } from '../database/database.service';
 import { projectPublicUser, publicUserSelect } from '../common/public-user';
+import { lockActiveUser } from './user-lock';
 import { createSession, sessionToken } from './session';
 import type { Prisma } from '../generated/prisma/client';
 
@@ -62,13 +63,7 @@ export class IdentityService {
       }
     };
     const issue = async (tx: Prisma.TransactionClient, id: string) => {
-      // Set a transaction-local, safely quoted schema for raw SQL; the adapter's
-      // Prisma model routing does not set the PostgreSQL search path for raw queries.
-      await tx.$queryRaw`SELECT set_config('search_path', quote_ident(${this.db.schema ?? 'public'}), true)`;
-      const locked = await tx.$queryRaw<
-        Array<{ id: string }>
-      >`SELECT id FROM "User" WHERE id = ${id}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
-      if (locked.length !== 1) throw new UnauthorizedException();
+      await lockActiveUser(tx, id, this.db.schema ?? 'public');
       const user = await tx.user.findUniqueOrThrow({
         where: { id },
         select: publicUserSelect,

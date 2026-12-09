@@ -12,6 +12,7 @@ import {
   CatalogUnavailableException,
   MovieNotFoundException,
 } from './catalog-unavailable.exception';
+import { PasswordChangeException } from '../auth/password-change.exception';
 export function safeError(error: unknown) {
   const status = error instanceof HttpException ? error.getStatus() : 500;
   return { statusCode: status, message: STATUS_CODES[status] ?? 'Error' };
@@ -37,7 +38,9 @@ export class SafeExceptionFilter implements ExceptionFilter {
         ? request.route.path
         : request.path.toLowerCase().replace(/\/+$/, '');
     const privateRoute =
-      path === '/api/v1/me' || path.startsWith('/api/v1/auth/');
+      path === '/api/v1/me' ||
+      path.startsWith('/api/v1/me/') ||
+      path.startsWith('/api/v1/auth/');
     host
       .switchToHttp()
       .getResponse<Response>()
@@ -48,11 +51,13 @@ export class SafeExceptionFilter implements ExceptionFilter {
         apiErrorSchema.parse({
           error: {
             code:
-              error instanceof CatalogUnavailableException
-                ? 'CATALOG_UNAVAILABLE'
-                : error instanceof MovieNotFoundException
-                  ? 'MOVIE_NOT_FOUND'
-                  : (errorCodes[body.statusCode] ?? 'HTTP_ERROR'),
+              error instanceof PasswordChangeException
+                ? error.code
+                : error instanceof CatalogUnavailableException
+                  ? 'CATALOG_UNAVAILABLE'
+                  : error instanceof MovieNotFoundException
+                    ? 'MOVIE_NOT_FOUND'
+                    : (errorCodes[body.statusCode] ?? 'HTTP_ERROR'),
             message: body.message,
             requestId,
           },

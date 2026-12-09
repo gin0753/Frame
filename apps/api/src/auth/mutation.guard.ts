@@ -30,24 +30,31 @@ export class MutationGuard implements CanActivate {
       !request.is('application/json')
     )
       throw new ForbiddenException();
-    const policy = this.reflector.get<'login' | 'register' | 'profile'>(
-      AUTH_THROTTLE,
-      context.getHandler(),
-    );
+    const policy = this.reflector.get<
+      'login' | 'register' | 'profile' | 'password-change'
+    >(AUTH_THROTTLE, context.getHandler());
     if (!policy) return true;
     const now = Date.now();
     for (const [key, item] of this.attempts)
       if (item.until <= now) this.attempts.delete(key);
     const address = request.socket.remoteAddress ?? 'unknown';
-    if (policy === 'profile' && !request.frameUser)
+    if (
+      (policy === 'profile' || policy === 'password-change') &&
+      !request.frameUser
+    )
       throw new UnauthorizedException();
     const limits: Array<[string, number]> =
-      policy === 'profile'
+      policy === 'password-change'
         ? [
-            [`profile:account:${request.frameUser!.id}`, 10],
-            [`profile:address:${address}`, 30],
+            [`password-change:account:${request.frameUser!.id}`, 5],
+            [`password-change:address:${address}`, 20],
           ]
-        : [[`${address}:${policy}`, 5]];
+        : policy === 'profile'
+          ? [
+              [`profile:account:${request.frameUser!.id}`, 10],
+              [`profile:address:${address}`, 30],
+            ]
+          : [[`${address}:${policy}`, 5]];
     const missing = limits.filter(([key]) => !this.attempts.has(key)).length;
     if (this.attempts.size + missing > 10000)
       throw new HttpException('Rate limited', 429);
