@@ -120,6 +120,12 @@ it('opens the account menu by keyboard and restores focus on Escape', async () =
   await user.keyboard('{Enter}');
   expect(screen.getByRole('menu')).toBeInTheDocument();
   expect(screen.getByText(accountUser.email)).toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: 'My profile' })).toHaveFocus();
+  await user.keyboard('{ArrowDown}');
+  expect(
+    screen.getByRole('menuitem', { name: 'Account settings' }),
+  ).toHaveFocus();
+  await user.keyboard('{ArrowDown}');
   expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveFocus();
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();

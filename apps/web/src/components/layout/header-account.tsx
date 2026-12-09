@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/provider';
 import styles from './header-account.module.css';
+import { Avatar } from '@/components/identity/avatar';
 
 export function useHeaderAccount() {
   const { state, logout, revalidate } = useAuth();
@@ -97,7 +98,11 @@ export function DesktopAccount({ account }: { account: Account }) {
         <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <Button variant="header" size="icon" aria-label="Open account menu">
-              <UserRound aria-hidden="true" />
+              <Avatar
+                name={state.user.displayName}
+                avatarUrl={state.user.avatarUrl}
+                small
+              />
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -120,7 +125,17 @@ export function DesktopAccount({ account }: { account: Account }) {
                 <span>{state.user.email}</span>
               </DropdownMenu.Label>
               <DropdownMenu.Separator className={styles.separator} />
+              <DropdownMenu.Item className={styles.item} asChild>
+                <Link href="/profile">
+                  My profile <UserRound aria-hidden="true" />
+                </Link>
+              </DropdownMenu.Item>
+              <DropdownMenu.Item className={styles.item} asChild>
+                <Link href="/settings/account">Account settings</Link>
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className={styles.separator} />
               <DropdownMenu.Item
+                data-account-action="logout"
                 className={styles.item}
                 disabled={pending !== null}
                 onSelect={(event) => {
@@ -192,11 +207,27 @@ export function MobileAccount({ account }: { account: Account }) {
         </Dialog.Close>
       ) : state.status === 'authenticated' ? (
         <>
+          <Avatar
+            name={state.user.displayName}
+            avatarUrl={state.user.avatarUrl}
+            small
+          />
           <div className={styles.identity}>
             <span>{state.user.displayName}</span>
             <span>{state.user.email}</span>
           </div>
+          <Dialog.Close asChild>
+            <Link href="/profile" className={styles.mobileAction}>
+              My profile
+            </Link>
+          </Dialog.Close>
+          <Dialog.Close asChild>
+            <Link href="/settings/account" className={styles.mobileAction}>
+              Account settings
+            </Link>
+          </Dialog.Close>
           <button
+            data-account-action="logout"
             type="button"
             className={styles.mobileAction}
             disabled={pending !== null}

@@ -13,6 +13,8 @@ import type {
   AuthResponse,
   LoginRequest,
   RegisterRequest,
+  UpdateProfileRequest,
+  ChangePasswordRequest,
 } from '@frame/contracts';
 import { authClient, AuthError } from './client';
 
@@ -29,6 +31,8 @@ type AuthContextValue = {
   register: (input: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   revalidate: () => Promise<void>;
+  updateProfile: (input: UpdateProfileRequest) => Promise<void>;
+  changePassword: (input: ChangePasswordRequest) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -40,6 +44,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const mutations = useRef(0);
   const mutationRequests = useRef(new Set<AbortController>());
   const mounted = useRef(false);
+  const securityMutations = useRef(0);
+  const profilePending = useRef(false);
 
   const revalidate = useCallback(async () => {
     if (mutations.current) return;
@@ -93,7 +99,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [revalidate]);
 
   const mutate = useCallback(
-    async (operation: (signal: AbortSignal) => Promise<AuthState>) => {
+    async (
+      operation: (signal: AbortSignal) => Promise<AuthState>,
+      kind: 'auth' | 'profile' | 'password' = 'auth',
+    ) => {
+      if (
+        kind === 'profile' &&
+        (securityMutations.current || profilePending.current)
+      )
+        throw new AuthError('unavailable');
+      if (kind === 'profile') profilePending.current = true;
+      else securityMutations.current++;
       currentRequest.current?.abort();
       const controller = new AbortController();
       mutationRequests.current.add(controller);
@@ -102,14 +118,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let failed = false;
       try {
         const next = await operation(controller.signal);
-        if (mounted.current && revision.current === version) setState(next);
+        if (kind === 'password' && mounted.current) {
+          // A confirmed revocation is authoritative even if another request
+          // started while it was pending. Retire every earlier identity operation.
+          revision.current++;
+          currentRequest.current?.abort();
+          for (const pending of mutationRequests.current)
+            if (pending !== controller) pending.abort();
+          setState(next);
+        } else if (mounted.current && revision.current === version)
+          setState(next);
+        else if (kind !== 'auth') throw new AuthError('unavailable');
       } catch (error) {
         failed = true;
+        if (
+          kind !== 'auth' &&
+          mounted.current &&
+          revision.current === version &&
+          error instanceof AuthError &&
+          error.kind === 'unauthenticated'
+        ) {
+          revision.current++;
+          setState({ status: 'unauthenticated' });
+        }
         throw error;
       } finally {
         mutations.current--;
+        if (kind === 'profile') profilePending.current = false;
+        else securityMutations.current--;
         mutationRequests.current.delete(controller);
-        if (failed && mounted.current && !mutations.current) void revalidate();
+        if (
+          failed &&
+          kind === 'auth' &&
+          mounted.current &&
+          !mutations.current &&
+          revision.current === version
+        )
+          void revalidate();
       }
     },
     [revalidate],
@@ -118,6 +163,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
+      updateProfile: (input) => {
+        if (state.status !== 'authenticated')
+          return Promise.reject(new AuthError('unauthenticated'));
+        return mutate(
+          async (signal) => ({
+            status: 'authenticated',
+            user: (await authClient.updateProfile(input, signal)).user,
+          }),
+          'profile',
+        );
+      },
+      changePassword: (input) => {
+        if (state.status !== 'authenticated' || securityMutations.current)
+          return Promise.reject(new AuthError('unauthenticated'));
+        return mutate(async (signal) => {
+          await authClient.changePassword(input, signal);
+          return { status: 'unauthenticated' };
+        }, 'password');
+      },
       login: (input) =>
         mutate(async (signal) => ({
           status: 'authenticated',

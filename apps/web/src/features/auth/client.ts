@@ -3,14 +3,24 @@ import {
   googleOAuthContracts,
   loginRequestSchema,
   registerRequestSchema,
+  updateProfileRequestSchema,
+  changePasswordRequestSchema,
+  userContracts,
+  apiErrorSchema,
+  type UpdateProfileRequest,
+  type ChangePasswordRequest,
+  type ApiError,
   type AuthResponse,
   type LoginRequest,
   type RegisterRequest,
 } from '@frame/contracts';
-type AuthValidationError = Extract<
-  ReturnType<typeof loginRequestSchema.safeParse>,
-  { success: false }
->['error'];
+type AuthValidationError = Pick<
+  Extract<
+    ReturnType<typeof loginRequestSchema.safeParse>,
+    { success: false }
+  >['error'],
+  'issues'
+>;
 
 export type AuthErrorKind =
   | 'validation'
@@ -25,6 +35,7 @@ export class AuthError extends Error {
   constructor(
     readonly kind: AuthErrorKind,
     readonly validation?: AuthValidationError,
+    readonly code?: ApiError['error']['code'],
   ) {
     super('Authentication request failed.');
     this.name = 'AuthError';
@@ -33,13 +44,19 @@ export class AuthError extends Error {
 
 async function request(
   path: string,
-  body?: LoginRequest | RegisterRequest | Record<string, never>,
+  body?:
+    | LoginRequest
+    | RegisterRequest
+    | UpdateProfileRequest
+    | ChangePasswordRequest
+    | Record<string, never>,
   signal?: AbortSignal,
+  method = body === undefined ? 'GET' : 'POST',
 ): Promise<AuthResponse | undefined> {
   let response: Response;
   try {
     response = await fetch(path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
@@ -67,9 +84,17 @@ async function request(
       500: 'server',
       503: 'unavailable',
     };
-    throw new AuthError(kind[response.status] ?? 'server');
+    let code: ApiError['error']['code'] | undefined;
+    try {
+      const parsed = apiErrorSchema.safeParse(await response.json());
+      if (parsed.success) code = parsed.data.error.code;
+    } catch {}
+    throw new AuthError(kind[response.status] ?? 'server', undefined, code);
   }
-  if (path === authContracts.logout.path) {
+  if (
+    path === authContracts.logout.path ||
+    path === userContracts.changePassword.path
+  ) {
     if (response.status !== authContracts.logout.successStatus)
       throw new AuthError('server');
     return;
@@ -87,6 +112,21 @@ async function request(
 }
 
 export const authClient = {
+  async updateProfile(input: UpdateProfileRequest, signal?: AbortSignal) {
+    const parsed = updateProfileRequestSchema.safeParse(input);
+    if (!parsed.success) throw new AuthError('validation', parsed.error);
+    return (await request(
+      userContracts.updateProfile.path,
+      parsed.data,
+      signal,
+      'PATCH',
+    ))!;
+  },
+  async changePassword(input: ChangePasswordRequest, signal?: AbortSignal) {
+    const parsed = changePasswordRequestSchema.safeParse(input);
+    if (!parsed.success) throw new AuthError('validation', parsed.error);
+    await request(userContracts.changePassword.path, parsed.data, signal);
+  },
   async googleAvailability(signal?: AbortSignal) {
     try {
       const response = await fetch(googleOAuthContracts.availability.path, {

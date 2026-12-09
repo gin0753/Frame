@@ -15,6 +15,20 @@ const nextConfig: NextConfig = {
     })),
   },
   experimental: { proxyTimeout: 3000 },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "img-src 'self' data: https://image.tmdb.org https://lh3.googleusercontent.com https://lh4.googleusercontent.com",
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return {
       beforeFiles: localApiRewrites({

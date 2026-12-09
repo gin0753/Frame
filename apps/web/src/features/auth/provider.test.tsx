@@ -14,6 +14,8 @@ vi.mock('./client', async (original) => {
       login: vi.fn(),
       register: vi.fn(),
       logout: vi.fn(),
+      updateProfile: vi.fn(),
+      changePassword: vi.fn(),
     },
   };
 });
@@ -31,7 +33,8 @@ const input = {
 };
 afterEach(() => vi.resetAllMocks());
 function View() {
-  const { state, login, register, logout } = useAuth();
+  const { state, login, register, logout, updateProfile, changePassword } =
+    useAuth();
   return (
     <>
       <output>{state.status}</output>
@@ -43,6 +46,23 @@ function View() {
         register
       </button>
       <button onClick={() => void logout().catch(() => {})}>logout</button>
+      <button
+        onClick={() =>
+          void updateProfile({ displayName: 'Draft' }).catch(() => {})
+        }
+      >
+        save profile
+      </button>
+      <button
+        onClick={() =>
+          void changePassword({
+            currentPassword: 'old password',
+            newPassword: 'new password value',
+          }).catch(() => {})
+        }
+      >
+        change password
+      </button>
     </>
   );
 }
@@ -127,4 +147,132 @@ it('does not allow an old me response to overwrite a successful login', async ()
   await act(async () => resolve({ user: { ...user, displayName: 'Old' } }));
   await waitFor(() => expect(screen.getByText('A')).toBeInTheDocument());
   expect(screen.queryByText('Old')).not.toBeInTheDocument();
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+it('applies confirmed profile identity and rejects a delayed pre-save identity read', async () => {
+  const old = deferred<{ user: typeof user }>();
+  vi.mocked(authClient.me)
+    .mockResolvedValueOnce({ user })
+    .mockReturnValueOnce(old.promise);
+  vi.mocked(authClient.updateProfile).mockResolvedValue({
+    user: { ...user, displayName: 'Confirmed' },
+  });
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  act(() => window.dispatchEvent(new Event('focus')));
+  await userEvent.click(screen.getByText('save profile'));
+  await screen.findByText('Confirmed');
+  await act(async () =>
+    old.resolve({ user: { ...user, displayName: 'Stale' } }),
+  );
+  expect(screen.queryByText('Stale')).not.toBeInTheDocument();
+});
+it('prevents duplicate profile submissions and delayed profile restoration after logout', async () => {
+  const save = deferred<{ user: typeof user }>();
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(authClient.updateProfile).mockReturnValue(save.promise);
+  vi.mocked(authClient.logout).mockResolvedValue(undefined);
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('save profile'));
+  await userEvent.click(screen.getByText('save profile'));
+  expect(authClient.updateProfile).toHaveBeenCalledTimes(1);
+  await userEvent.click(screen.getByText('logout'));
+  await screen.findByText('unauthenticated');
+  await act(async () =>
+    save.resolve({ user: { ...user, displayName: 'Delayed' } }),
+  );
+  expect(screen.queryByText('Delayed')).not.toBeInTheDocument();
+  expect(screen.getByText('unauthenticated')).toBeInTheDocument();
+});
+it('keeps recoverable password errors authenticated without background revalidation', async () => {
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(authClient.changePassword).mockRejectedValue(
+    new AuthError('validation', undefined, 'INVALID_CURRENT_PASSWORD'),
+  );
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('change password'));
+  expect(screen.getByText('authenticated')).toBeInTheDocument();
+  expect(authClient.me).toHaveBeenCalledTimes(1);
+  expect(authClient.logout).not.toHaveBeenCalled();
+});
+it('password success invalidates pending identity work without redundant logout', async () => {
+  const save = deferred<{ user: typeof user }>();
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(authClient.updateProfile).mockReturnValue(save.promise);
+  vi.mocked(authClient.changePassword).mockResolvedValue(undefined);
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('save profile'));
+  await userEvent.click(screen.getByText('change password'));
+  await screen.findByText('unauthenticated');
+  await act(async () => save.resolve({ user }));
+  expect(screen.queryByText('A')).not.toBeInTheDocument();
+  expect(authClient.logout).not.toHaveBeenCalled();
+});
+it('account mutation 401 invalidates identity while recoverable profile errors keep it', async () => {
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(authClient.updateProfile)
+    .mockRejectedValueOnce(new AuthError('unavailable'))
+    .mockRejectedValueOnce(new AuthError('unauthenticated'));
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('save profile'));
+  expect(screen.getByText('authenticated')).toBeInTheDocument();
+  await userEvent.click(screen.getByText('save profile'));
+  await screen.findByText('unauthenticated');
+});
+
+it('confirmed password revocation wins over a later-started logout failure without revalidating stale work', async () => {
+  const password = deferred<void>();
+  let rejectLogout!: (error: unknown) => void;
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(authClient.changePassword).mockReturnValue(password.promise);
+  vi.mocked(authClient.logout).mockImplementation(
+    () =>
+      new Promise<void>((_resolve, reject) => {
+        rejectLogout = reject;
+      }),
+  );
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('change password'));
+  await userEvent.click(screen.getByText('logout'));
+  await act(async () => password.resolve());
+  await screen.findByText('unauthenticated');
+  await act(async () => rejectLogout(new AuthError('unavailable')));
+  expect(screen.getByText('unauthenticated')).toBeInTheDocument();
+  expect(authClient.me).toHaveBeenCalledTimes(1);
 });

@@ -100,3 +100,64 @@ describe('browser auth transport', () => {
     });
   });
 });
+
+it('uses strict profile PATCH and password POST, preserving bytes and requiring 204', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ user: { ...user, displayName: 'Confirmed' } }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({}));
+  vi.stubGlobal('fetch', fetchMock);
+  expect(
+    (await authClient.updateProfile({ displayName: ' Draft ' })).user
+      .displayName,
+  ).toBe('Confirmed');
+  expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    displayName: 'Draft',
+  });
+  await authClient.changePassword({
+    currentPassword: ' old ',
+    newPassword: ' new password value ',
+  });
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    currentPassword: ' old ',
+    newPassword: ' new password value ',
+  });
+  await expect(
+    authClient.changePassword({
+      currentPassword: 'old',
+      newPassword: 'new password value',
+    }),
+  ).rejects.toMatchObject({ kind: 'server' });
+});
+it('retains sanitized recoverable password codes without exposing response details', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          {
+            error: {
+              code: 'INVALID_CURRENT_PASSWORD',
+              message: 'Bad Request',
+              requestId: 'req_11111111-1111-4111-8111-111111111111',
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+  );
+  await expect(
+    authClient.changePassword({
+      currentPassword: 'old',
+      newPassword: 'new password value',
+    }),
+  ).rejects.toMatchObject({
+    kind: 'validation',
+    code: 'INVALID_CURRENT_PASSWORD',
+  });
+});

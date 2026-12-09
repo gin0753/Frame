@@ -17,7 +17,7 @@ const links = [
 export function Header({
   context = 'home',
 }: {
-  context?: 'home' | 'search' | 'discover' | 'detail';
+  context?: 'home' | 'search' | 'discover' | 'detail' | 'account';
 }) {
   const account = useHeaderAccount();
   const searchPage = context === 'search';

@@ -1,0 +1,368 @@
+.page {
+  min-height: 100svh;
+  background: var(--canvas);
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+}
+.stage > main,
+.stage > footer {
+  position: relative;
+  z-index: 1;
+}
+.main {
+  width: min(100% - var(--gutter) * 2, 68rem);
+  margin: auto;
+  padding: 3.25rem 0 4rem;
+  min-height: 38rem;
+}
+.composition {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  gap: clamp(2rem, 4vw, 4rem);
+}
+.identityPanel,
+.content,
+.identityText {
+  min-width: 0;
+}
+.personName {
+  margin-top: 1.4rem;
+  font-family: var(--font-display);
+  font-size: 2.7rem;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  color: #e9cfb9;
+}
+.identitySubtitle {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  margin-top: 0.75rem;
+  color: var(--text-secondary);
+}
+.personalNav {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 2rem;
+  max-width: 15.5rem;
+}
+.personalNav a {
+  position: relative;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  border-bottom: 1px solid transparent;
+  transition:
+    color var(--motion-fast),
+    background-color var(--motion-fast);
+}
+.personalNav a[aria-current='page'] {
+  color: var(--text-primary);
+  border-bottom-color: var(--stroke);
+  background: linear-gradient(90deg, #d99c670e, #d99c6700);
+}
+.personalNav a[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(50% - 8px);
+  width: 2px;
+  height: 16px;
+  background: var(--accent);
+}
+.personalNav a svg {
+  opacity: 0;
+  color: var(--accent);
+}
+.personalNav a[aria-current='page'] svg,
+.personalNav a:hover svg {
+  opacity: 1;
+}
+.personalNav a:hover {
+  color: var(--text-primary);
+  background-color: #ffffff06;
+}
+.personalNav a:focus-visible {
+  outline-offset: 2px;
+}
+.contentHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid var(--stroke);
+  gap: 1rem;
+}
+.contentHeading h1 {
+  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+.contentHeading p {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  max-width: 29rem;
+  margin-top: 0.65rem;
+}
+.privateLabel {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  margin-top: 0.65rem;
+}
+.nameSection {
+  padding-top: 1.75rem;
+}
+.nameField {
+  width: 100%;
+  max-width: 32rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: #ffffff02;
+  transition:
+    border-color var(--motion-fast),
+    background-color var(--motion-fast);
+}
+.nameField[data-editing='true'] {
+  background: linear-gradient(145deg, #232225ed, #141518f2);
+  border-color: #ffffff26;
+  box-shadow: 0 8px 28px #0000001a;
+}
+.confirmedName {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.confirmedName > .label {
+  grid-column: 1/-1;
+}
+.label {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.confirmedName > p {
+  font-size: 1.25rem;
+  line-height: 1.5;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.02em;
+}
+.textAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  min-height: 44px;
+  font-size: 0.875rem;
+  color: #e9cfb9;
+  padding: 0.25rem 0.5rem;
+  margin-right: -0.5rem;
+  border-radius: 4px;
+}
+.textAction:hover {
+  color: var(--text-primary);
+  background: #d99c670d;
+}
+.nameFeedback {
+  min-height: 3.4rem;
+}
+.accountDetails {
+  padding-top: 0.25rem;
+}
+.content h2 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+.emailRow {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.emailRow strong {
+  font-size: 0.96rem;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+.emailRow p,
+.providerRow p,
+.passwordIntro p {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+.securitySection {
+  padding-top: 1.75rem;
+  margin-top: 1.75rem;
+  border-top: 1px solid var(--stroke);
+}
+.providerRow {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-top: 1.25rem;
+}
+.providerMark {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 50%;
+  color: #d9b08d;
+}
+.providerRow strong,
+.passwordIntro h3 {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.providerRow p {
+  margin-top: 0.3rem;
+}
+.passwordIntro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--stroke);
+}
+.passwordIntro p {
+  max-width: 23rem;
+  margin-top: 0.4rem;
+}
+.settingsLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  color: #e9cfb9;
+}
+.protectedState {
+  max-width: 36rem;
+  padding: 2rem 0 6rem;
+}
+.protectedState h1 {
+  margin-top: 1rem;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 400;
+  line-height: 1.15;
+}
+.protectedState > p:not(:first-child) {
+  margin: 1.5rem 0;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+@media (max-width: 1100px) {
+  .contentHeading {
+    flex-wrap: wrap;
+  }
+  .privateLabel {
+    margin-top: 0;
+  }
+}
+@media (max-width: 900px) {
+  .main {
+    padding-top: 2rem;
+    min-height: 34rem;
+  }
+  .composition {
+    display: block;
+  }
+  .identityIntro {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+  }
+  .personName {
+    margin-top: 0;
+    font-size: 1.875rem;
+  }
+  .identitySubtitle {
+    margin-top: 0.35rem;
+  }
+  .personalNav {
+    display: flex;
+    max-width: none;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+    border-bottom: 1px solid var(--stroke);
+  }
+  .personalNav a {
+    justify-content: flex-start;
+    padding: 0.5rem 0.25rem 0.75rem;
+  }
+  .personalNav a[aria-current='page'] {
+    border-bottom: 2px solid var(--accent);
+    background: linear-gradient(0deg, #d99c6709, #d99c6700);
+  }
+  .personalNav a[aria-current='page']::before,
+  .personalNav a svg {
+    display: none;
+  }
+  .content {
+    padding-top: 1.75rem;
+  }
+  .contentHeading {
+    padding-bottom: 1.4rem;
+  }
+  .contentHeading h1 {
+    font-size: 1.875rem;
+  }
+  .nameSection {
+    padding-top: 1.4rem;
+  }
+}
+@media (max-width: 380px) {
+  .identityIntro[data-long='true'] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+  }
+  .personName {
+    font-size: 1.65rem;
+  }
+}
+@media (max-width: 360px) {
+  .nameField {
+    padding: 1rem;
+  }
+  .confirmedName {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .textAction {
+    justify-self: start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before {
+    scroll-behavior: auto;
+    animation: none !important;
+    transition: none !important;
+  }
+}
