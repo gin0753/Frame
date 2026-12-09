@@ -10,11 +10,11 @@ const Aurora = dynamic(
   () => import('@/components/visual/ambient-vendor/Aurora'),
   { ssr: false },
 );
-// Local owner review uses the accepted Aurora. Production activation remains
-// gated on Phase E acceptance; production builds keep the static default.
+// Progressively enhance the immediate static underlay when motion and rendering
+// eligibility permit; constrained or unavailable rendering retains the fallback.
 export function AccountAtmosphere({
   paused,
-  enhanced = process.env.NODE_ENV === 'development',
+  enhanced = true,
   controlHost,
 }: {
   paused: boolean;

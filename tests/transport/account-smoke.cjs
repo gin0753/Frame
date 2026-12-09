@@ -16,7 +16,7 @@ const { containerIssues } = require('./a31-auth-smoke.cjs');
 const root = path.resolve(__dirname, '../..');
 const origin = 'http://127.0.0.1:3140',
   apiOrigin = 'http://127.0.0.1:3141';
-const evidence = path.join(root, 'tmp/stage-6.7-d');
+const evidence = path.join(root, 'tmp/stage-6.7-e');
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/al8AAAAASUVORK5CYII=',
   'base64',
@@ -210,7 +210,13 @@ async function main() {
         measured.scrollWidth <= measured.width,
         label + ' horizontal overflow',
       );
-      assert.equal(measured.canvasCount, 0, 'static production default');
+      assert.ok(measured.canvasCount <= 1, 'at most one atmosphere canvas');
+      if (
+        await page.evaluate(
+          () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+        )
+      )
+        assert.equal(measured.canvasCount, 0, 'reduced motion uses static');
       metrics.push({ label, ...measured });
     }
     async function post(pathname, body) {
@@ -239,7 +245,55 @@ async function main() {
       password: 'disposable original password',
       displayName: 'Alex Morgan',
     };
-    assert.equal(await post('/api/v1/auth/register', account), 201);
+    await page.goto(origin + '/register');
+    await page
+      .getByRole('textbox', { name: 'Display name', exact: true })
+      .fill(account.displayName);
+    await page
+      .getByRole('textbox', { name: 'Email address', exact: true })
+      .fill(account.email);
+    await page
+      .locator('[data-scene="register"] input[name="password"]')
+      .fill(account.password);
+    const registered = page.waitForResponse(
+      (r) => r.url() === origin + '/api/v1/auth/register',
+    );
+    await page
+      .getByRole('button', { name: 'Create account', exact: false })
+      .click();
+    assert.equal((await registered).status(), 201);
+    await expect(page).toHaveURL(origin + '/');
+    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
+    await expect(
+      page.getByRole('link', { name: 'Sign in', exact: true }).first(),
+    ).toBeVisible();
+    await page.goto(origin + '/login');
+    await page
+      .getByRole('textbox', { name: 'Email address', exact: true })
+      .fill(account.email);
+    await page
+      .locator('[data-scene="login"] input[name="password"]')
+      .fill(account.password);
+    const loggedIn = page.waitForResponse(
+      (r) => r.url() === origin + '/api/v1/auth/login',
+    );
+    await page.getByRole('button', { name: 'Sign in', exact: false }).click();
+    assert.equal((await loggedIn).status(), 200);
+    await expect(page).toHaveURL(origin + '/');
+    checks.push(
+      'real registration, logout and password login forms, Header and navigation',
+    );
+    if (process.env.FRAME_ACCOUNT_PERFORMANCE === 'true') {
+      stage = 'production Aurora/static comparison';
+      await require('../visual/account-performance.cjs')({
+        browser,
+        context,
+        origin,
+        evidence,
+      });
+      if (process.env.FRAME_ACCOUNT_PERFORMANCE_ONLY === 'true') return;
+    }
     await page.goto(origin + '/profile');
     await expect(
       page.getByRole('heading', { name: 'My profile', exact: true }),
@@ -401,6 +455,9 @@ async function main() {
       'desktop/tablet/mobile, dialog focus trap/restoration, reduced motion and static fallback',
     );
     stage = 'real password errors and success';
+    const previousSession = await browser.newContext({
+      storageState: await context.storageState(),
+    });
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page
@@ -440,19 +497,29 @@ async function main() {
       0,
     );
     assert.equal(
+      (await previousSession.request.get(origin + '/api/v1/me')).status(),
+      401,
+    );
+    await previousSession.close();
+    assert.equal(
       await post('/api/v1/auth/login', {
         email: account.email,
         password: account.password,
       }),
       401,
     );
-    assert.equal(
-      await post('/api/v1/auth/login', {
-        email: account.email,
-        password: replacement,
-      }),
-      200,
+    await page
+      .getByRole('textbox', { name: 'Email address', exact: true })
+      .fill(account.email);
+    await page
+      .locator('[data-scene="login"] input[name="password"]')
+      .fill(replacement);
+    const relogged = page.waitForResponse(
+      (r) => r.url() === origin + '/api/v1/auth/login',
     );
+    await page.getByRole('button', { name: 'Sign in', exact: false }).click();
+    assert.equal((await relogged).status(), 200);
+    await expect(page).toHaveURL(origin + '/');
     await page.goto(origin + '/settings/account');
     await expect(
       page.getByRole('heading', { name: 'Account settings', exact: true }),

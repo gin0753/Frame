@@ -73,34 +73,40 @@ it('retains the accepted three-window slow-rendering fallback', () => {
   act(() => next!(7500));
   expect(screen.queryByTestId('aurora')).not.toBeInTheDocument();
 });
-it('keeps the production default static without creating a renderer or motion control', () => {
+it('supports an explicitly static render without creating a renderer or motion control', () => {
   vi.stubEnv('NODE_ENV', 'production');
-  render(<AccountAtmosphere paused={false} />);
+  render(<AccountAtmosphere paused={false} enhanced={false} />);
   expect(screen.queryByTestId('aurora')).not.toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
-it('enables the accepted Aurora by default for local development review', () => {
-  vi.stubEnv('NODE_ENV', 'development');
-  render(<AccountAtmosphere paused={false} />);
-  expect(screen.getByTestId('aurora')).toHaveAttribute('data-paused', 'false');
-  expect(renderer).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      colorStops: ['#B39B7B', '#B47D50', '#805A40', '#754E43', '#25211F'],
-      amplitude: 1.55,
-      blend: 0.5,
-      speed: 0.65,
-      height: 0.63,
-      scale: 1.7,
-      glow: 0.85,
-      brightness: 0.85,
-      layers: 2,
-      opacity: 0.53,
-      dpr: 0.75,
-      mouseInteraction: false,
-      intro: false,
-    }),
-  );
-});
+it.each(['development', 'production'])(
+  'enables the accepted Aurora by default in %s',
+  (environment) => {
+    vi.stubEnv('NODE_ENV', environment);
+    render(<AccountAtmosphere paused={false} />);
+    expect(screen.getByTestId('aurora')).toHaveAttribute(
+      'data-paused',
+      'false',
+    );
+    expect(renderer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        colorStops: ['#B39B7B', '#B47D50', '#805A40', '#754E43', '#25211F'],
+        amplitude: 1.55,
+        blend: 0.5,
+        speed: 0.65,
+        height: 0.63,
+        scale: 1.7,
+        glow: 0.85,
+        brightness: 0.85,
+        layers: 2,
+        opacity: 0.53,
+        dpr: 0.75,
+        mouseInteraction: false,
+        intro: false,
+      }),
+    );
+  },
+);
 it('keeps the full static underlay for reduced motion and restarts readiness on restoration', () => {
   const { container, rerender } = render(
     <AccountAtmosphere paused={false} enhanced />,
