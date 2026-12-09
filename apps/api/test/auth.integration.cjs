@@ -68,11 +68,13 @@ test(
       );
       const publicData = await registered.json();
       assert.deepEqual(Object.keys(publicData.user).sort(), [
+        'authentication',
         'displayName',
         'email',
         'id',
       ]);
       assert.equal(publicData.user.email, 'person@example.com');
+      assert.deepEqual(publicData.user.authentication, { providers: ['password'], canChangePassword: true });
       let cookie = registered.headers.get('set-cookie');
       assert.match(cookie, /^frame_session=[A-Za-z0-9_-]{43};/);
       assert.match(cookie, /HttpOnly/);
@@ -107,7 +109,9 @@ test(
       );
       assert.equal((await send('auth/register', credentials)).status, 409);
       assert.equal((await send('auth/register', credentials)).status, 429);
-      assert.equal((await send('me', undefined, cookie)).status, 200);
+      const currentIdentity = await send('me', undefined, cookie);
+      assert.equal(currentIdentity.status, 200);
+      assert.deepEqual(await currentIdentity.json(), publicData);
       for (const path of ['me/', 'ME', 'ME/']) {
         const response = await send(path, undefined, cookie);
         assert.equal(response.status, 200);

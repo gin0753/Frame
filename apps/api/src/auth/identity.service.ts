@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { loginRequestSchema, registerRequestSchema } from '@frame/contracts';
 import { DatabaseService } from '../database/database.service';
+import { projectPublicUser, publicUserSelect } from '../common/public-user';
 import { createSession, sessionToken } from './session';
 import type { Prisma } from '../generated/prisma/client';
 
@@ -42,7 +43,7 @@ export class IdentityService {
     const where = { provider_subject: { provider: 'google', subject } };
     const select = {
       user: {
-        select: { id: true, email: true, displayName: true, deletedAt: true },
+        select: publicUserSelect,
       },
     } as const;
     class IdentityRace extends Error {}
@@ -70,10 +71,10 @@ export class IdentityService {
       if (locked.length !== 1) throw new UnauthorizedException();
       const user = await tx.user.findUniqueOrThrow({
         where: { id },
-        select: { id: true, email: true, displayName: true },
+        select: publicUserSelect,
       });
       await createSession(tx, id, token);
-      return user;
+      return projectPublicUser(user);
     };
     try {
       const user = await client.$transaction(async (tx) => {
@@ -139,17 +140,12 @@ export class IdentityService {
     const where = { provider_subject: { provider: 'google', subject } };
     const select = {
       user: {
-        select: { id: true, email: true, displayName: true, deletedAt: true },
+        select: publicUserSelect,
       },
     } as const;
-    const eligible = (user: {
-      id: string;
-      email: string;
-      displayName: string;
-      deletedAt: Date | null;
-    }) => {
+    const eligible = (user: Parameters<typeof projectPublicUser>[0]) => {
       if (user.deletedAt) throw new UnauthorizedException();
-      return { id: user.id, email: user.email, displayName: user.displayName };
+      return projectPublicUser(user);
     };
     try {
       return await client.$transaction(async (tx) => {
@@ -157,12 +153,13 @@ export class IdentityService {
         if (existing) return eligible(existing.user);
         const user = await tx.user.create({
           data: { email: email.data, displayName, passwordHash: null },
-          select: { id: true, email: true, displayName: true },
+          select: publicUserSelect,
         });
-        await tx.oAuthIdentity.create({
+        const identity = await tx.oAuthIdentity.create({
           data: { userId: user.id, provider: 'google', subject },
+          select: { provider: true },
         });
-        return user;
+        return projectPublicUser({ ...user, identities: [identity] });
       });
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;

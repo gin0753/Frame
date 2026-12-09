@@ -6,6 +6,7 @@
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { projectPublicUser, publicUserSelect } from '../common/public-user';
 import * as argon2 from 'argon2';
 import type { LoginRequest, RegisterRequest } from '@frame/contracts';
 import { DatabaseService } from '../database/database.service';
@@ -67,7 +68,7 @@ export class AuthService {
               displayName: input.displayName,
               passwordHash: hash,
             },
-            select: { id: true, email: true, displayName: true },
+            select: publicUserSelect,
           })
           .catch((error: unknown) => {
             userUniqueViolation =
@@ -78,7 +79,7 @@ export class AuthService {
             throw error;
           });
         await createSession(tx, created.id, token);
-        return created;
+        return projectPublicUser(created);
       });
       return { user, token };
     } catch (error) {
@@ -101,6 +102,7 @@ export class AuthService {
       const client = this.client();
       const user = await client.user.findUnique({
         where: { email: input.email },
+        select: { id: true, passwordHash: true, deletedAt: true },
       });
       const valid = await this.password(async () => {
         this.dummy ??= argon2.hash(
@@ -129,11 +131,11 @@ export class AuthService {
             deletedAt: null,
             passwordHash: user.passwordHash,
           },
-          select: { id: true, email: true, displayName: true },
+          select: publicUserSelect,
         });
         if (!current) throw new UnauthorizedException();
         await createSession(tx, current.id, token);
-        return current;
+        return projectPublicUser(current);
       });
       return { user: publicUser, token };
     } catch (error) {
@@ -151,11 +153,11 @@ export class AuthService {
           user: { deletedAt: null },
         },
         select: {
-          user: { select: { id: true, email: true, displayName: true } },
+          user: { select: publicUserSelect },
         },
       });
       if (!session) throw new UnauthorizedException();
-      return session.user;
+      return projectPublicUser(session.user);
     } catch (error) {
       this.failure(error);
     }

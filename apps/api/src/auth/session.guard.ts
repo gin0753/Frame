@@ -4,12 +4,13 @@
   Inject,
   Injectable,
 } from '@nestjs/common';
+import type { PublicUser } from '@frame/contracts';
 import type { Request } from 'express';
 import { AuthConfig } from './auth.config';
 import { AuthService } from './auth.service';
 
 export type AuthenticatedRequest = Request & {
-  frameUser?: { id: string; email: string; displayName: string };
+  frameUser?: PublicUser;
 };
 export function sessionCookie(
   request: Request,

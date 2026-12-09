@@ -32,6 +32,7 @@ test('Google identity and session are atomic on PostgreSQL', { timeout: 120000 }
     const pathsAfter = await Promise.all(Array.from({ length: 5 }, () => db.client.$queryRaw`SELECT current_setting('search_path') AS path`));
     assert.ok(pathsAfter.every((rows) => rows[0].path === originalSearchPath));
     assert.equal((await db.client.user.findUnique({ where: { id: first.user.id } })).updatedAt.getTime(), beforeUpdatedAt.getTime());
+    assert.deepEqual(first.user.authentication, { providers: ['google'], canChangePassword: false });
     assert.deepEqual(returning.user, first.user); assert.notEqual(first.token, returning.token);
     assert.equal(await db.client.oAuthIdentity.count({ where: { userId: first.user.id } }), 1);
     assert.equal(await db.client.session.count({ where: { userId: first.user.id } }), 2);
@@ -39,7 +40,15 @@ test('Google identity and session are atomic on PostgreSQL', { timeout: 120000 }
     assert.ok(stored.expiresAt.getTime() >= start + 604800000 && stored.expiresAt.getTime() <= Date.now() + 604800000);
     assert.deepEqual(await auth.current(first.token), first.user);
     await auth.logout(first.token); await assert.rejects(auth.current(first.token), { status: 401 });
-    await auth.register({ email: 'password@example.com', displayName: 'Password', password: 'correct horse battery' });
+    const passwordAccount = await auth.register({ email: 'password@example.com', displayName: 'Password', password: 'correct horse battery' });
+    assert.deepEqual(passwordAccount.user.authentication, { providers: ['password'], canChangePassword: true });
+    // Synthetic multiple-provider database fixture, not an account-linking operation.
+    await db.client.oAuthIdentity.create({ data: { userId: passwordAccount.user.id, provider: 'google', subject: 'dual-provider' } });
+    const dual = await auth.login({ email: 'password@example.com', password: 'correct horse battery' });
+    assert.deepEqual(dual.user.authentication, { providers: ['password', 'google'], canChangePassword: true });
+    assert.deepEqual(await auth.current(dual.token), dual.user);
+    assert.deepEqual((await identity.authenticateGoogle(claim('dual-provider', 'password@example.com'))).user, dual.user);
+    assert.deepEqual(await identity.resolveGoogle(claim('dual-provider', 'password@example.com')), dual.user);
     await assert.rejects(identity.authenticateGoogle(claim('conflict', 'password@example.com')), { status: 409 });
     assert.equal(await db.client.oAuthIdentity.count({ where: { subject: 'conflict' } }), 0);
     await pool.query(`CREATE FUNCTION "${schema}".reject_google_session() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF EXISTS (SELECT 1 FROM "${schema}"."User" WHERE id = NEW."userId" AND email = 'rollback@example.com') THEN RAISE EXCEPTION 'test failure'; END IF; RETURN NEW; END $$`);

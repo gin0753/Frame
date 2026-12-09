@@ -8,7 +8,7 @@ test('session uniqueness errors cannot trigger identity race recovery', async ()
     $queryRaw: async (strings) => strings[0].includes('set_config') ? [] : [{ id: 'user' }],
     oAuthIdentity: { findUnique: async () => ({ user: { id: 'user', deletedAt: null } }) },
     user: {
-      findUniqueOrThrow: async () => ({ id: 'user', email: 'test@example.com', displayName: 'Test' }),
+      findUniqueOrThrow: async () => ({ id: 'user', email: 'test@example.com', displayName: 'Test', passwordHash: null, deletedAt: null, identities: [{ provider: 'google' }] }),
     },
     session: { create: async () => { throw { code: 'P2002' }; } },
   };

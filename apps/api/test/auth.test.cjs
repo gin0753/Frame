@@ -58,6 +58,7 @@ test('concurrent logins create independent session digests', async () => {
     displayName: 'Test',
     deletedAt: null,
     passwordHash,
+    identities: [],
   };
   const sessions = [];
   const tx = {
@@ -105,6 +106,7 @@ test('HTTP auth errors distinguish duplicate email from session uniqueness and o
     displayName: 'Test',
     deletedAt: null,
     passwordHash,
+    identities: [],
   };
   const unique = { code: 'P2002', meta: { secret: 'sensitive-prisma-detail' } };
   let mode = 'duplicate';

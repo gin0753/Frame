@@ -64,6 +64,7 @@ test('public responses reject credential and session fields', () => {
     id: '12345678-1234-4123-8123-123456789abc',
     email: 'x@example.com',
     displayName: 'X',
+    authentication: { providers: ['password'], canChangePassword: true },
   };
   assert.deepEqual(authResponseSchema.parse({ user }), { user });
   for (const field of ['passwordHash', 'tokenHash', 'token'])
@@ -105,3 +106,107 @@ test('runtime counts UTF-16 units, preserves bytes and rejects lone surrogates',
     false,
   );
 });
+
+test('canonical identity requires strict authentication with unique ordered providers', () => {
+  const base = {
+    id: '12345678-1234-4123-8123-123456789abc',
+    email: 'x@example.com',
+    displayName: 'X',
+  };
+  for (const providers of [
+    [],
+    ['password'],
+    ['google'],
+    ['password', 'google'],
+  ]) {
+    const user = {
+      ...base,
+      authentication: {
+        providers,
+        canChangePassword: providers.includes('password'),
+      },
+    };
+    assert.deepEqual(authResponseSchema.parse({ user }), { user });
+  }
+  for (const authentication of [
+    undefined,
+    {},
+    { providers: ['google'], canChangePassword: false, subject: 'private' },
+    { providers: ['google', 'password'], canChangePassword: true },
+    { providers: ['google', 'google'], canChangePassword: false },
+    { providers: ['other'], canChangePassword: false },
+    { providers: ['password'], canChangePassword: 'true' },
+  ])
+    assert.equal(
+      authResponseSchema.safeParse({ user: { ...base, authentication } })
+        .success,
+      false,
+    );
+  for (const field of [
+    'passwordHash',
+    'subject',
+    'sessionId',
+    'tokenHash',
+    'identities',
+  ])
+    assert.equal(
+      authResponseSchema.safeParse({
+        user: {
+          ...base,
+          authentication: { providers: ['google'], canChangePassword: false },
+          [field]: 'private',
+        },
+      }).success,
+      false,
+    );
+});
+
+test('shared display name preserves actual Zod code-point limits, whitespace and Unicode behavior', () => {
+  const { displayNameSchema } = require('@frame/contracts');
+  for (const name of [
+    ' A  B ',
+    '\u00e9',
+    'e\u0301',
+    '\u{1f600}'.repeat(50),
+    '\u{1f600}'.repeat(51),
+    '\u{1f600}'.repeat(100),
+    'a\u0000b',
+    '\ud800',
+  ]) {
+    assert.equal(displayNameSchema.parse(name), name.trim());
+    assert.equal(
+      registerRequestSchema.parse({ ...register, displayName: name })
+        .displayName,
+      displayNameSchema.parse(name),
+    );
+  }
+  for (const name of ['', '  ', '\u{1f600}'.repeat(101), 'a'.repeat(101), null, 1])
+    assert.equal(displayNameSchema.safeParse(name).success, false);
+});
+
+for (const [label, hundredCodePoints] of [
+  ['ASCII', 'a'.repeat(100)],
+  ['CJK', '\u7535'.repeat(100)],
+  ['emoji', '\u{1f600}'.repeat(100)],
+  ['mixed Unicode', 'A\u7535\u{1f600}e\u0301'.repeat(20)],
+]) {
+  test(`display name preserves exact 100/101-code-point boundaries for ${label}`, () => {
+    const { displayNameSchema } = require('@frame/contracts');
+    assert.equal(registerRequestSchema.shape.displayName, displayNameSchema);
+    assert.equal(Array.from(hundredCodePoints).length, 100);
+    for (const [name, expected] of [
+      [hundredCodePoints, true],
+      [`  ${hundredCodePoints}  `, true],
+      [hundredCodePoints + 'a', false],
+    ]) {
+      const shared = displayNameSchema.safeParse(name);
+      const registration = registerRequestSchema.safeParse({ ...register, displayName: name });
+      assert.equal(shared.success, expected);
+      assert.equal(registration.success, expected);
+      if (expected) {
+        assert.equal(shared.data, hundredCodePoints);
+        assert.equal(registration.data.displayName, hundredCodePoints);
+      }
+    }
+  });
+}

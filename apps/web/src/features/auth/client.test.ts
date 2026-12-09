@@ -5,6 +5,7 @@ const user = {
   id: '11111111-1111-4111-8111-111111111111',
   email: 'a@example.com',
   displayName: 'A',
+  authentication: { providers: ['password' as const], canChangePassword: true },
 };
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,7 +54,7 @@ describe('browser auth transport', () => {
       password: ' pass ',
     });
     expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({});
-    expect(JSON.stringify(user)).not.toMatch(/token|password/i);
+    expect(JSON.stringify(user)).not.toMatch(/token|passwordHash|subject/i);
   });
   it.each([
     [401, 'unauthenticated'],

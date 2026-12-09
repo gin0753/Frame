@@ -64,11 +64,13 @@ for (const inferredMetadata of [true, false]) {
         displayName: 'DI Test',
         passwordHash: await argon2.hash(password),
         deletedAt: null,
+        identities: [],
       };
       const publicUser = {
         id: user.id,
         email: user.email,
         displayName: user.displayName,
+        authentication: { providers: ['password'], canChangePassword: true },
       };
       database.client = {
         session: {
@@ -89,8 +91,8 @@ for (const inferredMetadata of [true, false]) {
         $transaction: async (work) =>
           work({
             user: {
-              create: async () => publicUser,
-              findFirst: async () => publicUser,
+              create: async () => user,
+              findFirst: async () => user,
             },
             session: {
               create: async () => {
@@ -191,6 +193,7 @@ for (const inferredMetadata of [true, false]) {
               id: user.id,
               email: user.email,
               displayName: user.displayName,
+              authentication: { providers: ['password'], canChangePassword: true },
             });
             const cookieHeader = response.headers.get('set-cookie');
             assert.match(cookieHeader, /HttpOnly/i);

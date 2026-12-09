@@ -47,13 +47,13 @@ const authEmail = z
   .describe(
     'Trimmed and lowercased before validation. OpenAPI length and format keywords cannot exactly model normalization.',
   );
-const authDisplayName = z
+export const displayNameSchema = z
   .string()
   .trim()
   .min(1)
   .max(100)
   .describe(
-    'Outer whitespace is trimmed before validation; limits count UTF-16 code units. OpenAPI string lengths count Unicode code points and do not model trimming.',
+    'Outer whitespace is trimmed before validation. Existing Zod string bounds count Unicode code points, not UTF-16 code units; OpenAPI does not model trimming.',
   );
 // Count UTF-8 bytes without a Node or browser-specific dependency.
 const utf8Length = (value: string) => {
@@ -92,18 +92,39 @@ const registrationPassword = loginPassword
 export const registerRequestSchema = z.strictObject({
   email: authEmail,
   password: registrationPassword,
-  displayName: authDisplayName,
+  displayName: displayNameSchema,
 });
 export const loginRequestSchema = z.strictObject({
   email: authEmail,
   password: loginPassword,
 });
 export const logoutRequestSchema = z.strictObject({});
+// Canonical ordering is password, then google; reject duplicate/reordered wire data.
+export const authenticationSchema = z.strictObject({
+  providers: z
+    .array(z.enum(['password', 'google']))
+    .refine(
+      (providers) =>
+        providers.join(',') ===
+        ['password', 'google']
+          .filter((provider) =>
+            providers.includes(provider as 'password' | 'google'),
+          )
+          .join(','),
+      'Providers must be unique and in canonical order.',
+    )
+    .describe(
+      'Unique providers ordered password then google; ordering and uniqueness are runtime-validated.',
+    ),
+  canChangePassword: z.boolean(),
+});
 export const publicUserSchema = z.strictObject({
   id: z.uuid(),
   email: z.email().max(254),
   displayName: z.string().min(1).max(100),
+  authentication: authenticationSchema,
 });
+export type PublicUser = z.infer<typeof publicUserSchema>;
 export const authResponseSchema = z.strictObject({ user: publicUserSchema });
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
