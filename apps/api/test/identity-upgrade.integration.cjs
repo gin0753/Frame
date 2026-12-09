@@ -33,6 +33,7 @@ test('pre-OAuth migration preserves password user and enforces identity constrai
     const before = { id, email: 'existing@example.com', displayName: 'Existing User', passwordHash: hash };
     await connection.query('INSERT INTO "User" (id, email, "displayName", "passwordHash", "updatedAt") VALUES ($1, $2, $3, $4, now())', [id, before.email, before.displayName, hash]);
     await connection.query(sql('20261203000000_oauth_identity'));
+    await connection.query(sql('20261209000000_google_avatar'));
     const after = await connection.query('SELECT id, email, "displayName", "passwordHash" FROM "User" WHERE id = $1', [id]);
     assert.deepEqual(after.rows[0], before);
     const url = new URL(target);

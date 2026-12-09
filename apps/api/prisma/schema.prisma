@@ -29,6 +29,7 @@ model OAuthIdentity {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   provider  String
   subject   String
+  avatarUrl String?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([provider, subject])

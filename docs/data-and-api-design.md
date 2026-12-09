@@ -197,3 +197,5 @@ Paginate user-owned records in the database first; batch/deduplicate catalogue e
 ## 8. Contract acceptance
 
 Draft schemas validate every example, all mutations specify idempotency/ownership, pagination and errors are consistent, optional external fields do not break clients, and fixture-to-live migration maps established Stage 0.2B provider-independent film fields without redesigning cards.
+
+**Stage 6.7 C4 canonical avatar:** PublicUser requires `avatarUrl: string | null` in registration, password login, GET/PATCH `/me` and Google identity results. The safe projection selects only provider plus avatar URL from OAuthIdentity and revalidates the URL; no subject, token or other OAuth metadata is exposed. Password-only users and missing/unsupported provider pictures return null. This is provider-controlled metadata, never an accepted profile-mutation field.

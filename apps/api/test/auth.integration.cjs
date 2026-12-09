@@ -69,6 +69,7 @@ test(
       const publicData = await registered.json();
       assert.deepEqual(Object.keys(publicData.user).sort(), [
         'authentication',
+        'avatarUrl',
         'displayName',
         'email',
         'id',

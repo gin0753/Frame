@@ -64,6 +64,7 @@ test('public responses reject credential and session fields', () => {
     id: '12345678-1234-4123-8123-123456789abc',
     email: 'x@example.com',
     displayName: 'X',
+    avatarUrl: null,
     authentication: { providers: ['password'], canChangePassword: true },
   };
   assert.deepEqual(authResponseSchema.parse({ user }), { user });
@@ -112,6 +113,7 @@ test('canonical identity requires strict authentication with unique ordered prov
     id: '12345678-1234-4123-8123-123456789abc',
     email: 'x@example.com',
     displayName: 'X',
+    avatarUrl: null,
   };
   for (const providers of [
     [],

@@ -109,6 +109,7 @@ export class GoogleOidcService {
         email: claims.email,
         emailVerified: true,
         displayName: claims.name,
+        picture: claims.picture,
       };
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;

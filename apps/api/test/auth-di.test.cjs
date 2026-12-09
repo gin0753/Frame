@@ -70,6 +70,7 @@ for (const inferredMetadata of [true, false]) {
         id: user.id,
         email: user.email,
         displayName: user.displayName,
+        avatarUrl: null,
         authentication: { providers: ['password'], canChangePassword: true },
       };
       database.client = {
@@ -194,6 +195,7 @@ for (const inferredMetadata of [true, false]) {
               id: user.id,
               email: user.email,
               displayName: user.displayName,
+              avatarUrl: null,
               authentication: { providers: ['password'], canChangePassword: true },
             });
             const cookieHeader = response.headers.get('set-cookie');

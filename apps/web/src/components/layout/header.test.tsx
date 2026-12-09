@@ -13,6 +13,7 @@ const accountUser = {
   id: 'account-a',
   displayName: 'Film Fan',
   email: 'fan@example.com',
+  avatarUrl: null,
   authentication: { providers: ['password' as const], canChangePassword: true },
 };
 beforeEach(() => {

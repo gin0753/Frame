@@ -1,4 +1,4 @@
-import type { PublicUser } from '@frame/contracts';
+import { googleAvatarUrlSchema, type PublicUser } from '@frame/contracts';
 import type { Prisma } from '../generated/prisma/client';
 
 // Internal selection only. Credential presence is needed for capabilities;
@@ -9,7 +9,7 @@ export const publicUserSelect = {
   displayName: true,
   passwordHash: true,
   deletedAt: true,
-  identities: { select: { provider: true } },
+  identities: { select: { provider: true, avatarUrl: true } },
 } as const satisfies Prisma.UserSelect;
 
 type SelectedUser = Prisma.UserGetPayload<{ select: typeof publicUserSelect }>;
@@ -19,10 +19,15 @@ export function projectPublicUser(user: SelectedUser): PublicUser {
   const google = user.identities.some(
     (identity) => identity.provider === 'google',
   );
+  const avatar = googleAvatarUrlSchema.safeParse(
+    user.identities.find((identity) => identity.provider === 'google')
+      ?.avatarUrl,
+  );
   return {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
+    avatarUrl: avatar.success ? avatar.data : null,
     authentication: {
       providers: [
         ...(password ? ['password' as const] : []),

@@ -45,6 +45,7 @@ test('safe projection derives ordered capabilities from stored credentials and r
       id: base.id,
       email: base.email,
       displayName: base.displayName,
+      avatarUrl: null,
       authentication: { providers, canChangePassword },
     });
     assert.deepEqual(publicUserSchema.parse(output), output);
@@ -54,6 +55,18 @@ test('safe projection derives ordered capabilities from stored credentials and r
     );
     assert.equal(input.identities, identities);
   }
-  assert.deepEqual(publicUserSelect.identities, { select: { provider: true } });
+  assert.deepEqual(publicUserSelect.identities, { select: { provider: true, avatarUrl: true } });
   assert.equal('sessions' in publicUserSelect, false);
+});
+
+test('safe projection exposes only a valid Google avatar and ignores other provider metadata', () => {
+  const base = { id: '11111111-1111-4111-8111-111111111111', email: 'a@example.com', displayName: 'A', passwordHash: null, deletedAt: null };
+  const avatarUrl = 'https://lh3.googleusercontent.com/a-/opaque=s96-c';
+  for (const stored of [avatarUrl, null, undefined, 'https://evil.example/a']) {
+    const output = projectPublicUser({ ...base, identities: [{ provider: 'google', avatarUrl: stored, subject: 'private' }] });
+    assert.equal(output.avatarUrl, stored === avatarUrl ? avatarUrl : null);
+    assert.deepEqual(publicUserSchema.parse(output), output);
+    assert.equal('subject' in output, false);
+  }
+  assert.equal(projectPublicUser({ ...base, identities: [{ provider: 'other', avatarUrl }] }).avatarUrl, null);
 });

@@ -42,7 +42,7 @@ test('UsersService writes only the active authenticated user name and reads conf
           },
           findFirst: async ({ where, select }) => {
             assert.deepEqual(where, { id: base.id, deletedAt: null });
-            assert.deepEqual(select.identities, { select: { provider: true } });
+            assert.deepEqual(select.identities, { select: { provider: true, avatarUrl: true } });
             return user;
           },
         },

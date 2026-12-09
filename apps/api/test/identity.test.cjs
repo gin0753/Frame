@@ -18,9 +18,11 @@ test('identity resolution normalizes new accounts and preserves returning profil
   const tx = {
     oAuthIdentity: {
       findUnique: async () => identity,
+      update: async ({ data }) => { Object.assign(user.identities[0], data); return identity; },
       create: async ({ data }) => { user.identities = [{ provider: data.provider }]; identity = { user: { ...user }, ...data }; return identity; },
     },
-    user: { create: async ({ data }) => { user = { id: 'id', deletedAt: null, identities: [], ...data }; return user; } },
+    $queryRaw: async (strings) => strings[0].includes('set_config') ? [] : [{ id: 'id' }],
+    user: { findUniqueOrThrow: async () => identity.user, create: async ({ data }) => { user = { id: 'id', deletedAt: null, identities: [], ...data }; return user; } },
   };
   let user;
   const service = new IdentityService({ client: { $transaction: async (fn) => fn(tx) } });
@@ -29,8 +31,9 @@ test('identity resolution normalizes new accounts and preserves returning profil
   assert.equal(first.displayName, 'Google User');
   assert.equal('passwordHash' in first, false);
   const again = await service.resolveGoogle({ subject: 'Sub', email: 'changed@example.com', emailVerified: true });
-  assert.deepEqual(again, { id: 'id', email: 'test@example.com', displayName: 'Google User', authentication: { providers: ['google'], canChangePassword: false } });
+  assert.deepEqual(again, { id: 'id', email: 'test@example.com', displayName: 'Google User', avatarUrl: null, authentication: { providers: ['google'], canChangePassword: false } });
   identity.user.deletedAt = new Date();
+  tx.$queryRaw = async () => [];
   await assert.rejects(service.resolveGoogle({ subject: 'Sub', email: 'a@example.com', emailVerified: true }), { status: 401 });
 });
 

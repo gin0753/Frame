@@ -120,10 +120,14 @@ test('provider recovers from discovery failure and verifies signed Google identi
     assert.equal(url.searchParams.get('code_challenge'), 'challenge');
     assert.equal(url.searchParams.get('response_type'), 'code');
     const callback = new URL('http://localhost:3000/api/v1/auth/google/callback?code=code&state=state');
-    assert.deepEqual(await service.exchange(callback, { state: 'state', nonce: 'nonce', verifier: 'a'.repeat(43) }), { subject: '12345', email: 'person@example.com', emailVerified: true, displayName: undefined });
+    assert.deepEqual(await service.exchange(callback, { state: 'state', nonce: 'nonce', verifier: 'a'.repeat(43) }), { subject: '12345', email: 'person@example.com', emailVerified: true, displayName: undefined, picture: undefined });
     assert.equal(tokenRequest.get('client_id'), 'client'); assert.equal(tokenRequest.get('client_secret'), 'secret');
     assert.equal(tokenRequest.get('code'), 'code'); assert.equal(tokenRequest.get('code_verifier'), 'a'.repeat(43));
     assert.equal(tokenRequest.get('redirect_uri'), 'http://localhost:3000/api/v1/auth/google/callback');
+    for (const picture of ['https://lh3.googleusercontent.com/a-/opaque=s96-c', null, {}, 'https://unsupported.example/a']) {
+      jwt = makeJwt({ picture });
+      assert.deepEqual((await service.exchange(callback, { state: 'state', nonce: 'nonce', verifier: 'a'.repeat(43) })).picture, picture);
+    }
     jwt = makeJwt({ iss: 'https://wrong.example' });
     await assert.rejects(service.exchange(callback, { state: 'state', nonce: 'nonce', verifier: 'a'.repeat(43) }), { status: 401 });
     jwt = makeJwt({ email: undefined });

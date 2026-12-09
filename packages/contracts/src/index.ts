@@ -124,10 +124,23 @@ export const authenticationSchema = z.strictObject({
     ),
   canChangePassword: z.boolean(),
 });
+// Provider-controlled metadata only; never a client avatar-mutation contract.
+const googleAvatarAddress = z.url({
+  protocol: /^https$/,
+  hostname: /^(lh3|lh4)\.googleusercontent\.com$/,
+});
+export const googleAvatarUrlSchema = z.string().max(2048).refine((value) =>
+  googleAvatarAddress.safeParse(value).success &&
+  // z.url performs real URL parsing. Reject URL-parser repairs and authority extras.
+  /^https:\/\/lh[34]\.googleusercontent\.com(?::443)?\//i.test(value) &&
+  !/[\s\\\u0000-\u001f\u007f]/u.test(value) &&
+  !value.includes('#') && !/%(?![0-9a-f]{2})/i.test(value)
+).describe('Optional provider picture: HTTPS, exact lh3/lh4.googleusercontent.com hosts, default port, no credentials, fragment, whitespace or backslash; maximum 2048 characters. Opaque path/query preserved.');
 export const publicUserSchema = z.strictObject({
   id: z.uuid(),
   email: z.email().max(254),
   displayName: z.string().min(1).max(100),
+  avatarUrl: googleAvatarUrlSchema.nullable(),
   authentication: authenticationSchema,
 });
 export type PublicUser = z.infer<typeof publicUserSchema>;

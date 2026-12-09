@@ -5,7 +5,11 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { loginRequestSchema, registerRequestSchema } from '@frame/contracts';
+import {
+  googleAvatarUrlSchema,
+  loginRequestSchema,
+  registerRequestSchema,
+} from '@frame/contracts';
 import { DatabaseService } from '../database/database.service';
 import { projectPublicUser, publicUserSelect } from '../common/public-user';
 import { lockActiveUser } from './user-lock';
@@ -18,6 +22,7 @@ export type VerifiedGoogleIdentity = {
   email: unknown;
   emailVerified: unknown;
   displayName?: unknown;
+  picture?: unknown;
 };
 
 @Injectable()
@@ -38,6 +43,8 @@ export class IdentityService {
       input.displayName,
     );
     const displayName = name.success ? name.data : 'Google User';
+    const picture = googleAvatarUrlSchema.safeParse(input.picture);
+    const avatarUrl = picture.success ? picture.data : null;
     const client = this.db.client;
     if (!client) throw new ServiceUnavailableException();
     const token = sessionToken();
@@ -64,6 +71,7 @@ export class IdentityService {
     };
     const issue = async (tx: Prisma.TransactionClient, id: string) => {
       await lockActiveUser(tx, id, this.db.schema ?? 'public');
+      await tx.oAuthIdentity.update({ where, data: { avatarUrl } });
       const user = await tx.user.findUniqueOrThrow({
         where: { id },
         select: publicUserSelect,
@@ -130,6 +138,8 @@ export class IdentityService {
       input.displayName,
     );
     const displayName = name.success ? name.data : 'Google User';
+    const picture = googleAvatarUrlSchema.safeParse(input.picture);
+    const avatarUrl = picture.success ? picture.data : null;
     const client = this.db.client;
     if (!client) throw new ServiceUnavailableException();
     const where = { provider_subject: { provider: 'google', subject } };
@@ -138,21 +148,26 @@ export class IdentityService {
         select: publicUserSelect,
       },
     } as const;
-    const eligible = (user: Parameters<typeof projectPublicUser>[0]) => {
-      if (user.deletedAt) throw new UnauthorizedException();
+    const refresh = async (tx: Prisma.TransactionClient, id: string) => {
+      await lockActiveUser(tx, id, this.db.schema ?? 'public');
+      await tx.oAuthIdentity.update({ where, data: { avatarUrl } });
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id },
+        select: publicUserSelect,
+      });
       return projectPublicUser(user);
     };
     try {
       return await client.$transaction(async (tx) => {
         const existing = await tx.oAuthIdentity.findUnique({ where, select });
-        if (existing) return eligible(existing.user);
+        if (existing) return refresh(tx, existing.user.id);
         const user = await tx.user.create({
           data: { email: email.data, displayName, passwordHash: null },
           select: publicUserSelect,
         });
         const identity = await tx.oAuthIdentity.create({
-          data: { userId: user.id, provider: 'google', subject },
-          select: { provider: true },
+          data: { userId: user.id, provider: 'google', subject, avatarUrl },
+          select: { provider: true, avatarUrl: true },
         });
         return projectPublicUser({ ...user, identities: [identity] });
       });
@@ -166,12 +181,14 @@ export class IdentityService {
       ) {
         try {
           // The failed transaction has rolled back before this lookup.
-          const existing = await client.oAuthIdentity.findUnique({
-            where,
-            select,
+          return await client.$transaction(async (tx) => {
+            const existing = await tx.oAuthIdentity.findUnique({
+              where,
+              select,
+            });
+            if (!existing) throw new ConflictException();
+            return refresh(tx, existing.user.id);
           });
-          if (existing) return eligible(existing.user);
-          throw new ConflictException();
         } catch (lookupError) {
           if (
             lookupError instanceof UnauthorizedException ||

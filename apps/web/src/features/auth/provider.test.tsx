@@ -21,6 +21,7 @@ const user = {
   id: '11111111-1111-4111-8111-111111111111',
   email: 'a@example.com',
   displayName: 'A',
+  avatarUrl: null,
   authentication: { providers: ['password' as const], canChangePassword: true },
 };
 const input = {

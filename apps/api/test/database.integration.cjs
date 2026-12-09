@@ -153,6 +153,7 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
           '20261121000000_auth_sessions',
           '20261203000000_oauth_identity',
           '20261204000000_oauth_transactions',
+          '20261209000000_google_avatar',
         ]);
         for (const migration of history.rows) {
           assert.ok(migration.finished_at);
