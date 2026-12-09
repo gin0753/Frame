@@ -16,6 +16,41 @@ const base = {
   deletedAt: null,
   identities: [],
 };
+test('account intent precondition rejects a changed cookie identity before work or rate accounting', () => {
+  for (const policy of ['profile', 'password-change']) {
+    const guard = new MutationGuard(
+      { origin: 'http://localhost:3000' },
+      { get: () => policy },
+    );
+    const call = (expected) =>
+      guard.canActivate({
+        getHandler: () => ({}),
+        switchToHttp: () => ({
+          getRequest: () => ({
+            frameUser: { id: base.id },
+            socket: { remoteAddress: 'local' },
+            is: () => true,
+            get: (key) =>
+              ({
+                origin: 'http://localhost:3000',
+                'x-frame-client': 'web',
+                'x-frame-user': expected,
+              })[key],
+          }),
+        }),
+      });
+    assert.throws(() => call('22222222-2222-4222-8222-222222222222'), {
+      status: 401,
+    });
+    assert.equal(guard.attempts.size, 0);
+    assert.equal(call(base.id), true);
+    assert.equal(
+      call(undefined),
+      true,
+      'legacy current-cookie API semantics remain compatible',
+    );
+  }
+});
 
 test('UsersService writes only the active authenticated user name and reads confirmed state', async () => {
   for (const passwordHash of ['private', null]) {
@@ -42,7 +77,9 @@ test('UsersService writes only the active authenticated user name and reads conf
           },
           findFirst: async ({ where, select }) => {
             assert.deepEqual(where, { id: base.id, deletedAt: null });
-            assert.deepEqual(select.identities, { select: { provider: true, avatarUrl: true } });
+            assert.deepEqual(select.identities, {
+              select: { provider: true, avatarUrl: true },
+            });
             return user;
           },
         },

@@ -71,7 +71,7 @@ it.each(movieFixtures)(
 );
 
 it.each(['poster', 'backdrop', 'both'] as const)(
-  'keeps long-title TMDB links usable with missing %s and after image failure',
+  'keeps long-title internal detail links usable with missing %s and after image failure',
   (missing) => {
     const title = 'A very long synthetic film title '.repeat(8).trim();
     const summary = movieSummarySchema.parse({
@@ -108,10 +108,10 @@ it.each(['poster', 'backdrop', 'both'] as const)(
     for (const image of container.querySelectorAll('img'))
       fireEvent.error(image);
     expect(container.querySelectorAll('img')).toHaveLength(0);
-    for (const link of screen.getAllByRole('link', {
-      name: `Explore ${title} on TMDB`,
-    }))
-      expect(link).toHaveAttribute('href', summary.externalUrl);
+    const links = screen.getAllByRole('link', { name: `Explore ${title}` });
+    expect(links).toHaveLength(3);
+    for (const link of links)
+      expect(link).toHaveAttribute('href', '/movies/42');
     expect(container.querySelectorAll('.movie-image')).toHaveLength(2);
     expect(screen.queryByText('0')).not.toBeInTheDocument();
   },

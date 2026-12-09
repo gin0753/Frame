@@ -16,7 +16,12 @@ const { containerIssues } = require('./a31-auth-smoke.cjs');
 const root = path.resolve(__dirname, '../..');
 const origin = 'http://127.0.0.1:3140',
   apiOrigin = 'http://127.0.0.1:3141';
-const evidence = path.join(root, 'tmp/stage-6.7-e');
+const evidence = path.join(
+  root,
+  process.env.FRAME_AUTH_HARDENING === 'true'
+    ? 'tmp/stage-6.8/browser'
+    : 'tmp/stage-6.7-e',
+);
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/al8AAAAASUVORK5CYII=',
   'base64',
@@ -150,7 +155,10 @@ async function main() {
     );
     stage = 'Chromium launch';
     browser = await chromium.launch({
-      headless: true,
+      headless: process.env.FRAME_AUTH_HEADED !== 'true',
+      ...(process.env.FRAME_AUTH_HARDENING === 'true'
+        ? { ignoreDefaultArgs: ['--disable-back-forward-cache'] }
+        : {}),
       executablePath:
         process.env.FRAME_CHROMIUM_EXECUTABLE ||
         'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -602,6 +610,22 @@ async function main() {
       'exact CSP, no-referrer photo, off-host redirect blocked, Google-only capability',
     );
     assert.equal(await app.get(DatabaseService).client.user.count(), 2);
+    if (process.env.FRAME_AUTH_HARDENING === 'true') {
+      stage = 'authentication ordering and browser lifecycle';
+      checks.push(
+        ...(await require('./auth-hardening.cjs')({
+          browser,
+          origin,
+          app,
+          evidence,
+        })),
+      );
+      assert.equal(
+        await app.get(DatabaseService).client.user.count(),
+        2,
+        'hardening fixture users cleaned',
+      );
+    }
     fs.writeFileSync(
       path.join(evidence, 'report.json'),
       JSON.stringify(

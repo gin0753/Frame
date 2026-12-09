@@ -18,9 +18,7 @@ it('does not expose dead carousel controls for an empty selection', () => {
 });
 it('exposes a loading announcement without interactive skeletons', () => {
   render(<Loading />);
-  expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'BRINGING THE PICTURE INTO FOCUS',
-  );
+  expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+  expect(screen.getByRole('status')).toHaveTextContent('Loading page');
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });

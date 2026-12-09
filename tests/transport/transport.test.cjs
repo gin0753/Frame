@@ -635,7 +635,11 @@ test(
       await expect(
         page.getByRole('heading', { level: 1, name: 'Synthetic live 1' }),
       ).toBeVisible();
-      await expect(page.getByText('Synthetic enriched overview')).toBeVisible();
+      await expect(
+        page.locator(
+          '.cinema-hero:visible .hero-content:not([aria-hidden="true"]) .hero-overview',
+        ),
+      ).toHaveText('Synthetic enriched overview');
       await expect(page.locator('#trending:visible')).toContainText(
         'Synthetic live 1',
       );
@@ -693,6 +697,7 @@ test(
       slowDetail = false;
       // Multi-film Hero: real production RSC composition, synthetic provider/artwork.
       movieCount = 9;
+      await page.setViewportSize({ width: 1440, height: 1080 });
       await page.unroute('https://image.tmdb.org/**');
       const artwork = await Promise.all(
         [
@@ -746,6 +751,7 @@ test(
           imageRequests.push({
             url: event.request.url,
             priority: event.request.initialPriority,
+            initiator: event.initiator,
           });
       });
       const catalogBeforeCarousel = observed.length;
@@ -761,7 +767,57 @@ test(
       await page.keyboard.press('Shift'); // Protect the initial network/visual checks with keyboard interaction.
       await hero.hover();
       await expect(hero.locator('img')).toHaveCount(2);
-      assert.equal(new Set(imageRequests.map((item) => item.url)).size, 2);
+      await fs.mkdir(path.join(root, 'tmp/stage-6.8'), { recursive: true });
+      await fs.writeFile(
+        path.join(root, 'tmp/stage-6.8/homepage-image-initiators.json'),
+        JSON.stringify(
+          {
+            requests: imageRequests,
+            elements: await page.locator('img').evaluateAll((images) =>
+              images.map((image) => ({
+                src: image.currentSrc || image.src,
+                hero: Boolean(image.closest('.cinema-hero')),
+                card: Boolean(image.closest('.movie-card')),
+              })),
+            ),
+          },
+          null,
+          2,
+        ),
+      );
+      // Scope the initial network budget to the Hero's actual current/ahead images.
+      // Native lazy loading may independently request the rails' matching backdrops.
+      const initialHeroSources = await hero
+        .locator('img')
+        .evaluateAll((images) =>
+          images.map((image) => image.currentSrc || image.src),
+        );
+      assert.deepEqual(
+        initialHeroSources
+          .map((src) => new URL(src).pathname.split('/').at(-1))
+          .sort(),
+        ['synthetic42.jpg', 'synthetic43.jpg'],
+      );
+      assert.equal(
+        new Set(
+          imageRequests
+            .filter((item) => initialHeroSources.includes(item.url))
+            .map((item) => item.url),
+        ).size,
+        2,
+      );
+      const railSources = await page
+        .locator('.movie-card img')
+        .evaluateAll((images) =>
+          images.map((image) => image.currentSrc || image.src),
+        );
+      assert.ok(
+        imageRequests.every(
+          (item) =>
+            initialHeroSources.includes(item.url) ||
+            railSources.includes(item.url),
+        ),
+      );
       assert.equal(observed.length - catalogBeforeCarousel, 4);
       assert.equal(
         observed
@@ -813,7 +869,7 @@ test(
       await expect(selectHero(0)).toHaveAttribute('aria-current', 'true');
       await expect(hero.getByRole('link')).toHaveAttribute(
         'href',
-        'https://www.themoviedb.org/movie/42',
+        '/movies/42',
       );
       await expect(hero.locator('.hero-frame-active img')).toHaveAttribute(
         'src',
@@ -827,7 +883,7 @@ test(
       await expect(hero.getByRole('link')).toHaveCount(1);
       await expect(hero.getByRole('link')).toHaveAttribute(
         'href',
-        'https://www.themoviedb.org/movie/43',
+        '/movies/43',
       );
       await expect
         .poll(() =>
@@ -1070,12 +1126,61 @@ test(
         }),
       );
       await protocol.detach();
+      // Independent page: demonstrate why the whole-page listener is not a Hero budget.
+      const diagnosticContext = await browser.newContext();
+      const diagnostic = await diagnosticContext.newPage();
+      try {
+        await diagnostic.setViewportSize({ width: 1440, height: 1080 });
+        await diagnostic.route('https://image.tmdb.org/**', (route) =>
+          route.fulfill({ contentType: 'image/webp', body: artwork[0] }),
+        );
+        const network = await diagnostic.context().newCDPSession(diagnostic);
+        await network.send('Network.enable');
+        const globalUrls = new Set();
+        network.on('Network.requestWillBeSent', (e) => {
+          if (/synthetic4[2-6]\.jpg/.test(e.request.url))
+            globalUrls.add(e.request.url);
+        });
+        await diagnostic.goto(origin);
+        const diagnosticHero = diagnostic.getByRole('region', {
+          name: 'Featured films',
+          exact: true,
+        });
+        await diagnosticHero.hover();
+        await expect(diagnosticHero.locator('img')).toHaveCount(2);
+        await diagnostic.locator('.movie-card').nth(4).scrollIntoViewIfNeeded();
+        await expect.poll(() => globalUrls.size).toBe(5);
+        await expect(diagnosticHero.locator('img')).toHaveCount(2);
+        await fs.writeFile(
+          path.join(root, 'tmp/stage-6.8/homepage-rail-requests.json'),
+          JSON.stringify(
+            {
+              globalUrls: [...globalUrls],
+              heroUrls: await diagnosticHero
+                .locator('img')
+                .evaluateAll((images) =>
+                  images.map((i) => i.currentSrc || i.src),
+                ),
+              railUrls: await diagnostic
+                .locator('.movie-card img')
+                .evaluateAll((images) =>
+                  images.map((i) => i.currentSrc || i.src),
+                ),
+            },
+            null,
+            2,
+          ),
+        );
+        await network.detach();
+      } finally {
+        await diagnosticContext.close();
+      }
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       movieCount = 1;
       failure = 'trending';
       await page.reload();
       await expect(page.locator('#discover:visible')).toContainText(
-        'Featured film unavailable',
+        'The featured film is temporarily unavailable',
       );
       await expect(page.locator('#trending:visible')).toContainText(
         'temporarily unavailable',
@@ -1120,10 +1225,10 @@ test(
       await expect(page.locator('#films:visible')).toContainText(
         'temporarily unavailable',
       );
-      await expect(page.locator('#collections')).toContainText(
+      await expect(page.locator('#collections:visible')).toContainText(
         'Limitless worlds.',
       );
-      await expect(page.locator('#acclaimed')).toContainText(
+      await expect(page.locator('#acclaimed:visible')).toContainText(
         'Festival & Award Recognition',
       );
       for (const width of [320, 768, 1440]) {

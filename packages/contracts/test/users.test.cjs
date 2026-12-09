@@ -79,4 +79,10 @@ test('profile OpenAPI agrees with route, strict request, canonical response and 
     '#/components/schemas/AuthResponse',
   );
   assert.ok(doc.paths['/api/v1/me/password'].post);
+  for (const operation of [route, doc.paths['/api/v1/me/password'].post]) {
+    const header = operation.parameters.find(p => p.name === 'X-Frame-User');
+    assert.equal(header.in, 'header');
+    assert.equal(header.required, false);
+    assert.equal(header.schema.format, 'uuid');
+  }
 });

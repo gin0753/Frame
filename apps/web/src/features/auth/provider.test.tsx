@@ -151,10 +151,12 @@ it('does not allow an old me response to overwrite a successful login', async ()
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
     resolve = done;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 it('applies confirmed profile identity and rejects a delayed pre-save identity read', async () => {
   const old = deferred<{ user: typeof user }>();
@@ -251,17 +253,10 @@ it('account mutation 401 invalidates identity while recoverable profile errors k
   await screen.findByText('unauthenticated');
 });
 
-it('confirmed password revocation wins over a later-started logout failure without revalidating stale work', async () => {
+it('blocks a later logout during password change and preserves confirmed revocation', async () => {
   const password = deferred<void>();
-  let rejectLogout!: (error: unknown) => void;
   vi.mocked(authClient.me).mockResolvedValue({ user });
   vi.mocked(authClient.changePassword).mockReturnValue(password.promise);
-  vi.mocked(authClient.logout).mockImplementation(
-    () =>
-      new Promise<void>((_resolve, reject) => {
-        rejectLogout = reject;
-      }),
-  );
   render(
     <AuthProvider>
       <View />
@@ -272,7 +267,76 @@ it('confirmed password revocation wins over a later-started logout failure witho
   await userEvent.click(screen.getByText('logout'));
   await act(async () => password.resolve());
   await screen.findByText('unauthenticated');
-  await act(async () => rejectLogout(new AuthError('unavailable')));
+  expect(authClient.logout).not.toHaveBeenCalled();
   expect(screen.getByText('unauthenticated')).toBeInTheDocument();
   expect(authClient.me).toHaveBeenCalledTimes(1);
+});
+it('serializes cookie-changing operations without allowing a stale credential response to race another', async () => {
+  const pending = deferred<{ user: typeof user }>();
+  vi.mocked(authClient.me).mockRejectedValue(new AuthError('unauthenticated'));
+  vi.mocked(authClient.login).mockReturnValue(pending.promise);
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('unauthenticated');
+  await userEvent.click(screen.getByText('login'));
+  await userEvent.click(screen.getByText('register'));
+  await userEvent.click(screen.getByText('logout'));
+  expect(authClient.register).not.toHaveBeenCalled();
+  expect(authClient.logout).not.toHaveBeenCalled();
+  await act(async () => pending.resolve({ user }));
+  await screen.findByText('A');
+});
+it('retires cached identity and pending reads on a synthetic persisted-pageshow signal', async () => {
+  const stale = deferred<{ user: typeof user }>();
+  const restored = deferred<{ user: typeof user }>();
+  vi.mocked(authClient.me)
+    .mockResolvedValueOnce({ user })
+    .mockReturnValueOnce(stale.promise)
+    .mockReturnValueOnce(restored.promise);
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  act(() => window.dispatchEvent(new Event('focus')));
+  act(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    ),
+  );
+  expect(screen.getByText('loading')).toBeInTheDocument();
+  expect(screen.queryByText('A')).not.toBeInTheDocument();
+  await act(async () =>
+    stale.resolve({ user: { ...user, displayName: 'Stale' } }),
+  );
+  expect(screen.queryByText('Stale')).not.toBeInTheDocument();
+  await act(async () => restored.reject(new AuthError('unauthenticated')));
+  await screen.findByText('unauthenticated');
+});
+it('revalidates after a restored pending mutation settles, rather than remaining on cached identity', async () => {
+  const pending = deferred<void>();
+  vi.mocked(authClient.me)
+    .mockResolvedValueOnce({ user })
+    .mockRejectedValue(new AuthError('unauthenticated'));
+  vi.mocked(authClient.logout).mockReturnValue(pending.promise);
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('logout'));
+  act(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    ),
+  );
+  expect(screen.getByText('loading')).toBeInTheDocument();
+  await act(async () => pending.resolve());
+  await screen.findByText('unauthenticated');
+  expect(authClient.me).toHaveBeenCalledTimes(2);
 });

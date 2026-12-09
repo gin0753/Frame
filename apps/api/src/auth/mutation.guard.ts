@@ -43,6 +43,15 @@ export class MutationGuard implements CanActivate {
       !request.frameUser
     )
       throw new UnauthorizedException();
+    // Optional intent precondition for account UI requests. A different tab can
+    // change the cookie without changing this page's displayed identity.
+    const expectedUser = request.get('x-frame-user');
+    if (
+      (policy === 'profile' || policy === 'password-change') &&
+      expectedUser !== undefined &&
+      expectedUser !== request.frameUser!.id
+    )
+      throw new UnauthorizedException();
     const limits: Array<[string, number]> =
       policy === 'password-change'
         ? [

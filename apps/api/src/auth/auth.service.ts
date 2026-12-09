@@ -33,8 +33,67 @@ export class AuthService {
   private running = 0;
   private dummy?: Promise<string>;
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
-  private async password<T>(work: () => Promise<T>): Promise<T> {
-    if (this.running >= 4) throw new ServiceUnavailableException();
+  private unavailable(operation: string, reason: string, error?: unknown) {
+    const candidate =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? error.code
+        : undefined;
+    const code =
+      typeof candidate === 'string' &&
+      [
+        'P1000',
+        'P1001',
+        'P1002',
+        'P1008',
+        'P1017',
+        'P2010',
+        'P2024',
+        'P2028',
+        'P2037',
+      ].includes(candidate)
+        ? candidate
+        : undefined;
+    if (reason === 'database_or_operation') {
+      // pg may expose these bounded failures without a Prisma code. Inspect
+      // known signatures only to emit a fixed class, never the message itself.
+      const message = error instanceof Error ? error.message : '';
+      if (
+        code === 'P2024' ||
+        /timeout exceeded when trying to connect/.test(message)
+      )
+        reason = 'pool_timeout';
+      else if (
+        code === 'P2028' ||
+        /Unable to start a transaction in the given time|Transaction already closed/.test(
+          message,
+        )
+      )
+        reason = 'transaction_timeout';
+      else if (
+        /Query read timeout|canceling statement due to statement timeout/.test(
+          message,
+        )
+      )
+        reason = 'query_timeout';
+    }
+    // Strict allowlist only: never serialize exception messages, metadata,
+    // queries, credentials, tokens, URLs or user/request input.
+    console.warn(
+      JSON.stringify({
+        event: 'auth_unavailable',
+        operation,
+        reason,
+        ...(code ? { code } : {}),
+      }),
+    );
+    return new ServiceUnavailableException();
+  }
+  private async password<T>(
+    work: () => Promise<T>,
+    operation: string,
+  ): Promise<T> {
+    if (this.running >= 4)
+      throw this.unavailable(operation, 'password_capacity');
     this.running++;
     try {
       return await work();
@@ -43,10 +102,11 @@ export class AuthService {
     }
   }
   private client() {
-    if (!this.db.client) throw new ServiceUnavailableException();
+    if (!this.db.client)
+      throw this.unavailable('client', 'database_unconfigured');
     return this.db.client;
   }
-  private failure(error: unknown): never {
+  private failure(error: unknown, operation: string): never {
     if (
       error instanceof InternalServerErrorException ||
       error instanceof ConflictException ||
@@ -61,11 +121,12 @@ export class AuthService {
       error.code === 'P2002'
     )
       throw new InternalServerErrorException();
-    throw new ServiceUnavailableException();
+    throw this.unavailable(operation, 'database_or_operation', error);
   }
   async register(input: RegisterRequest) {
-    const hash = await this.password(() =>
-      argon2.hash(input.password, options),
+    const hash = await this.password(
+      () => argon2.hash(input.password, options),
+      'register',
     );
     const token = sessionToken();
     let userUniqueViolation = false;
@@ -101,10 +162,10 @@ export class AuthService {
           });
           if (existing) throw new ConflictException();
         } catch (lookupError) {
-          this.failure(lookupError);
+          this.failure(lookupError, 'register');
         }
       }
-      this.failure(error);
+      this.failure(error, 'register');
     }
   }
   async login(input: LoginRequest) {
@@ -115,11 +176,16 @@ export class AuthService {
         select: { id: true, passwordHash: true, deletedAt: true },
       });
       const valid = await this.password(async () => {
-        this.dummy ??= argon2.hash(
+        const attempt = (this.dummy ??= argon2.hash(
           'FRAME dummy credential never accepted',
           options,
-        );
-        const dummy = await this.dummy;
+        ));
+        const dummy = await attempt.catch((error: unknown) => {
+          // Do not poison every later login after one failed initialization.
+          // The failed request still fails; only a future request may try again.
+          if (this.dummy === attempt) this.dummy = undefined;
+          throw error;
+        });
         try {
           return await argon2.verify(
             user?.passwordHash ?? dummy,
@@ -130,7 +196,7 @@ export class AuthService {
           await argon2.verify(dummy, input.password);
           return false;
         }
-      });
+      }, 'login');
       if (!user || !user.passwordHash || user.deletedAt || !valid)
         throw new UnauthorizedException();
       const token = sessionToken();
@@ -150,7 +216,7 @@ export class AuthService {
       });
       return { user: publicUser, token };
     } catch (error) {
-      this.failure(error);
+      this.failure(error, 'login');
     }
   }
   async current(token?: string) {
@@ -174,7 +240,7 @@ export class AuthService {
       if (!session) throw new UnauthorizedException();
       return { user: projectPublicUser(session.user), sessionId: session.id };
     } catch (error) {
-      this.failure(error);
+      this.failure(error, 'current');
     }
   }
   async changePassword(
@@ -198,7 +264,7 @@ export class AuthService {
         if (input.currentPassword === input.newPassword)
           throw new PasswordChangeException('PASSWORD_UNCHANGED');
         return argon2.hash(input.newPassword, options);
-      });
+      }, 'password-change');
       await client.$transaction(
         async (tx) => {
           await lockActiveUser(tx, userId, this.db.schema ?? 'public');
@@ -242,7 +308,11 @@ export class AuthService {
             'P2037',
           ].includes(error.code))
       )
-        throw new ServiceUnavailableException();
+        throw this.unavailable(
+          'password-change',
+          'database_or_operation',
+          error,
+        );
       throw error;
     }
   }
@@ -252,7 +322,7 @@ export class AuthService {
     try {
       await this.client().session.deleteMany({ where: { tokenHash: hash } });
     } catch (error) {
-      this.failure(error);
+      this.failure(error, 'logout');
     }
   }
 }

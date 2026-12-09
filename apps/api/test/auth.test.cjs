@@ -6,6 +6,87 @@ const { AuthService } = require('../dist/auth/auth.service');
 const { DatabaseService } = require('../dist/database/database.service');
 const { createHash } = require('node:crypto');
 const argon2 = require('argon2');
+test('a failed dummy credential initialization fails that login but does not poison later independent attempts', async () => {
+  const password = 'synthetic recovery password';
+  const user = {
+    id: '11111111-1111-4111-8111-111111111111',
+    email: 'recovery@example.test',
+    displayName: 'Recovery',
+    deletedAt: null,
+    passwordHash: await argon2.hash(password),
+    identities: [],
+  };
+  const tx = {
+    $queryRaw: async (strings) =>
+      strings[0].includes('set_config') ? [] : [{ id: user.id }],
+    user: { findFirst: async () => user },
+    session: { create: async () => ({}) },
+  };
+  const service = new AuthService({
+    client: {
+      user: { findUnique: async () => user },
+      $transaction: async (work) => work(tx),
+    },
+  });
+  const failed = Promise.reject(
+    new Error('private native initialization error'),
+  );
+  failed.catch(() => {});
+  service.dummy = failed; // Test-only injection of an already rejected initialization.
+  await assert.rejects(service.login({ email: user.email, password }), {
+    status: 503,
+  });
+  assert.equal(service.dummy, undefined);
+  assert.equal(
+    (await service.login({ email: user.email, password })).user.id,
+    user.id,
+  );
+  assert.equal(service.running, 0);
+});
+test('unavailability diagnostics contain only fixed classifications and allowlisted codes', async () => {
+  const original = console.warn,
+    entries = [];
+  console.warn = (line) => entries.push(JSON.parse(line));
+  try {
+    for (const code of ['P2028', 'sensitive-not-a-code']) {
+      const service = new AuthService({
+        client: {
+          user: {
+            findUnique: async () => {
+              throw {
+                code,
+                message: 'private-password-token-query',
+                meta: { password: 'never-log-me' },
+              };
+            },
+          },
+        },
+      });
+      await assert.rejects(
+        service.login({
+          email: 'private@example.test',
+          password: 'private-password-token-query',
+        }),
+        { status: 503 },
+      );
+    }
+    assert.deepEqual(entries, [
+      {
+        event: 'auth_unavailable',
+        operation: 'login',
+        reason: 'transaction_timeout',
+        code: 'P2028',
+      },
+      {
+        event: 'auth_unavailable',
+        operation: 'login',
+        reason: 'database_or_operation',
+      },
+    ]);
+  } finally {
+    console.warn = original;
+  }
+});
 
 test('auth configuration requires safe production origin, cookie mode and database', () => {
   const names = [
@@ -62,7 +143,8 @@ test('concurrent logins create independent session digests', async () => {
   };
   const sessions = [];
   const tx = {
-    $queryRaw: async (strings) => strings[0].includes('set_config') ? [] : [{ id: user.id }],
+    $queryRaw: async (strings) =>
+      strings[0].includes('set_config') ? [] : [{ id: user.id }],
     user: { findFirst: async () => user },
     session: { create: async ({ data }) => sessions.push(data) },
   };
@@ -128,7 +210,8 @@ test('HTTP auth errors distinguish duplicate email from session uniqueness and o
       },
       $transaction: async (work) =>
         work({
-            $queryRaw: async (strings) => strings[0].includes('set_config') ? [] : [{ id: user.id }],
+          $queryRaw: async (strings) =>
+            strings[0].includes('set_config') ? [] : [{ id: user.id }],
           user: {
             create: async ({ data }) => {
               assert.equal(data.email, 'test@example.com');

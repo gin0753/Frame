@@ -46,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const mounted = useRef(false);
   const securityMutations = useRef(0);
   const profilePending = useRef(false);
+  const restoring = useRef(false);
 
   const revalidate = useCallback(async () => {
     if (mutations.current) return;
@@ -70,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               : 'unavailable',
         });
     } finally {
+      if (revision.current === version) restoring.current = false;
       if (currentRequest.current === controller) currentRequest.current = null;
     }
   }, []);
@@ -82,7 +84,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void revalidate();
     };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      // A BFCache restore need not emit focus/visibility events. Retire the
+      // cached identity immediately and recheck the actual cookie/session.
+      restoring.current = true;
+      revision.current++;
+      currentRequest.current?.abort();
+      setState({ status: 'loading' });
+      void revalidate();
+    };
     window.addEventListener('focus', onVisible);
+    window.addEventListener('pageshow', onPageShow);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       mounted.current = false;
@@ -94,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // eslint-disable-next-line react-hooks/exhaustive-deps
       for (const controller of mutationRequests.current) controller.abort();
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [revalidate]);
@@ -104,8 +118,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       kind: 'auth' | 'profile' | 'password' = 'auth',
     ) => {
       if (
-        kind === 'profile' &&
-        (securityMutations.current || profilePending.current)
+        kind === 'profile'
+          ? securityMutations.current || profilePending.current
+          : securityMutations.current
       )
         throw new AuthError('unavailable');
       if (kind === 'profile') profilePending.current = true;
@@ -147,6 +162,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (kind === 'profile') profilePending.current = false;
         else securityMutations.current--;
         mutationRequests.current.delete(controller);
+        if (restoring.current && mounted.current && !mutations.current)
+          void revalidate();
         if (
           failed &&
           kind === 'auth' &&
@@ -169,16 +186,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return mutate(
           async (signal) => ({
             status: 'authenticated',
-            user: (await authClient.updateProfile(input, signal)).user,
+            user: (await authClient.updateProfile(input, signal, state.user.id))
+              .user,
           }),
           'profile',
         );
       },
       changePassword: (input) => {
-        if (state.status !== 'authenticated' || securityMutations.current)
+        if (state.status !== 'authenticated')
           return Promise.reject(new AuthError('unauthenticated'));
         return mutate(async (signal) => {
-          await authClient.changePassword(input, signal);
+          await authClient.changePassword(input, signal, state.user.id);
           return { status: 'unauthenticated' };
         }, 'password');
       },

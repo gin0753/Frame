@@ -12,6 +12,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+it('binds profile/password intent to the displayed user without using that header as authentication', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ user }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetchMock);
+  await authClient.updateProfile({ displayName: 'A' }, undefined, user.id);
+  await authClient.changePassword(
+    { currentPassword: 'old password', newPassword: 'new password value' },
+    undefined,
+    user.id,
+  );
+  for (const [, options] of fetchMock.mock.calls) {
+    expect(options.headers['X-Frame-User']).toBe(user.id);
+    expect(options.credentials).toBe('same-origin');
+  }
+});
 
 describe('browser auth transport', () => {
   it('uses relative same-origin requests, normalized contracts, and no token storage', async () => {
@@ -136,20 +153,18 @@ it('uses strict profile PATCH and password POST, preserving bytes and requiring 
 it('retains sanitized recoverable password codes without exposing response details', async () => {
   vi.stubGlobal(
     'fetch',
-    vi
-      .fn()
-      .mockResolvedValue(
-        Response.json(
-          {
-            error: {
-              code: 'INVALID_CURRENT_PASSWORD',
-              message: 'Bad Request',
-              requestId: 'req_11111111-1111-4111-8111-111111111111',
-            },
+    vi.fn().mockResolvedValue(
+      Response.json(
+        {
+          error: {
+            code: 'INVALID_CURRENT_PASSWORD',
+            message: 'Bad Request',
+            requestId: 'req_11111111-1111-4111-8111-111111111111',
           },
-          { status: 400 },
-        ),
+        },
+        { status: 400 },
       ),
+    ),
   );
   await expect(
     authClient.changePassword({

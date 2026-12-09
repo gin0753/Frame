@@ -202,11 +202,14 @@ function generateOpenApi() {
     });
   }
   const profile = userContracts.updateProfile;
+  const accountHeaders = z.object({
+    'X-Frame-User': authContracts.me.response.shape.user.shape.id.optional().describe('Optional expected displayed user id. A supplied value must match the authenticated user or the operation returns 401 without mutation. This precondition does not authenticate the caller.'),
+  });
   registry.registerPath({
     method: profile.method, path: profile.path, operationId: profile.operationId,
     security: [{ SessionCookie: [] }],
     description: 'Update only the authenticated active user displayName. Exact Origin, application/json and X-Frame-Client: web required. Limits: 10/minute/account and 30/minute/socket address, independently enforced in this process. Trim outer whitespace; 1-100 Unicode code points. Unchanged names avoid a write; concurrent edits use ordinary last-committed-write semantics. Response is a fresh canonical identity read, private, no-store. Request-time session authorization does not serialize with logout.',
-    request: { body: { required: true, content: { 'application/json': { schema: profile.request } } } },
+    request: { headers: accountHeaders, body: { required: true, content: { 'application/json': { schema: profile.request } } } },
     responses: {
       200: { description: 'Confirmed canonical current-user identity.', headers: privateHeaders, content: { 'application/json': { schema: authUser } } },
       ...Object.fromEntries([[400, 'VALIDATION_ERROR'], [401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [503, 'HTTP_ERROR'], [500, 'INTERNAL_ERROR']].map(([status, code]) => [status, { ...errorResponse(`Error: ${code}.`), headers: { ...privateHeaders, 'X-Request-Id': { schema: { $ref: '#/components/schemas/RequestId' } } } }])),
@@ -217,7 +220,7 @@ function generateOpenApi() {
     method: password.method, path: password.path, operationId: password.operationId,
     security: [{ SessionCookie: [] }],
     description: 'Verify current credential and hash replacement outside locks under the shared bounded password-work policy. User-first then authorizing Session lock; revalidate credential, eligibility and Session expiry using current database time after waits. Atomically update credential and revoke all user sessions. No replacement session. Exact Origin, JSON and X-Frame-Client: web required. Limits: 5/minute/account and 20/minute/socket address, process-local. Invalid current password and unchanged password are recoverable 400 errors, distinct from 401 session/credential invalidation.',
-    request: { body: { required: true, content: { 'application/json': { schema: password.request } } } },
+    request: { headers: accountHeaders, body: { required: true, content: { 'application/json': { schema: password.request } } } },
     responses: {
       204: { description: 'Committed credential replacement and all-session revocation; clear session cookie and require re-login.', headers: { ...privateHeaders, 'Set-Cookie': cookieHeader } },
       ...Object.fromEntries([[400, 'VALIDATION_ERROR, INVALID_CURRENT_PASSWORD or PASSWORD_UNCHANGED'], [401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [503, 'HTTP_ERROR (dependency unavailability or password-work exhaustion)'], [500, 'INTERNAL_ERROR']].map(([status, code]) => [status, { ...errorResponse(`Error: ${code}.`), headers: { ...privateHeaders, 'X-Request-Id': { schema: { $ref: '#/components/schemas/RequestId' } } } }])),

@@ -52,6 +52,7 @@ async function request(
     | Record<string, never>,
   signal?: AbortSignal,
   method = body === undefined ? 'GET' : 'POST',
+  expectedUserId?: string,
 ): Promise<AuthResponse | undefined> {
   let response: Response;
   try {
@@ -67,6 +68,7 @@ async function request(
             headers: {
               'Content-Type': 'application/json',
               'X-Frame-Client': 'web',
+              ...(expectedUserId ? { 'X-Frame-User': expectedUserId } : {}),
             },
             body: JSON.stringify(body),
           }),
@@ -112,7 +114,11 @@ async function request(
 }
 
 export const authClient = {
-  async updateProfile(input: UpdateProfileRequest, signal?: AbortSignal) {
+  async updateProfile(
+    input: UpdateProfileRequest,
+    signal?: AbortSignal,
+    expectedUserId?: string,
+  ) {
     const parsed = updateProfileRequestSchema.safeParse(input);
     if (!parsed.success) throw new AuthError('validation', parsed.error);
     return (await request(
@@ -120,12 +126,23 @@ export const authClient = {
       parsed.data,
       signal,
       'PATCH',
+      expectedUserId,
     ))!;
   },
-  async changePassword(input: ChangePasswordRequest, signal?: AbortSignal) {
+  async changePassword(
+    input: ChangePasswordRequest,
+    signal?: AbortSignal,
+    expectedUserId?: string,
+  ) {
     const parsed = changePasswordRequestSchema.safeParse(input);
     if (!parsed.success) throw new AuthError('validation', parsed.error);
-    await request(userContracts.changePassword.path, parsed.data, signal);
+    await request(
+      userContracts.changePassword.path,
+      parsed.data,
+      signal,
+      'POST',
+      expectedUserId,
+    );
   },
   async googleAvailability(signal?: AbortSignal) {
     try {
