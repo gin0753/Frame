@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, KeyRound, LockKeyhole } from 'lucide-react';
 import { Header } from '@/components/layout/header';
@@ -14,11 +14,44 @@ import { PasswordDialog } from './password-dialog';
 import { AccountAtmosphere } from './account-atmosphere';
 import styles from './account.module.css';
 
+let motionFallback = false;
+function subscribeMotionPreference(notify: () => void) {
+  window.addEventListener('storage', notify);
+  window.addEventListener('frame-motion-change', notify);
+  return () => {
+    window.removeEventListener('storage', notify);
+    window.removeEventListener('frame-motion-change', notify);
+  };
+}
+function readMotionPreference() {
+  try {
+    return localStorage.getItem('frame.background-motion') === 'off';
+  } catch {
+    return motionFallback;
+  }
+}
+
 export function AccountPage({ view }: { view: 'profile' | 'account' }) {
   const { state, revalidate } = useAuth();
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [controlHost, setControlHost] = useState<HTMLElement | null>(null);
+  const motionDisabled = useSyncExternalStore(
+    subscribeMotionPreference,
+    readMotionPreference,
+    () => true,
+  );
+  const toggleMotion = () => {
+    motionFallback = !motionDisabled;
+    try {
+      localStorage.setItem(
+        'frame.background-motion',
+        motionDisabled ? 'on' : 'off',
+      );
+    } catch {
+      // Keep the preference for this visit when storage is unavailable.
+    }
+    window.dispatchEvent(new Event('frame-motion-change'));
+  };
   useEffect(() => {
     if (state.status === 'unauthenticated') router.replace('/login');
   }, [state.status, router]);
@@ -27,7 +60,10 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
     <div className={styles.page}>
       <Header context="account" />
       <div className={styles.stage}>
-        <AccountAtmosphere paused={dialogOpen} controlHost={controlHost} />
+        <AccountAtmosphere
+          paused={dialogOpen}
+          motionDisabled={motionDisabled}
+        />
         <main id="main" className={styles.main}>
           {state.status !== 'authenticated' ? (
             <div
@@ -84,7 +120,6 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
                 <nav
                   className={styles.personalNav}
                   aria-label="Personal navigation"
-                  ref={setControlHost}
                 >
                   <Link
                     href="/profile"
@@ -130,6 +165,32 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
                     <p>Your sign-in email · read only</p>
                   </div>
                 </section>
+                {account && (
+                  <section
+                    className={styles.appearanceSection}
+                    aria-labelledby="appearance-heading"
+                  >
+                    <h2 id="appearance-heading">Appearance</h2>
+                    <div className={styles.preferenceRow}>
+                      <div>
+                        <span id="motion-label">Background motion</span>
+                        <p>
+                          Animate the background when your device allows it.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-labelledby="motion-label"
+                        aria-checked={!motionDisabled}
+                        onClick={toggleMotion}
+                        className={styles.switch}
+                      >
+                        <span />
+                      </button>
+                    </div>
+                  </section>
+                )}
                 <section
                   className={styles.securitySection}
                   aria-labelledby="security-heading"

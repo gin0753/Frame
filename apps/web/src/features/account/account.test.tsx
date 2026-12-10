@@ -236,3 +236,35 @@ it.each(['rate-limited', 'unavailable'] as const)(
     expect(context.replace).not.toHaveBeenCalled();
   },
 );
+
+it('persists the appearance preference and keeps it out of the profile navigation', async () => {
+  localStorage.clear();
+  context.state = {
+    status: 'authenticated',
+    user: {
+      id: '11111111-1111-4111-8111-111111111111',
+      email: 'a@example.com',
+      displayName: '???? ?? A Person',
+      avatarUrl: null,
+      authentication: { providers: ['google'], canChangePassword: false },
+    },
+  };
+  const { unmount } = render(<AccountPage view="account" />);
+  const toggle = screen.getByRole('switch', { name: 'Background motion' });
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  toggle.focus();
+  await userEvent.keyboard(' ');
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(localStorage.getItem('frame.background-motion')).toBe('off');
+  unmount();
+  const profile = render(<AccountPage view="profile" />);
+  expect(
+    screen.queryByRole('switch', { name: 'Background motion' }),
+  ).not.toBeInTheDocument();
+  profile.unmount();
+  render(<AccountPage view="account" />);
+  expect(
+    screen.getByRole('switch', { name: 'Background motion' }),
+  ).toHaveAttribute('aria-checked', 'false');
+  localStorage.clear();
+});

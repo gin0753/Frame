@@ -132,35 +132,20 @@ it('keeps the full static underlay for reduced motion and restarts readiness on 
     'loading',
   );
 });
-it('gated enhancement pauses for dialogs and visibility, respects disablement and falls back on context loss', () => {
-  const host = document.createElement('nav');
-  document.body.append(host);
-  try {
-    const { rerender, container, unmount } = render(
-      <AccountAtmosphere paused={false} enhanced controlHost={host} />,
-    );
-    expect(screen.getByTestId('aurora')).toHaveAttribute(
-      'data-paused',
-      'false',
-    );
-    rerender(<AccountAtmosphere paused enhanced controlHost={host} />);
-    expect(screen.getByTestId('aurora')).toHaveAttribute('data-paused', 'true');
-    activity.running = false;
-    rerender(<AccountAtmosphere paused={false} enhanced controlHost={host} />);
-    expect(screen.getByTestId('aurora')).toHaveAttribute('data-paused', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Background motion' }));
-    expect(screen.queryByTestId('aurora')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Background motion' }));
-    fireEvent(
-      container.querySelector('[data-status]')!,
-      new Event('webglcontextlost', { bubbles: true }),
-    );
-    expect(screen.queryByTestId('aurora')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Background motion' }),
-    ).toHaveTextContent('unavailable');
-    unmount();
-  } finally {
-    host.remove();
-  }
+it('pauses for dialogs and visibility, unmounts when disabled, and falls back on context loss', () => {
+  const { rerender, container } = render(<AccountAtmosphere paused={false} />);
+  expect(screen.getByTestId('aurora')).toHaveAttribute('data-paused', 'false');
+  rerender(<AccountAtmosphere paused />);
+  expect(screen.getByTestId('aurora')).toHaveAttribute('data-paused', 'true');
+  activity.running = false;
+  rerender(<AccountAtmosphere paused={false} />);
+  expect(screen.getByTestId('aurora')).toHaveAttribute('data-paused', 'true');
+  rerender(<AccountAtmosphere paused={false} motionDisabled />);
+  expect(screen.queryByTestId('aurora')).not.toBeInTheDocument();
+  rerender(<AccountAtmosphere paused={false} />);
+  fireEvent(
+    container.querySelector('[data-status]')!,
+    new Event('webglcontextlost', { bubbles: true }),
+  );
+  expect(screen.queryByTestId('aurora')).not.toBeInTheDocument();
 });

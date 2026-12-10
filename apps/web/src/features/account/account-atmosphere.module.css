@@ -137,39 +137,6 @@
   }
 }
 
-.control {
-  position: absolute;
-  top: calc(100% + 1rem);
-  left: 0;
-  z-index: 2;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--stroke);
-  border-radius: 999px;
-  background: var(--canvas);
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-}
-.motionIcon {
-  display: none;
-}
-@media (max-width: 900px) {
-  .control {
-    top: 0;
-    left: auto;
-    right: 0;
-    width: 44px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-  }
-  .motionLabel {
-    display: none;
-  }
-  .motionIcon {
-    display: inline-flex;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .layer * {
     transition: none !important;

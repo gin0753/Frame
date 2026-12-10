@@ -29,11 +29,11 @@
 }
 .personName {
   margin-top: 1.4rem;
-  font-family: var(--font-display);
-  font-size: 2.7rem;
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 2rem;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-weight: 500;
   overflow-wrap: anywhere;
   color: #e9cfb9;
 }
@@ -300,7 +300,7 @@
   }
   .personName {
     margin-top: 0;
-    font-size: 1.875rem;
+    font-size: 1.65rem;
   }
   .identitySubtitle {
     margin-top: 0.35rem;
@@ -344,7 +344,7 @@
     gap: 0.85rem;
   }
   .personName {
-    font-size: 1.65rem;
+    font-size: 1.45rem;
   }
 }
 @media (max-width: 360px) {
@@ -365,4 +365,65 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+.appearanceSection {
+  padding-top: 1.75rem;
+  margin-top: 1.75rem;
+  border-top: 1px solid var(--stroke);
+}
+.preferenceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.preferenceRow span {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.preferenceRow p {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  margin-top: 0.3rem;
+}
+.switch {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+}
+.switch > span {
+  display: block;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: #55504d;
+  position: relative;
+  transition: background-color var(--motion-fast);
+}
+.switch > span::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  top: 3px;
+  left: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--motion-fast);
+}
+.switch[aria-checked='true'] > span {
+  background: #a97650;
+}
+.switch[aria-checked='true'] > span::after {
+  transform: translateX(16px);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

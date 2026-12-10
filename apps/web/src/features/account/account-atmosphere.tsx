@@ -1,7 +1,5 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { createPortal } from 'react-dom';
-import { Pause, Play } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAmbientActivity } from '@/components/visual/use-ambient-activity';
 import styles from './account-atmosphere.module.css';
@@ -15,16 +13,17 @@ const Aurora = dynamic(
 export function AccountAtmosphere({
   paused,
   enhanced = true,
-  controlHost,
+  motionDisabled = false,
 }: {
   paused: boolean;
   enhanced?: boolean;
-  controlHost?: HTMLElement | null;
+  motionDisabled?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const [disabled, setDisabled] = useState(false),
-    [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
-  const activity = useAmbientActivity(root, paused, disabled);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>(
+    'loading',
+  );
+  const activity = useAmbientActivity(root, paused, motionDisabled);
   const onStatus = useCallback(
     (next: 'ready' | 'fallback') => setStatus(next),
     [],
@@ -122,35 +121,6 @@ export function AccountAtmosphere({
         )}
         <div className={styles.readingShade} />
       </div>
-      {enhanced &&
-        controlHost &&
-        createPortal(
-          <button
-            className={styles.control}
-            aria-label="Background motion"
-            aria-pressed={
-              !disabled && !activity.staticOnly && status !== 'fallback'
-            }
-            onClick={() => setDisabled((value) => !value)}
-          >
-            <span className={styles.motionIcon} aria-hidden="true">
-              {activity.staticOnly || status === 'fallback' ? (
-                <Play size={16} />
-              ) : (
-                <Pause size={16} />
-              )}
-            </span>
-            <span className={styles.motionLabel}>
-              Background motion ·{' '}
-              {status === 'fallback'
-                ? 'unavailable'
-                : activity.staticOnly
-                  ? 'off'
-                  : 'on'}
-            </span>
-          </button>,
-          controlHost,
-        )}
     </>
   );
 }
