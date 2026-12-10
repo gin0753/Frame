@@ -22,6 +22,7 @@ import { lockActiveUser } from './user-lock';
 import { PasswordChangeException } from './password-change.exception';
 import { Prisma } from '../generated/prisma/client';
 
+import { EmailVerificationRequiredException } from './email-action.exception';
 const options = {
   type: argon2.argon2id,
   memoryCost: 19456,
@@ -101,6 +102,9 @@ export class AuthService {
       this.running--;
     }
   }
+  hashPassword(value: string) {
+    return this.password(() => argon2.hash(value, options), 'email-action');
+  }
   private client() {
     if (!this.db.client)
       throw this.unavailable('client', 'database_unconfigured');
@@ -108,6 +112,7 @@ export class AuthService {
   }
   private failure(error: unknown, operation: string): never {
     if (
+      error instanceof EmailVerificationRequiredException ||
       error instanceof InternalServerErrorException ||
       error instanceof ConflictException ||
       error instanceof UnauthorizedException ||
@@ -173,7 +178,12 @@ export class AuthService {
       const client = this.client();
       const user = await client.user.findUnique({
         where: { email: input.email },
-        select: { id: true, passwordHash: true, deletedAt: true },
+        select: {
+          id: true,
+          passwordHash: true,
+          deletedAt: true,
+          emailVerificationRequired: true,
+        },
       });
       const valid = await this.password(async () => {
         const attempt = (this.dummy ??= argon2.hash(
@@ -199,6 +209,8 @@ export class AuthService {
       }, 'login');
       if (!user || !user.passwordHash || user.deletedAt || !valid)
         throw new UnauthorizedException();
+      if (user.emailVerificationRequired)
+        throw new EmailVerificationRequiredException();
       const token = sessionToken();
       const publicUser = await client.$transaction(async (tx) => {
         await lockActiveUser(tx, user.id, this.db.schema ?? 'public');
@@ -207,6 +219,7 @@ export class AuthService {
             id: user.id,
             deletedAt: null,
             passwordHash: user.passwordHash,
+            emailVerificationRequired: false,
           },
           select: publicUserSelect,
         });

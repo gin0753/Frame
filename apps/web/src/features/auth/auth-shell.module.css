@@ -239,7 +239,7 @@
   font-size: 0.75rem;
   font-weight: 500;
 }
-.formInner label input {
+.formInner input {
   width: 100%;
   min-height: 3rem;
   border: 1px solid #ffffff24;
@@ -589,6 +589,28 @@
 .field {
   display: grid;
   gap: 0.35rem;
+}
+.passwordLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.5rem;
+}
+.forgot {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: #cba582;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  border-radius: 2px;
+}
+.forgot:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* Framed Fit remains available only in the development comparison. */

@@ -1,0 +1,10 @@
+# Explicit local-only opt-in. No relay, external delivery, persistent volume or paid service.
+name: frame-mail-local
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - '127.0.0.1:8025:8025'
+      - '127.0.0.1:1025:1025'
+    environment:
+      MP_MAX_MESSAGES: '200'

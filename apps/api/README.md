@@ -215,3 +215,19 @@ Auth endpoints use opaque seven-day sessions and Argon2id (19 MiB, two iteration
 Every successful login or registration creates a fresh session. Existing sessions remain active until expiry or explicit revocation, including after account switching. Logout revokes only the session presented by that request. Explicit session-management and account-security controls remain future work.
 
 Login and registration are limited to five requests per minute per direct socket address and endpoint, in process memory. Forwarded headers are not trusted. Behind an ingress clients may share an address, and limits are not shared across replicas: production use remains blocked until trusted client attribution, distributed limits, ingress and cookie behavior are verified. Email verification, recovery and expired-session cleanup remain release prerequisites. Duplicate registration returns 409 and exposes account existence.
+
+
+## Local Mailpit email preview
+
+The API development script reads ignored `apps/api/.env.tmdb.local`. Configure:
+
+```dotenv
+FRAME_EMAIL_DELIVERY=mailpit
+FRAME_MAILPIT_ORIGIN=http://127.0.0.1:8025
+```
+
+From the repository root run `pnpm.cmd db:up`, then `pnpm.cmd api:dev` and `pnpm.cmd dev` in separate terminals. No per-session email exports are needed; inherited shell overrides still win. Open Mailpit at http://127.0.0.1:8025.
+
+`db:up` starts the existing loopback-only Mailpit Compose project after PostgreSQL; repeated runs reuse its container. For mail alone use `docker compose -f compose.mail.yaml up -d --wait`. Unrelated processes occupying 8025/1025 cause an explicit Compose conflict: do not kill them or expose public bindings. Stop mail with `docker compose -f compose.mail.yaml stop`; `db:down` retains its database-only behavior. No volumes are reset.
+
+Production build/start does not load the local file. Email defaults to disabled, and Mailpit mode rejects NODE_ENV=production. Never expose Mailpit publicly or deploy it to Railway. Tests retain explicit delivery configuration and disposable database targets; their shared Compose helper/test-container operations are unchanged. No new dependencies or paid services are required.

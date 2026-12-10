@@ -7,6 +7,7 @@ export function accountError(error: unknown): string {
   if (error.code === 'PASSWORD_UNCHANGED')
     return 'Choose a password different from your current password.';
   const messages = {
+    'verification-pending': 'Please verify your email before signing in.',
     validation: 'Check your details and try again.',
     unauthenticated: 'Your session has ended. Please sign in again.',
     forbidden:

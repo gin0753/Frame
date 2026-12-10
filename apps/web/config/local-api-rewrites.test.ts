@@ -6,6 +6,20 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { localApiRewrites } from './local-api-rewrites';
+import nextConfig from '../next.config';
+import {
+  PHASE_DEVELOPMENT_SERVER,
+  PHASE_PRODUCTION_BUILD,
+} from 'next/constants';
+
+it('allows the intentional email response floor in development without changing the production proxy budget', () => {
+  expect(nextConfig(PHASE_DEVELOPMENT_SERVER).experimental?.proxyTimeout).toBe(
+    5000,
+  );
+  expect(nextConfig(PHASE_PRODUCTION_BUILD).experimental?.proxyTimeout).toBe(
+    3000,
+  );
+});
 
 const require = createRequire(import.meta.url);
 const nextEnv = require.resolve('@next/env', {

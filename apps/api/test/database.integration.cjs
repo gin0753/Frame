@@ -148,13 +148,17 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
         const history = await admin.query(
           `SELECT migration_name, finished_at, rolled_back_at FROM "${schema}"._prisma_migrations`,
         );
-        assert.deepEqual(history.rows.map((migration) => migration.migration_name).sort(), [
-          '20261026000000_foundation',
-          '20261121000000_auth_sessions',
-          '20261203000000_oauth_identity',
-          '20261204000000_oauth_transactions',
-          '20261209000000_google_avatar',
-        ]);
+        assert.deepEqual(
+          history.rows.map((migration) => migration.migration_name).sort(),
+          [
+            '20261026000000_foundation',
+            '20261121000000_auth_sessions',
+            '20261203000000_oauth_identity',
+            '20261204000000_oauth_transactions',
+            '20261209000000_google_avatar',
+            '20261210000000_email_actions',
+          ],
+        );
         for (const migration of history.rows) {
           assert.ok(migration.finished_at);
           assert.equal(migration.rolled_back_at, null);
@@ -163,7 +167,12 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
           'SELECT conname FROM pg_constraint WHERE connamespace = $1::regnamespace AND contype = $2',
           [schema, 'c'],
         );
-        assert.equal(checks.rowCount, 6); // SQL checks are not represented by Prisma drift tooling.
+        assert.equal(checks.rowCount, 7); // Includes the new email-action purpose constraint.
+        assert.ok(
+          checks.rows.some(
+            (row) => row.conname === 'EmailActionToken_purpose_check',
+          ),
+        );
       },
     );
     const email = `${schema}@example.invalid`;

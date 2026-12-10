@@ -252,6 +252,10 @@ export function AuthShell({
         sceneRevision.current === revision
       ) {
         const kind = error instanceof AuthError ? error.kind : 'server';
+        if (kind === 'verification-pending') {
+          router.push('/check-email');
+          return;
+        }
         const message =
           kind === 'unauthenticated'
             ? 'Email or password is incorrect.'
@@ -599,28 +603,37 @@ export function AuthShell({
                       )}
                     </div>
                     <div className={styles.field}>
-                      <label>
-                        Password
-                        <input
-                          name="password"
-                          type="password"
-                          required
-                          aria-invalid={!!feedback[scene].fields.password}
-                          aria-describedby={
-                            feedback[scene].fields.password
-                              ? `${scene}-password-error`
-                              : undefined
-                          }
-                          autoComplete={
-                            register ? 'new-password' : 'current-password'
-                          }
-                          value={drafts[scene].password}
-                          onChange={(e) =>
-                            onField(scene, 'password', e.target.value)
-                          }
-                          placeholder="Enter your password"
-                        />
-                      </label>
+                      <div className={styles.passwordLabel}>
+                        <label htmlFor={`${scene}-password`}>Password</label>
+                        {!register && (
+                          <Link
+                            href="/forgot-password"
+                            className={styles.forgot}
+                          >
+                            Forgot password?
+                          </Link>
+                        )}
+                      </div>
+                      <input
+                        id={`${scene}-password`}
+                        name="password"
+                        type="password"
+                        required
+                        aria-invalid={!!feedback[scene].fields.password}
+                        aria-describedby={
+                          feedback[scene].fields.password
+                            ? `${scene}-password-error`
+                            : undefined
+                        }
+                        autoComplete={
+                          register ? 'new-password' : 'current-password'
+                        }
+                        value={drafts[scene].password}
+                        onChange={(e) =>
+                          onField(scene, 'password', e.target.value)
+                        }
+                        placeholder="Enter your password"
+                      />
                       {feedback[scene].fields.password && (
                         <span
                           className={styles.fieldError}

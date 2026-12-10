@@ -1,5 +1,6 @@
 import {
   authContracts,
+  registrationResponseSchema,
   googleOAuthContracts,
   loginRequestSchema,
   registerRequestSchema,
@@ -23,6 +24,7 @@ type AuthValidationError = Pick<
 >;
 
 export type AuthErrorKind =
+  | 'verification-pending'
   | 'validation'
   | 'unauthenticated'
   | 'conflict'
@@ -91,7 +93,13 @@ async function request(
       const parsed = apiErrorSchema.safeParse(await response.json());
       if (parsed.success) code = parsed.data.error.code;
     } catch {}
-    throw new AuthError(kind[response.status] ?? 'server', undefined, code);
+    throw new AuthError(
+      code === 'EMAIL_VERIFICATION_REQUIRED'
+        ? 'verification-pending'
+        : (kind[response.status] ?? 'server'),
+      undefined,
+      code,
+    );
   }
   if (
     path === authContracts.logout.path ||
@@ -107,8 +115,15 @@ async function request(
       : authContracts.login.successStatus;
   if (response.status !== expected) throw new AuthError('server');
   try {
-    return authContracts.me.response.parse(await response.json());
-  } catch {
+    const body: unknown = await response.json();
+    if (path === authContracts.register.path) {
+      const parsed = registrationResponseSchema.parse(body);
+      if ('status' in parsed) throw new AuthError('verification-pending');
+      return parsed;
+    }
+    return authContracts.me.response.parse(body);
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
     throw new AuthError('server');
   }
 }

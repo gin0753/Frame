@@ -9,6 +9,7 @@ import { Avatar } from '@/components/identity/avatar';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/provider';
 import { DisplayNameEditor } from './display-name-editor';
+import { EmailStatus } from './email-status';
 import { PasswordDialog } from './password-dialog';
 import { AccountAtmosphere } from './account-atmosphere';
 import styles from './account.module.css';
@@ -166,6 +167,7 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
                       </div>
                     </div>
                   ))}
+                  {account && <EmailStatus key={state.user.id} />}
                   {account && state.user.authentication.canChangePassword && (
                     <div className={styles.passwordIntro}>
                       <div>

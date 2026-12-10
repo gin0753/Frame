@@ -18,6 +18,8 @@ export const apiErrorSchema = z.strictObject({
     code: z.enum([
       'VALIDATION_ERROR',
       'INVALID_CURRENT_PASSWORD',
+      'INVALID_EMAIL_ACTION',
+      'EMAIL_VERIFICATION_REQUIRED',
       'PASSWORD_UNCHANGED',
       'UNAUTHENTICATED',
       'FORBIDDEN',
@@ -156,6 +158,22 @@ export const googleOAuthContracts = {
   callback: { method: 'get', path: '/api/v1/auth/google/callback', operationId: 'googleOAuthCallback' },
   availability: { method: 'get', path: '/api/v1/auth/google/availability', operationId: 'googleOAuthAvailability', response: googleOAuthAvailabilitySchema },
 } as const;
+export const emailAddressRequestSchema = z.strictObject({ email: authEmail });
+export const emailActionRequestSchema = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: registrationPassword });
+export type EmailAddressRequest = z.infer<typeof emailAddressRequestSchema>;
+export type EmailActionRequest = z.infer<typeof emailActionRequestSchema>;
+export const registrationPendingSchema = z.strictObject({ status: z.literal('verification_pending') });
+export const registrationResponseSchema = z.union([authResponseSchema, registrationPendingSchema]);
+export const emailAcceptedSchema = z.strictObject({ status: z.literal('accepted') });
+export const emailStatusSchema = z.strictObject({ available: z.boolean(), verified: z.boolean(), passwordAccount: z.boolean() });
+export const emailContracts = {
+ availability: { method: 'get', path: '/api/v1/auth/email/availability', operationId: 'emailAvailability', response: googleOAuthAvailabilitySchema, successStatus: 200 },
+ status: { method: 'get', path: '/api/v1/me/email', operationId: 'currentEmailStatus', response: emailStatusSchema, successStatus: 200 },
+ resend: { method: 'post', path: '/api/v1/auth/email/resend', operationId: 'resendVerification', request: emailAddressRequestSchema, response: emailAcceptedSchema, successStatus: 202 },
+ forgot: { method: 'post', path: '/api/v1/auth/password/forgot', operationId: 'forgotPassword', request: emailAddressRequestSchema, response: emailAcceptedSchema, successStatus: 202 },
+ verify: { method: 'post', path: '/api/v1/auth/email/verify', operationId: 'verifyEmail', request: emailActionRequestSchema, successStatus: 204 },
+ reset: { method: 'post', path: '/api/v1/auth/password/reset', operationId: 'resetPassword', request: emailActionRequestSchema, successStatus: 204 },
+} as const;
 // Authentication route descriptors shared by API and clients.
 export const authContracts = {
   register: {
@@ -163,7 +181,7 @@ export const authContracts = {
     path: '/api/v1/auth/register',
     operationId: 'register',
     request: registerRequestSchema,
-    response: authResponseSchema,
+    response: registrationResponseSchema,
     successStatus: 201,
   },
   login: {

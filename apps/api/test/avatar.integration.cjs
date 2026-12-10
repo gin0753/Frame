@@ -39,7 +39,7 @@ test(
       const directory = join(__dirname, '../prisma/migrations');
       const migration = '20261209000000_google_avatar';
       const prior = readdirSync(directory)
-        .filter((name) => /^\d/.test(name) && name !== migration)
+        .filter((name) => /^\d/.test(name) && name < migration)
         .sort();
       assert.equal(prior.length, 4);
       for (const name of prior)
@@ -80,6 +80,12 @@ test(
           ])
         ).rows[0],
         { ...beforeIdentity, avatarUrl: null },
+      );
+      await connection.query(
+        readFileSync(
+          join(directory, '20261210000000_email_actions', 'migration.sql'),
+          'utf8',
+        ),
       );
       const url = new URL(target);
       url.searchParams.set('schema', schema);

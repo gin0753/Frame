@@ -7,6 +7,8 @@
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { emailAddressRequestSchema } from '@frame/contracts';
 import type { AuthenticatedRequest } from './session.guard';
 import { Reflector } from '@nestjs/core';
 import { AuthConfig } from './auth.config';
@@ -31,7 +33,13 @@ export class MutationGuard implements CanActivate {
     )
       throw new ForbiddenException();
     const policy = this.reflector.get<
-      'login' | 'register' | 'profile' | 'password-change'
+      | 'login'
+      | 'register'
+      | 'profile'
+      | 'password-change'
+      | 'email-verify'
+      | 'email-reset'
+      | 'email-consume'
     >(AUTH_THROTTLE, context.getHandler());
     if (!policy) return true;
     const now = Date.now();
@@ -52,8 +60,20 @@ export class MutationGuard implements CanActivate {
       expectedUser !== request.frameUser!.id
     )
       throw new UnauthorizedException();
-    const limits: Array<[string, number]> =
-      policy === 'password-change'
+    const email = emailAddressRequestSchema.safeParse(
+      policy === 'register' ? { email: request.body?.email } : request.body,
+    );
+    const emailKey = email.success
+      ? createHash('sha256').update(email.data.email).digest('hex')
+      : undefined;
+    const limits: Array<[string, number]> = policy.startsWith('email-')
+      ? [
+          [`${policy}:address:${address}`, 10],
+          ...(emailKey
+            ? [[`${policy}:email:${emailKey}`, 3] as [string, number]]
+            : []),
+        ]
+      : policy === 'password-change'
         ? [
             [`password-change:account:${request.frameUser!.id}`, 5],
             [`password-change:address:${address}`, 20],
@@ -64,6 +84,13 @@ export class MutationGuard implements CanActivate {
               [`profile:address:${address}`, 30],
             ]
           : [[`${address}:${policy}`, 5]];
+    // Shared across registration and both action requests to prevent bypass by
+    // switching endpoints. Existing individual limits remain in force.
+    if (
+      emailKey &&
+      ['register', 'email-verify', 'email-reset'].includes(policy)
+    )
+      limits.push([`email-request:mailbox:${emailKey}`, 6]);
     const missing = limits.filter(([key]) => !this.attempts.has(key)).length;
     if (this.attempts.size + missing > 10000)
       throw new HttpException('Rate limited', 429);

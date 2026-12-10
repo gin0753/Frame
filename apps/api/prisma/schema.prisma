@@ -10,17 +10,20 @@ datasource db {
 
 // Settled Stage 1 rating/watched foundation; Review policies are deferred.
 model User {
-  id             String         @id @default(uuid()) @db.Uuid
-  email          String         @unique
-  passwordHash   String?
-  displayName    String
-  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
-  deletedAt      DateTime?      @db.Timestamptz(3)
-  libraryEntries LibraryEntry[]
-  ratings        Rating[]
-  sessions       Session[]
-  identities     OAuthIdentity[]
+  id                        String             @id @default(uuid()) @db.Uuid
+  email                     String             @unique
+  emailVerifiedAt           DateTime?          @db.Timestamptz(3)
+  emailVerificationRequired Boolean            @default(false)
+  emailActionTokens         EmailActionToken[]
+  passwordHash              String?
+  displayName               String
+  createdAt                 DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime           @updatedAt @db.Timestamptz(3)
+  deletedAt                 DateTime?          @db.Timestamptz(3)
+  libraryEntries            LibraryEntry[]
+  ratings                   Rating[]
+  sessions                  Session[]
+  identities                OAuthIdentity[]
 }
 
 model OAuthIdentity {
@@ -86,4 +89,18 @@ model Rating {
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
   @@unique([userId, tmdbMovieId])
+}
+
+model EmailActionToken {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose          String
+  tokenHash        String   @unique @db.Char(64)
+  credentialDigest String   @db.Char(64)
+  expiresAt        DateTime @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, purpose])
+  @@index([expiresAt])
 }

@@ -4,6 +4,8 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './provider';
 import { authClient, AuthError } from './client';
+import { emailClient } from './email-client';
+vi.mock('./email-client', () => ({ emailClient: { consume: vi.fn() } }));
 
 vi.mock('./client', async (original) => {
   const actual = await original<typeof import('./client')>();
@@ -31,7 +33,84 @@ const input = {
   password: 'twelve chars!',
   displayName: 'A',
 };
+function EmailActionView() {
+  const { confirmEmailAction } = useAuth();
+  return (
+    <button
+      onClick={() =>
+        void confirmEmailAction(
+          'reset',
+          'a'.repeat(43),
+          'synthetic replacement',
+        ).catch(() => {})
+      }
+    >
+      confirm email action
+    </button>
+  );
+}
+it('email actions share security serialization and retire revoked identity after confirmation', async () => {
+  const login = deferred<{ user: typeof user }>();
+  vi.mocked(authClient.me).mockRejectedValue(new AuthError('unauthenticated'));
+  vi.mocked(authClient.login).mockReturnValue(login.promise);
+  vi.mocked(emailClient.consume).mockResolvedValue(undefined);
+  render(
+    <AuthProvider>
+      <View />
+      <EmailActionView />
+    </AuthProvider>,
+  );
+  await screen.findByText('unauthenticated');
+  await userEvent.click(screen.getByText('login'));
+  await userEvent.click(screen.getByText('confirm email action'));
+  expect(emailClient.consume).not.toHaveBeenCalled();
+  await act(async () => login.resolve({ user }));
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('confirm email action'));
+  await screen.findByText('unauthenticated');
+  expect(emailClient.consume).toHaveBeenCalledTimes(1);
+});
+it('confirming another mailbox re-reads and preserves an independently authenticated account', async () => {
+  vi.mocked(authClient.me)
+    .mockResolvedValueOnce({ user })
+    .mockResolvedValueOnce({
+      user: {
+        ...user,
+        id: '22222222-2222-4222-8222-222222222222',
+        email: 'b@example.com',
+        displayName: 'B',
+      },
+    });
+  vi.mocked(emailClient.consume).mockResolvedValue(undefined);
+  render(
+    <AuthProvider>
+      <View />
+      <EmailActionView />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('confirm email action'));
+  await screen.findByText('B');
+  expect(authClient.logout).not.toHaveBeenCalled();
+});
 afterEach(() => vi.resetAllMocks());
+it('a recoverable public email failure revalidates an aborted initial identity read', async () => {
+  const stale = deferred<{ user: typeof user }>();
+  vi.mocked(authClient.me)
+    .mockReturnValueOnce(stale.promise)
+    .mockRejectedValue(new AuthError('unauthenticated'));
+  vi.mocked(emailClient.consume).mockRejectedValue(new AuthError('validation'));
+  render(
+    <AuthProvider>
+      <View />
+      <EmailActionView />
+    </AuthProvider>,
+  );
+  await userEvent.click(screen.getByText('confirm email action'));
+  await screen.findByText('unauthenticated');
+  await act(async () => stale.resolve({ user }));
+  expect(screen.queryByText('A')).not.toBeInTheDocument();
+});
 function View() {
   const { state, login, register, logout, updateProfile, changePassword } =
     useAuth();

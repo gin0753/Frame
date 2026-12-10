@@ -13,6 +13,7 @@ const {
   apiErrorSchema,
   catalogContracts,
   authContracts,
+  emailContracts,
   userContracts,
   googleOAuthContracts,
   googleOAuthSourceSchema,
@@ -152,14 +153,14 @@ function generateOpenApi() {
       description:
         name === 'logout'
           ? 'Session revoked or absent; delete the cookie.'
-          : 'Public user only; credentials and token digests are never returned.',
+          : 'Canonical user in direct mode; verification_pending without Set-Cookie in enabled mode. Credentials and token digests are never returned.',
       headers: {
         ...privateHeaders,
         ...(name === 'me' ? {} : { 'Set-Cookie': cookieHeader }),
       },
       ...(name === 'logout'
         ? {}
-        : { content: { 'application/json': { schema: authUser } } }),
+        : { content: { 'application/json': { schema: name === 'register' ? contract.response : authUser } } }),
     };
     for (const status of [...statuses, 500]) {
       const codes = {
@@ -186,7 +187,7 @@ function generateOpenApi() {
       path: contract.path,
       operationId: contract.operationId,
       description:
-        'Unsafe browser requests require exact Origin, application/json and X-Frame-Client: web. Cookie-backed authentication uses private, no-store responses. Successful login and registration create fresh independent sessions without revoking prior sessions. Logout revokes only the session presented in its cookie. Sessions expire after a fixed seven days.',
+        'Delivery-enabled registration returns verification_pending without a session; the mailbox owner must explicitly choose a password before sign-in. Direct-registration mode and login create fresh independent sessions without revoking prior sessions. Unsafe browser requests require exact Origin, application/json and X-Frame-Client: web. Cookie-backed authentication uses private, no-store responses. Successful login and registration create fresh independent sessions without revoking prior sessions. Logout revokes only the session presented in its cookie. Sessions expire after a fixed seven days.',
       ...(name === 'me' ? { security: [{ SessionCookie: [] }] } : {}),
       ...('request' in contract
         ? {
@@ -199,6 +200,14 @@ function generateOpenApi() {
           }
         : {}),
       responses,
+    });
+  }
+  for (const [name, contract] of Object.entries(emailContracts)) {
+    registry.registerPath({method:contract.method,path:contract.path,operationId:contract.operationId,
+      description:'Email action links use fragments; GET never consumes a token. Delivery-disabled mode returns 503 on requests/actions. Mailbox proof requires explicit password replacement and all-session revocation. Requests acknowledge receipt without confirming eligibility or delivery, including expected provider failures; only eligible accounts receive mail. Exact Origin, JSON and X-Frame-Client required on POST. Independent process-local address/email limits apply.',
+      ...(name === 'status' ? {security:[{SessionCookie:[]}]} : {}),
+      ...('request' in contract ? {request:{body:{required:true,content:{'application/json':{schema:contract.request}}}}} : {}),
+      responses:{[contract.successStatus]:{description:'Email action result; never returns raw tokens or credentials.',headers:privateHeaders,...('response' in contract ? {content:{'application/json':{schema:contract.response}}}: {})},...Object.fromEntries([400,401,403,429,500,503].map(code=>[code,{...errorResponse('Sanitized error; invalid, expired and used actions share INVALID_EMAIL_ACTION.'),headers:privateHeaders}]))}
     });
   }
   const profile = userContracts.updateProfile;

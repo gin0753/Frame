@@ -13,6 +13,10 @@ import {
   MovieNotFoundException,
 } from './catalog-unavailable.exception';
 import { PasswordChangeException } from '../auth/password-change.exception';
+import {
+  EmailActionException,
+  EmailVerificationRequiredException,
+} from '../auth/email-action.exception';
 export function safeError(error: unknown) {
   const status = error instanceof HttpException ? error.getStatus() : 500;
   return { statusCode: status, message: STATUS_CODES[status] ?? 'Error' };
@@ -51,13 +55,16 @@ export class SafeExceptionFilter implements ExceptionFilter {
         apiErrorSchema.parse({
           error: {
             code:
-              error instanceof PasswordChangeException
+              error instanceof EmailActionException ||
+              error instanceof EmailVerificationRequiredException
                 ? error.code
-                : error instanceof CatalogUnavailableException
-                  ? 'CATALOG_UNAVAILABLE'
-                  : error instanceof MovieNotFoundException
-                    ? 'MOVIE_NOT_FOUND'
-                    : (errorCodes[body.statusCode] ?? 'HTTP_ERROR'),
+                : error instanceof PasswordChangeException
+                  ? error.code
+                  : error instanceof CatalogUnavailableException
+                    ? 'CATALOG_UNAVAILABLE'
+                    : error instanceof MovieNotFoundException
+                      ? 'MOVIE_NOT_FOUND'
+                      : (errorCodes[body.statusCode] ?? 'HTTP_ERROR'),
             message: body.message,
             requestId,
           },

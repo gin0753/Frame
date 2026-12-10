@@ -17,6 +17,7 @@ import type {
   ChangePasswordRequest,
 } from '@frame/contracts';
 import { authClient, AuthError } from './client';
+import { emailClient } from './email-client';
 
 type User = AuthResponse['user'];
 export type AuthState =
@@ -33,6 +34,11 @@ type AuthContextValue = {
   revalidate: () => Promise<void>;
   updateProfile: (input: UpdateProfileRequest) => Promise<void>;
   changePassword: (input: ChangePasswordRequest) => Promise<void>;
+  confirmEmailAction: (
+    purpose: 'verify' | 'reset',
+    token: string,
+    password: string,
+  ) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -180,6 +186,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
+      confirmEmailAction: async (purpose, token, password) => {
+        try {
+          await mutate(async (signal) => {
+            await emailClient.consume(purpose, token, password, signal);
+            // Mailbox proof can concern a different account than the current cookie.
+            // Re-read the cookie rather than inventing a session or signing out another user.
+            try {
+              return {
+                status: 'authenticated',
+                user: (await authClient.me(signal)).user,
+              };
+            } catch (error) {
+              return {
+                status:
+                  error instanceof AuthError && error.kind === 'unauthenticated'
+                    ? 'unauthenticated'
+                    : 'unavailable',
+              };
+            }
+          }, 'password');
+        } catch (error) {
+          // Public mail forms can submit while the initial identity read is pending.
+          // A recoverable action failure must not leave that aborted read loading forever.
+          void revalidate();
+          throw error;
+        }
+      },
       updateProfile: (input) => {
         if (state.status !== 'authenticated')
           return Promise.reject(new AuthError('unauthenticated'));

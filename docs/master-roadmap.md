@@ -14,6 +14,8 @@ Each stage must have a defined scope, substage exit criteria, named dependencies
 
 **Stage 6.8 local verification — 10 December 2026: PASS WITH CONDITIONS.** Historical web/transport harness failures are corrected; auth diagnostics, failed dummy-hash recovery, same-provider security-mutation coordination, displayed-identity mutation preconditions and actual Chrome BFCache revalidation are verified. Historical registration/login 503 attribution and independent response cookie ordering remain precisely bounded debt. Physical-device/live-photo/actual-hide checks and production security/deployment gates remain open. See the current [engineering-debt record](engineering-debt.md#stage-68--authentication-hardening-and-regression-acceptance-10-december-2026); local verification does not certify deployment or begin the next product stage.
 
+**Stage 6.9 implementation — pending owner functional/visual acceptance.** Conditional email verification, mailbox-safe password recovery, Mailpit local delivery, optional configured Resend and the related authentication UI are implemented without additional financial cost. Existing accounts retain sign-in without assumed email ownership; explicit mailbox confirmation replaces the credential and revokes sessions. New email-enabled registrations require verification; disabled delivery preserves direct registration and honest unavailable recovery. Production email activation and all Stage 6.8/deployment conditions remain gates. No Personal Library or deferred DELETE /me implementation begins. Evidence and exact limitations are in engineering-debt.md.
+
 ## 2. Dependency spine
 
 ```text

@@ -14,6 +14,7 @@
 import type { Request, Response } from 'express';
 import {
   authResponseSchema,
+  registrationResponseSchema,
   loginRequestSchema,
   logoutRequestSchema,
   registerRequestSchema,
@@ -31,11 +32,13 @@ import {
   type AuthenticatedRequest,
 } from './session.guard';
 
+import { EmailActionService } from './email-action.service';
 @Controller()
 export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(AuthConfig) private readonly config: AuthConfig,
+    @Inject(EmailActionService) private readonly email: EmailActionService,
   ) {}
   @Post('auth/register')
   @SetMetadata(AUTH_THROTTLE, 'register')
@@ -45,6 +48,8 @@ export class AuthController {
     @Body(new ZodValidationPipe(registerRequestSchema)) input: RegisterRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
+    if (this.email.delivery.available)
+      return registrationResponseSchema.parse(await this.email.register(input));
     const result = await this.auth.register(input);
     const body = authResponseSchema.parse({ user: result.user });
     setSessionCookie(response, this.config, result.token);

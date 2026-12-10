@@ -63,6 +63,16 @@ function activeForm() {
 }
 
 describe('authentication forms', () => {
+  it('groups recovery navigation with the login password label and preserves its accessible name', () => {
+    render(<AuthShell />);
+    const password = within(activeForm()).getByLabelText(
+      'Password',
+    ) as HTMLInputElement;
+    const recovery = screen.getByRole('link', { name: 'Forgot password?' });
+    expect(recovery).toHaveAttribute('href', '/forgot-password');
+    expect(password.labels?.[0].parentElement).toContainElement(recovery);
+    expect(screen.queryByText('Forgot your password?')).not.toBeInTheDocument();
+  });
   it.each(['/login', '/register'])('preserves the visual caption without a scene counter at %s', (path) => {
     context.path = path;
     render(<AuthShell />);
