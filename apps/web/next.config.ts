@@ -15,6 +15,34 @@ const nextConfig: NextConfig = {
     })),
   },
   experimental: { proxyTimeout: 3000 },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "img-src 'self' data: https://image.tmdb.org https://lh3.googleusercontent.com https://lh4.googleusercontent.com",
+          },
+        ],
+      },
+      {
+        source:
+          '/:path(forgot-password|check-email|verify-email|reset-password)',
+        headers: [
+          { key: 'Cache-Control', value: 'private, no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return {
       beforeFiles: localApiRewrites({
@@ -30,6 +58,13 @@ const nextConfig: NextConfig = {
 export default function config(phase: string): NextConfig {
   return {
     ...nextConfig,
+    experimental: {
+      ...nextConfig.experimental,
+      // Email requests intentionally wait 2.5s. Cold development registration
+      // exceeded the old 3s proxy budget and failed after mail was delivered.
+      // Leave processing headroom locally; production and backend limits stay.
+      proxyTimeout: phase === PHASE_DEVELOPMENT_SERVER ? 5000 : 3000,
+    },
     // Prototype entries are not routes (or bundle entry points) in production.
     pageExtensions: [
       'tsx',

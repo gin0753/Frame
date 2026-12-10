@@ -17,6 +17,10 @@ export const apiErrorSchema = z.strictObject({
   error: z.strictObject({
     code: z.enum([
       'VALIDATION_ERROR',
+      'INVALID_CURRENT_PASSWORD',
+      'INVALID_EMAIL_ACTION',
+      'EMAIL_VERIFICATION_REQUIRED',
+      'PASSWORD_UNCHANGED',
       'UNAUTHENTICATED',
       'FORBIDDEN',
       'NOT_FOUND',
@@ -36,6 +40,181 @@ export const apiErrorSchema = z.strictObject({
   }),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+// Normalize before validating so HTTP input and persisted email use one policy.
+const authEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .email()
+  .describe(
+    'Trimmed and lowercased before validation. OpenAPI length and format keywords cannot exactly model normalization.',
+  );
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .describe(
+    'Outer whitespace is trimmed before validation. Existing Zod string bounds count Unicode code points, not UTF-16 code units; OpenAPI does not model trimming.',
+  );
+// Count UTF-8 bytes without a Node or browser-specific dependency.
+const utf8Length = (value: string) => {
+  let bytes = 0;
+  for (const char of value) {
+    const code = char.codePointAt(0)!;
+    if (code >= 0xd800 && code <= 0xdfff) return Infinity;
+    bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
+  }
+  return bytes;
+};
+const loginPassword = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine(
+    (value) => value.length <= 128,
+    'Password must contain at most 128 UTF-16 code units.',
+  )
+  .refine(
+    (value) => utf8Length(value) <= 512,
+    'Password must be valid UTF-8 and at most 512 bytes.',
+  )
+  .describe(
+    'Preserved exactly; 1–128 UTF-16 code units, valid Unicode, and at most 512 UTF-8 bytes. OpenAPI lengths count Unicode code points and do not encode byte limits or invalid-surrogate rejection.',
+  );
+const registrationPassword = loginPassword
+  .refine(
+    (value) => value.length >= 12,
+    'Password must contain at least 12 UTF-16 code units.',
+  )
+  .meta({ minLength: 12 })
+  .describe(
+    'Preserved exactly; 12–128 UTF-16 code units, valid Unicode, and at most 512 UTF-8 bytes. OpenAPI lengths count Unicode code points and do not encode byte limits or invalid-surrogate rejection.',
+  );
+export const registerRequestSchema = z.strictObject({
+  email: authEmail,
+  password: registrationPassword,
+  displayName: displayNameSchema,
+});
+export const loginRequestSchema = z.strictObject({
+  email: authEmail,
+  password: loginPassword,
+});
+export const changePasswordRequestSchema = z.strictObject({ currentPassword: loginPassword, newPassword: registrationPassword });
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+export const updateProfileRequestSchema = z.strictObject({ displayName: displayNameSchema });
+export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
+export const logoutRequestSchema = z.strictObject({});
+// Canonical ordering is password, then google; reject duplicate/reordered wire data.
+export const authenticationSchema = z.strictObject({
+  providers: z
+    .array(z.enum(['password', 'google']))
+    .refine(
+      (providers) =>
+        providers.join(',') ===
+        ['password', 'google']
+          .filter((provider) =>
+            providers.includes(provider as 'password' | 'google'),
+          )
+          .join(','),
+      'Providers must be unique and in canonical order.',
+    )
+    .describe(
+      'Unique providers ordered password then google; ordering and uniqueness are runtime-validated.',
+    ),
+  canChangePassword: z.boolean(),
+});
+// Provider-controlled metadata only; never a client avatar-mutation contract.
+const googleAvatarAddress = z.url({
+  protocol: /^https$/,
+  hostname: /^(lh3|lh4)\.googleusercontent\.com$/,
+});
+export const googleAvatarUrlSchema = z.string().max(2048).refine((value) =>
+  googleAvatarAddress.safeParse(value).success &&
+  // z.url performs real URL parsing. Reject URL-parser repairs and authority extras.
+  /^https:\/\/lh[34]\.googleusercontent\.com(?::443)?\//i.test(value) &&
+  !/[\s\\\u0000-\u001f\u007f]/u.test(value) &&
+  !value.includes('#') && !/%(?![0-9a-f]{2})/i.test(value)
+).describe('Optional provider picture: HTTPS, exact lh3/lh4.googleusercontent.com hosts, default port, no credentials, fragment, whitespace or backslash; maximum 2048 characters. Opaque path/query preserved.');
+export const publicUserSchema = z.strictObject({
+  id: z.uuid(),
+  email: z.email().max(254),
+  displayName: z.string().min(1).max(100),
+  avatarUrl: googleAvatarUrlSchema.nullable(),
+  authentication: authenticationSchema,
+});
+export type PublicUser = z.infer<typeof publicUserSchema>;
+export const authResponseSchema = z.strictObject({ user: publicUserSchema });
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export type AuthResponse = z.infer<typeof authResponseSchema>;
+export const googleOAuthAvailabilitySchema = z.strictObject({ available: z.boolean() });
+export const googleOAuthErrorSchema = z.enum(['oauth_cancelled', 'oauth_expired', 'oauth_conflict', 'oauth_unavailable', 'oauth_failed']);
+export const googleOAuthSourceSchema = z.enum(['login', 'register']);
+export const googleOAuthContracts = {
+  start: { method: 'get', path: '/api/v1/auth/google', operationId: 'startGoogleOAuth' },
+  callback: { method: 'get', path: '/api/v1/auth/google/callback', operationId: 'googleOAuthCallback' },
+  availability: { method: 'get', path: '/api/v1/auth/google/availability', operationId: 'googleOAuthAvailability', response: googleOAuthAvailabilitySchema },
+} as const;
+export const emailAddressRequestSchema = z.strictObject({ email: authEmail });
+export const emailActionRequestSchema = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: registrationPassword });
+export type EmailAddressRequest = z.infer<typeof emailAddressRequestSchema>;
+export type EmailActionRequest = z.infer<typeof emailActionRequestSchema>;
+export const registrationPendingSchema = z.strictObject({ status: z.literal('verification_pending') });
+export const registrationResponseSchema = z.union([authResponseSchema, registrationPendingSchema]);
+export const emailAcceptedSchema = z.strictObject({ status: z.literal('accepted') });
+export const emailStatusSchema = z.strictObject({ available: z.boolean(), verified: z.boolean(), passwordAccount: z.boolean() });
+export const emailContracts = {
+ availability: { method: 'get', path: '/api/v1/auth/email/availability', operationId: 'emailAvailability', response: googleOAuthAvailabilitySchema, successStatus: 200 },
+ status: { method: 'get', path: '/api/v1/me/email', operationId: 'currentEmailStatus', response: emailStatusSchema, successStatus: 200 },
+ resend: { method: 'post', path: '/api/v1/auth/email/resend', operationId: 'resendVerification', request: emailAddressRequestSchema, response: emailAcceptedSchema, successStatus: 202 },
+ forgot: { method: 'post', path: '/api/v1/auth/password/forgot', operationId: 'forgotPassword', request: emailAddressRequestSchema, response: emailAcceptedSchema, successStatus: 202 },
+ verify: { method: 'post', path: '/api/v1/auth/email/verify', operationId: 'verifyEmail', request: emailActionRequestSchema, successStatus: 204 },
+ reset: { method: 'post', path: '/api/v1/auth/password/reset', operationId: 'resetPassword', request: emailActionRequestSchema, successStatus: 204 },
+} as const;
+// Authentication route descriptors shared by API and clients.
+export const authContracts = {
+  register: {
+    method: 'post',
+    path: '/api/v1/auth/register',
+    operationId: 'register',
+    request: registerRequestSchema,
+    response: registrationResponseSchema,
+    successStatus: 201,
+  },
+  login: {
+    method: 'post',
+    path: '/api/v1/auth/login',
+    operationId: 'login',
+    request: loginRequestSchema,
+    response: authResponseSchema,
+    successStatus: 200,
+  },
+  logout: {
+    method: 'post',
+    path: '/api/v1/auth/logout',
+    operationId: 'logout',
+    request: logoutRequestSchema,
+    successStatus: 204,
+  },
+  me: {
+    method: 'get',
+    path: '/api/v1/me',
+    operationId: 'getCurrentUser',
+    response: authResponseSchema,
+    successStatus: 200,
+  },
+} as const;
+
+export const userContracts = {
+  changePassword: { method: 'post', path: '/api/v1/me/password', operationId: 'changeCurrentUserPassword', request: changePasswordRequestSchema, successStatus: 204 },
+  updateProfile: {
+    method: 'patch', path: '/api/v1/me', operationId: 'updateCurrentUserProfile',
+    request: updateProfileRequestSchema, response: authResponseSchema, successStatus: 200,
+  },
+} as const;
 
 // Route metadata is transport-only. Real HTTP tests bind these declarations to Nest.
 export const healthContract = {

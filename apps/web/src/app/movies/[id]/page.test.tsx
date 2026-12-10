@@ -9,6 +9,12 @@ vi.mock('next/navigation', () => ({
 }));
 import Page, { generateMetadata } from './page';
 import { readDetail } from './detail-data';
+import { AuthProvider } from '@/features/auth/provider';
+import { authClient, AuthError } from '@/features/auth/client';
+vi.mock('@/features/auth/client', async (original) => ({
+  ...(await original<typeof import('@/features/auth/client')>()),
+  authClient: { me: vi.fn() },
+}));
 
 const movie = {
   id: 42,
@@ -39,10 +45,13 @@ const movie = {
   externalLinks: [],
 };
 const props = { params: Promise.resolve({ id: '42' }) };
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(authClient.me).mockRejectedValue(new AuthError('unauthenticated'));
+});
 it('renders truthful details, compact cast and real rail destinations', async () => {
   vi.mocked(readDetail).mockResolvedValue({ status: 'success', movie });
-  render(await Page(props));
+  render(<AuthProvider>{await Page(props)}</AuthProvider>);
   expect(
     screen.getByRole('heading', { name: 'A Film', level: 1 }),
   ).toBeInTheDocument();
@@ -64,7 +73,7 @@ it.each(['busy', 'unavailable'] as const)(
   'renders %s with retry and noindex',
   async (status) => {
     vi.mocked(readDetail).mockResolvedValue({ status });
-    render(await Page(props));
+    render(<AuthProvider>{await Page(props)}</AuthProvider>);
     expect(
       screen.getByRole('button', { name: 'Try again' }),
     ).toBeInTheDocument();

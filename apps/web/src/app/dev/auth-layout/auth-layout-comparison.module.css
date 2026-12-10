@@ -1,0 +1,29 @@
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: calc(100vw - 1rem);
+  width: max-content;
+  margin: 0.5rem auto max(0.5rem, env(safe-area-inset-bottom));
+  padding: 0.45rem;
+  border: 1px solid #ffffff33;
+  border-radius: 0.4rem;
+  background: #101113ed;
+  color: #eee;
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+.controls button {
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}
+.controls button[aria-pressed='true'] {
+  background: #d99c67;
+  color: #101113;
+}
+@media (max-width: 600px) {
+  .controls span {
+    display: none;
+  }
+}

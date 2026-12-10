@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 vi.mock('embla-carousel-react', () => ({ default: () => [null, undefined] }));
+vi.mock('./unavailable-hero-ambient', () => ({
+  UnavailableHeroAmbient: () => <div data-testid="unavailable-ambient" />,
+}));
 import {
   HomepageGenres,
   HomepageHero,
@@ -99,6 +102,27 @@ it('distinguishes hero absence from source failure', async () => {
     }),
   );
   expect(screen.getByText(/temporarily unavailable/)).toBeVisible();
+  expect(
+    screen.getByRole('heading', { name: 'A moment between stories.' }),
+  ).toBeVisible();
+});
+
+it('does not mount the unavailable ambient for an available hero', async () => {
+  const { container } = render(
+    await HomepageHero({
+      data: data({
+        hero: Promise.resolve(movieFixtures.slice(0, 1)),
+        trending: Promise.resolve({
+          status: 'success',
+          data: movieFixtures.slice(0, 1),
+        }),
+      }),
+    }),
+  );
+  expect(
+    screen.queryByText('A moment between stories.'),
+  ).not.toBeInTheDocument();
+  expect(container.querySelector('canvas')).toBeNull();
 });
 it('preserves previews and truthful partial copy with no genre choices', async () => {
   render(

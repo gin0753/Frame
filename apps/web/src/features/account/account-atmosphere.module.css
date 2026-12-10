@@ -1,0 +1,185 @@
+.layer {
+  --strength: 0.8;
+  position: absolute;
+  inset: -5.5rem 0 auto;
+  height: 52rem;
+  max-height: 100%;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    transparent 5.5rem,
+    #000 15rem,
+    #000 66%,
+    transparent
+  );
+}
+.layer[data-intensity='restrained'] {
+  --strength: 0.48;
+}
+.layer[data-intensity='expressive'] {
+  --strength: 1;
+}
+.gradient,
+.secondary {
+  position: absolute;
+  inset: -6%;
+  opacity: var(--strength);
+}
+.gradient {
+  background:
+    radial-gradient(ellipse 48% 62% at 12% 32%, #9a613ab3, #9a613a00 80%),
+    radial-gradient(ellipse 44% 48% at 88% 8%, #8c794c73, #8c794c00 80%),
+    radial-gradient(ellipse 60% 52% at 40% 90%, #713e3366, #713e3300 80%);
+}
+.secondary {
+  background: radial-gradient(
+    ellipse 42% 25% at 55% 45%,
+    #d8a96624,
+    #d8a96600 80%
+  );
+}
+.aurora {
+  position: absolute;
+  inset: 0;
+}
+.layer[data-atmosphere-layer='aurora'][data-status='ready'] .gradient,
+.layer[data-atmosphere-layer='aurora'][data-status='ready'] .secondary {
+  opacity: 0.14;
+}
+.readingShade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #10111300, #10111326 30%, #101113a3 77%),
+    linear-gradient(180deg, #10111300 45%, #10111359);
+}
+.layer[data-atmosphere-layer='aurora'] .readingShade {
+  background:
+    radial-gradient(
+      ellipse 23rem 15rem at 17% 20rem,
+      #10111399,
+      #10111366 40%,
+      #10111300 85%
+    ),
+    linear-gradient(90deg, #10111300, #10111326 30%, #101113a3 77%),
+    linear-gradient(180deg, #10111300 45%, #10111359);
+}
+.layer.calibrated {
+  --strength: 0.62;
+  height: 54rem;
+  mask-image: linear-gradient(
+    180deg,
+    #0000,
+    #0000 6rem,
+    #0009 11rem,
+    #000 18rem,
+    #000 56%,
+    #0000 100%
+  );
+}
+.calibrated .gradient {
+  background:
+    radial-gradient(ellipse 45% 58% at 14% 37%, #b47d507a, #b47d5000 82%),
+    radial-gradient(ellipse 36% 40% at 36% 23%, #b39b7b3b, #b39b7b00 85%),
+    radial-gradient(ellipse 57% 49% at 25% 80%, #805a4040, #805a4000 85%);
+}
+.calibrated .secondary {
+  background: radial-gradient(
+    ellipse 35% 35% at 6% 56%,
+    #754e4333,
+    #754e4300 85%
+  );
+}
+.calibrated .aurora {
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+.calibrated[data-status='ready'] .aurora {
+  opacity: 1;
+}
+.calibrated[data-status='ready'] .gradient,
+.calibrated[data-status='ready'] .secondary {
+  opacity: 0.24;
+}
+.calibrated .gradient,
+.calibrated .secondary {
+  transition: opacity 1200ms ease;
+}
+.calibrated .readingShade {
+  background:
+    radial-gradient(
+      ellipse 24rem 19rem at 17% 23rem,
+      #1011138c,
+      #10111366 48%,
+      #10111300 90%
+    ),
+    linear-gradient(90deg, #10111326, #10111380 38%, #101113d9 75%),
+    linear-gradient(180deg, #10111300 45%, #10111380);
+}
+@media (max-width: 900px) {
+  .calibrated .gradient {
+    background:
+      radial-gradient(ellipse 90% 34% at 18% 24%, #b47d507a, #b47d5000 85%),
+      radial-gradient(ellipse 75% 29% at 72% 36%, #b39b7b38, #b39b7b00 85%),
+      radial-gradient(ellipse 85% 42% at 30% 65%, #805a4033, #805a4000 85%);
+  }
+  .calibrated .readingShade {
+    background: linear-gradient(
+      180deg,
+      #10111340,
+      #10111380 35%,
+      #101113bf 65%,
+      #101113e6
+    );
+  }
+}
+
+.control {
+  position: absolute;
+  top: calc(100% + 1rem);
+  left: 0;
+  z-index: 2;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  background: var(--canvas);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+.motionIcon {
+  display: none;
+}
+@media (max-width: 900px) {
+  .control {
+    top: 0;
+    left: auto;
+    right: 0;
+    width: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  .motionLabel {
+    display: none;
+  }
+  .motionIcon {
+    display: inline-flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (max-width: 767px) {
+  .layer {
+    /* Match the shared mobile Header's 76px height, keeping the accepted
+       atmosphere anchored at the document top without moving page content. */
+    top: -4.75rem;
+  }
+}

@@ -1,0 +1,293 @@
+import {
+  Inject,
+  Injectable,
+  HttpException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { RegisterRequest } from '@frame/contracts';
+import { randomBytes, createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { performance } from 'node:perf_hooks';
+import { DatabaseService } from '../database/database.service';
+import { AuthService } from './auth.service';
+import { EmailDelivery } from './email-delivery.service';
+import { lockActiveUser } from './user-lock';
+import { EmailActionException } from './email-action.exception';
+
+const digest = (value: string) =>
+  createHash('sha256').update(value).digest('hex');
+type Purpose = 'verify' | 'reset';
+@Injectable()
+export class EmailActionService {
+  // Bootstrap disables Nest logging. Emit only these fixed, sanitized events,
+  // like AuthService, so delivery failures remain observable in development.
+  private readonly logger = {
+    warn: (event: Record<string, string>) =>
+      console.warn(JSON.stringify(event)),
+  };
+  private budget = { count: 0, until: 0 };
+  private async database<T>(
+    operation: string,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      // Never log query arguments, error messages or arbitrary metadata.
+      const codes: string[] = [];
+      let current: unknown = error;
+      for (let n = 0; n < 4 && current && typeof current === 'object'; n++) {
+        const item = current as {
+          code?: unknown;
+          kind?: unknown;
+          message?: unknown;
+          cause?: unknown;
+          meta?: { code?: unknown; error?: unknown };
+        };
+        if (typeof item.code === 'string') codes.push(item.code);
+        if (typeof item.meta?.code === 'string') codes.push(item.meta.code);
+        if (
+          item.code === 'P2028' &&
+          typeof item.meta?.error === 'string' &&
+          /expired transaction|Unable to start a transaction in the given time|Transaction timed out/i.test(
+            item.meta.error,
+          )
+        )
+          codes.push('ETIMEDOUT');
+        if (
+          typeof item.kind === 'string' &&
+          [
+            'DatabaseNotReachable',
+            'ConnectionClosed',
+            'SocketTimeout',
+            'TlsConnectionError',
+          ].includes(item.kind)
+        )
+          codes.push('ECONNRESET');
+        // pg emits these exact timeout messages without a structured code.
+        if (
+          [
+            'timeout exceeded when trying to connect',
+            'Query read timeout',
+            'Connection terminated unexpectedly',
+          ].includes(String(item.message))
+        )
+          codes.push('ETIMEDOUT');
+        current = item.cause;
+      }
+      const code = codes.find((value) =>
+        /^(P100[012389]|P101[017]|P2024|08000|08001|08003|08004|08006|08007|08P01|53[123]00|57P0[123]|57014|40001|40P01|ECONNREFUSED|ECONNRESET|ETIMEDOUT)$/.test(
+          value,
+        ),
+      );
+      if (!code) throw error;
+      this.logger.warn({
+        event: 'email_action_unavailable',
+        operation,
+        reason: 'database',
+        code,
+      });
+      throw new ServiceUnavailableException();
+    }
+  }
+  register(input: RegisterRequest) {
+    return this.database('register', () => this.registerAccount(input));
+  }
+  consume(token: string, purpose: Purpose, password: string) {
+    return this.database('consume', () =>
+      this.consumeToken(token, purpose, password),
+    );
+  }
+  status(id: string) {
+    return this.database('status', () => this.accountStatus(id));
+  }
+  constructor(
+    @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(EmailDelivery) readonly delivery: EmailDelivery,
+  ) {}
+  private client() {
+    if (!this.db.client) throw new ServiceUnavailableException();
+    return this.db.client;
+  }
+  private async registerAccount(input: RegisterRequest) {
+    const started = performance.now();
+    if (!this.delivery.available) throw new ServiceUnavailableException();
+    const hash = await this.auth.hashPassword(input.password);
+    // A conflict never changes an existing credential, display name or ownership.
+    await this.client()
+      .user.create({
+        data: {
+          email: input.email,
+          displayName: input.displayName,
+          passwordHash: hash,
+          emailVerificationRequired: true,
+        },
+      })
+      .catch((error: unknown) => {
+        if (
+          !error ||
+          typeof error !== 'object' ||
+          !('code' in error) ||
+          error.code !== 'P2002'
+        )
+          throw error;
+      });
+    await this.requestEmail(input.email, 'verify', started);
+    return { status: 'verification_pending' as const };
+  }
+  request(email: string, purpose: Purpose) {
+    return this.requestEmail(email, purpose, performance.now());
+  }
+  private async requestEmail(email: string, purpose: Purpose, started: number) {
+    if (!this.delivery.available) throw new ServiceUnavailableException();
+    // Reserve equally before lookup; leave headroom below the free daily quota.
+    if (this.delivery.mode === 'resend') {
+      const now = Date.now();
+      if (this.budget.until <= now) {
+        const date = new Date(now);
+        this.budget = {
+          count: 0,
+          until: Date.UTC(
+            date.getUTCFullYear(),
+            date.getUTCMonth(),
+            date.getUTCDate() + 1,
+          ),
+        };
+      }
+      if (++this.budget.count > 90)
+        throw new HttpException('Rate limited', 429);
+    }
+    try {
+      await this.database('request', async () => {
+        const client = this.client();
+        const account = await client.user.findUnique({
+          where: { email },
+          select: { id: true },
+        });
+        if (!account) return;
+        const snapshot = await client.$transaction(async (tx) => {
+          try {
+            await lockActiveUser(tx, account.id, this.db.schema);
+          } catch (error) {
+            if (error instanceof HttpException && error.getStatus() === 401)
+              return null;
+            throw error;
+          }
+          const user = await tx.user.findUniqueOrThrow({
+            where: { id: account.id },
+          });
+          return !user.passwordHash ||
+            (purpose === 'verify' && user.emailVerifiedAt)
+            ? null
+            : { id: user.id, credentialDigest: digest(user.passwordHash) };
+        });
+        if (!snapshot) return;
+        const token = randomBytes(32).toString('base64url');
+        try {
+          await this.delivery.send(email, purpose, token);
+        } catch (error) {
+          if (!(error instanceof ServiceUnavailableException)) throw error;
+          this.logger.warn({
+            event: 'email_action_unavailable',
+            operation: 'request',
+            reason: 'delivery',
+          });
+          // No DB mutation preceded delivery; cleanup cannot mask this fault.
+          return;
+        }
+        await client.$transaction(async (tx) => {
+          try {
+            await lockActiveUser(tx, snapshot.id, this.db.schema);
+          } catch (error) {
+            if (error instanceof HttpException && error.getStatus() === 401)
+              return;
+            throw error;
+          }
+          const user = await tx.user.findUniqueOrThrow({
+            where: { id: snapshot.id },
+          });
+          if (
+            !user.passwordHash ||
+            digest(user.passwordHash) !== snapshot.credentialDigest ||
+            (purpose === 'verify' && user.emailVerifiedAt)
+          )
+            return;
+          const data = {
+            tokenHash: digest(token),
+            credentialDigest: snapshot.credentialDigest,
+            expiresAt: new Date(
+              Date.now() + (purpose === 'verify' ? 86400000 : 1800000),
+            ),
+          };
+          // Publish after acknowledgement. Failed sends preserve existing links.
+          await tx.emailActionToken.upsert({
+            where: { userId_purpose: { userId: user.id, purpose } },
+            create: { userId: user.id, purpose, ...data },
+            update: data,
+          });
+          await tx.$executeRaw`DELETE FROM "EmailActionToken" WHERE id IN (SELECT id FROM "EmailActionToken" WHERE "expiresAt" < clock_timestamp() ORDER BY "expiresAt" LIMIT 100 FOR UPDATE SKIP LOCKED)`;
+        });
+      });
+    } finally {
+      // Uniform bounded floor includes the provider's two-second timeout.
+      // No background delivery and no claim of successful delivery in the ACK.
+      await delay(Math.max(0, 2500 - (performance.now() - started)));
+    }
+    return { status: 'accepted' as const };
+  }
+  private async consumeToken(
+    token: string,
+    purpose: Purpose,
+    password: string,
+  ) {
+    if (!this.delivery.available) throw new ServiceUnavailableException();
+    const client = this.client(),
+      tokenHash = digest(token);
+    const snapshot = await client.emailActionToken.findUnique({
+      where: { tokenHash },
+    });
+    if (!snapshot || snapshot.purpose !== purpose)
+      throw new EmailActionException();
+    const hash = await this.auth.hashPassword(password); // shared admission, outside locks
+    await client.$transaction(async (tx) => {
+      await lockActiveUser(tx, snapshot.userId, this.db.schema);
+      // All writers lock User first. Check clock only after token lock acquisition.
+      await tx.$queryRaw`SELECT id FROM "EmailActionToken" WHERE "tokenHash" = ${tokenHash} FOR UPDATE`;
+      const eligible = await tx.$queryRaw<
+        Array<{ id: string }>
+      >`SELECT id FROM "EmailActionToken" WHERE "tokenHash" = ${tokenHash} AND purpose = ${purpose} AND "expiresAt" > clock_timestamp()`;
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: snapshot.userId },
+      });
+      if (
+        eligible.length !== 1 ||
+        !user.passwordHash ||
+        digest(user.passwordHash) !== snapshot.credentialDigest
+      )
+        throw new EmailActionException();
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash: hash,
+          emailVerifiedAt: new Date(),
+          emailVerificationRequired: false,
+        },
+      });
+      await tx.emailActionToken.deleteMany({ where: { userId: user.id } });
+      await tx.session.deleteMany({ where: { userId: user.id } });
+    });
+  }
+  private async accountStatus(id: string) {
+    const user = await this.client().user.findUniqueOrThrow({
+      where: { id },
+      select: { emailVerifiedAt: true, passwordHash: true },
+    });
+    return {
+      available: this.delivery.available,
+      verified: !!user.emailVerifiedAt,
+      passwordAccount: !!user.passwordHash,
+    };
+  }
+}

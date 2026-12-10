@@ -148,14 +148,31 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
         const history = await admin.query(
           `SELECT migration_name, finished_at, rolled_back_at FROM "${schema}"._prisma_migrations`,
         );
-        assert.equal(history.rowCount, 1);
-        assert.ok(history.rows[0].finished_at);
-        assert.equal(history.rows[0].rolled_back_at, null);
+        assert.deepEqual(
+          history.rows.map((migration) => migration.migration_name).sort(),
+          [
+            '20261026000000_foundation',
+            '20261121000000_auth_sessions',
+            '20261203000000_oauth_identity',
+            '20261204000000_oauth_transactions',
+            '20261209000000_google_avatar',
+            '20261210000000_email_actions',
+          ],
+        );
+        for (const migration of history.rows) {
+          assert.ok(migration.finished_at);
+          assert.equal(migration.rolled_back_at, null);
+        }
         const checks = await admin.query(
           'SELECT conname FROM pg_constraint WHERE connamespace = $1::regnamespace AND contype = $2',
           [schema, 'c'],
         );
-        assert.equal(checks.rowCount, 4); // SQL checks are not represented by Prisma drift tooling.
+        assert.equal(checks.rowCount, 7); // Includes the new email-action purpose constraint.
+        assert.ok(
+          checks.rows.some(
+            (row) => row.conname === 'EmailActionToken_purpose_check',
+          ),
+        );
       },
     );
     const email = `${schema}@example.invalid`;
@@ -200,6 +217,40 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
             displayName: 'Integration fixture',
           },
         });
+        await first.session.create({
+          data: {
+            userId: user.id,
+            tokenHash: 'a'.repeat(64),
+            expiresAt: new Date('2030-01-01'),
+          },
+        });
+        await assert.rejects(
+          first.session.create({
+            data: {
+              userId: user.id,
+              tokenHash: 'a'.repeat(64),
+              expiresAt: new Date('2030-01-01'),
+            },
+          }),
+        );
+        await assert.rejects(
+          first.session.create({
+            data: {
+              userId: randomUUID(),
+              tokenHash: 'b'.repeat(64),
+              expiresAt: new Date('2030-01-01'),
+            },
+          }),
+        );
+        await assert.rejects(
+          first.session.create({
+            data: {
+              userId: user.id,
+              tokenHash: 'Z'.repeat(64),
+              expiresAt: new Date('2030-01-01'),
+            },
+          }),
+        );
         await first.rating.create({
           data: { userId: user.id, tmdbMovieId: 550, score: 8 },
         });
@@ -266,6 +317,7 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
           }),
         );
         await second.user.delete({ where: { id: user.id } });
+        assert.equal(await second.session.count(), 0);
         assert.equal(await second.rating.count(), 0);
         assert.equal(await second.libraryEntry.count(), 0);
         await second.$disconnect();

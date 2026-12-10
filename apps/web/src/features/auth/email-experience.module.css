@@ -1,0 +1,105 @@
+﻿.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 28px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  letter-spacing: normal;
+  pointer-events: auto;
+  border-radius: 2px;
+}
+.back:hover {
+  color: var(--text-primary);
+}
+.panel > p:not(:first-of-type) {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin-top: 0.7rem;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid #d99c6738;
+  border-radius: 50%;
+  color: var(--accent);
+  background: #d99c670b;
+  margin-bottom: 1.5rem;
+}
+.field {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.field input {
+  display: block;
+  min-width: 0;
+}
+.field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.field input[aria-invalid='true'] {
+  border-color: #e2a39b;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 3.5rem;
+}
+.password button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  min-width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  border-radius: 4px;
+}
+.hint,
+.note {
+  font-size: 0.75rem !important;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.error {
+  color: #efb2a6;
+  font-size: 0.83rem;
+  line-height: 1.7;
+}
+.error:empty {
+  display: none;
+}
+.submit {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 6px;
+  margin-top: 0.5rem;
+}
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  min-height: 44px;
+  margin-top: 0.75rem;
+  border-radius: 2px;
+}
+.panel > .note {
+  margin-top: 1.5rem;
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .icon {
+    margin-bottom: 1rem;
+  }
+  .panel > .note {
+    margin-top: 1rem;
+  }
+}

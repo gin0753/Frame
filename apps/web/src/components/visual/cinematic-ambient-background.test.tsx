@@ -16,6 +16,7 @@ const gpu = vi.hoisted(() => ({
   lose: vi.fn(),
   programs: [] as { uniforms: Record<string, { value: unknown }> }[],
   constructors: vi.fn(),
+  fragments: [] as string[],
 }));
 vi.mock('ogl', () => ({
   Renderer: class {
@@ -44,8 +45,12 @@ vi.mock('ogl', () => ({
     fragmentShader = {};
     constructor(
       _gl: unknown,
-      options: { uniforms: Record<string, { value: unknown }> },
+      options: {
+        uniforms: Record<string, { value: unknown }>;
+        fragment: string;
+      },
     ) {
+      gpu.fragments.push(options.fragment);
       this.uniforms = options.uniforms;
       gpu.programs.push(this);
     }
@@ -67,6 +72,7 @@ beforeEach(() => {
   gpu.fail = false;
   gpu.linked = true;
   gpu.programs.length = 0;
+  gpu.fragments.length = 0;
   frames = new Map();
   frameId = 0;
   disconnect = vi.fn();
@@ -254,4 +260,53 @@ it('freezes animation time at zero speed, statically redraws and resumes one loo
   expect(gpu.constructors).toHaveBeenCalledTimes(1);
   view.unmount();
   expect(frames.size).toBe(0);
+});
+
+it('uses the original shader by default and safely replaces a supplied shader', async () => {
+  const { ambientFragment } = await import('./ambient-shader');
+  const status = vi.fn();
+  const view = render(
+    <CinematicAmbientBackground
+      settings={settings}
+      running
+      onStatus={status}
+    />,
+  );
+  expect(gpu.fragments).toEqual([ambientFragment]);
+  view.rerender(
+    <CinematicAmbientBackground
+      settings={settings}
+      running
+      onStatus={status}
+      fragmentSource="test fragment"
+    />,
+  );
+  expect(gpu.fragments).toEqual([ambientFragment, 'test fragment']);
+  expect(gpu.removeProgram).toHaveBeenCalledTimes(1);
+  expect(frames.size).toBe(1);
+  view.unmount();
+  expect(frames.size).toBe(0);
+});
+
+it('samples scene progress without rebuilding the renderer', () => {
+  let value = 0;
+  const progress = { get: () => value };
+  const view = render(
+    <CinematicAmbientBackground
+      settings={settings}
+      running
+      onStatus={vi.fn()}
+      sceneProgress={progress}
+    />,
+  );
+  expect(gpu.programs[0].uniforms.uScene.value).toBe(0);
+  value = 0.6;
+  act(() => {
+    const pending = [...frames.values()];
+    frames.clear();
+    pending.forEach((frame) => frame(100));
+  });
+  expect(gpu.programs[0].uniforms.uScene.value).toBe(0.6);
+  expect(gpu.constructors).toHaveBeenCalledTimes(1);
+  view.unmount();
 });

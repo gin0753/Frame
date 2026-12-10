@@ -1,0 +1,239 @@
+.page {
+  min-height: 100svh;
+  background: var(--canvas);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem var(--gutter);
+  background: #1c1e22;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.toolbar a {
+  color: var(--text-primary);
+}
+
+.toolbar fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.toolbar legend {
+  margin-bottom: 0.3rem;
+}
+
+.toolbar button,
+.toolbar select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
+  background: #151923;
+  color: var(--text-primary);
+}
+
+.toolbar button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toolbar select {
+  max-width: 100%;
+}
+
+.hero {
+  overflow: hidden;
+  height: clamp(30rem, 70svh, 40rem);
+}
+
+.ambient,
+.shade,
+.effect {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ambient {
+  z-index: -2;
+  background:
+    radial-gradient(ellipse at 75% 40%, #26304a, transparent 55%),
+    linear-gradient(135deg, #10141f, #171824 65%, #101113);
+}
+
+.effect[data-ready='false'] {
+  opacity: 0;
+}
+
+.aurora {
+  opacity: 0.5;
+}
+
+.hero[data-visibility='original'] .aurora {
+  opacity: 1;
+}
+
+.hero[data-visibility='balanced'] .aurora {
+  opacity: 0.8;
+}
+
+/* The reused gallery adapter has its own opacity and vignette. */
+.hero[data-visibility='original'] .ambient :global([data-candidate]),
+.hero[data-visibility='balanced'] .ambient :global([data-candidate]) {
+  opacity: 1;
+}
+
+.hero[data-visibility='original'] .ambient :global([data-candidate])::after,
+.hero[data-visibility='balanced'] .ambient :global([data-candidate])::after {
+  background: none;
+}
+
+.featureArtwork {
+  position: absolute;
+  inset: 0;
+  background: url('/images/films/sintel-backdrop.webp') 70% center / cover;
+}
+
+.shade {
+  z-index: -1;
+  background:
+    linear-gradient(0deg, var(--canvas), transparent 35%),
+    linear-gradient(90deg, #070b12eb 0%, #070b1299 45%, #070b1220 100%);
+}
+
+.hero[data-visibility='original'] .shade {
+  background: none;
+}
+
+.hero[data-visibility='balanced'] .shade {
+  background:
+    linear-gradient(
+      90deg,
+      #070b12f2 0%,
+      #070b12ed 26%,
+      #070b128c 48%,
+      transparent 72%
+    ),
+    linear-gradient(0deg, #10111399, transparent 24%);
+}
+
+.hero[data-silk='official'] .shade {
+  background: none;
+}
+
+.hero[data-silk='refined'] .shade {
+  background:
+    linear-gradient(90deg, #070b12e8 0%, #070b12b8 25%, transparent 62%),
+    linear-gradient(0deg, #10111380, transparent 20%);
+}
+
+.collection {
+  padding-block: 2rem;
+}
+
+.collectionState {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  background: linear-gradient(110deg, #20242e, #1a1c21);
+  color: #c4c7ce;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.cards {
+  display: flex;
+  gap: var(--rail-gap);
+  overflow: hidden;
+  margin-top: 1rem;
+}
+
+.card {
+  flex: 0 0 22%;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.card p {
+  margin-top: 0.5rem;
+}
+
+.posters .card {
+  flex-basis: 16.5%;
+}
+
+.posters .card img {
+  aspect-ratio: 2 / 3;
+}
+
+.marker {
+  flex: none;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: #a2a8bf;
+}
+
+@media (max-width: 767px) {
+  .hero {
+    height: clamp(30rem, 110vw, 36rem);
+  }
+
+  .card,
+  .posters .card {
+    flex-basis: 42%;
+  }
+
+  .toolbar label {
+    flex-wrap: wrap;
+  }
+  .shade {
+    background: linear-gradient(0deg, var(--canvas), #101113a0 40%, #070b1220);
+  }
+  .hero[data-visibility='balanced'] .shade {
+    background: linear-gradient(
+      0deg,
+      #101113fa,
+      #101113e8 24%,
+      #101113a8 48%,
+      transparent 76%
+    );
+  }
+  .hero[data-silk='official'] .shade {
+    background: none;
+  }
+  .hero[data-silk='refined'] .shade {
+    background: linear-gradient(
+      0deg,
+      #101113ed,
+      #101113c0 25%,
+      transparent 68%
+    );
+  }
+}

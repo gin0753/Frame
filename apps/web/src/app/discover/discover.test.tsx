@@ -11,6 +11,13 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { parseDiscoverParams } from '@/features/movies/data/discover-params';
 vi.mock('server-only', () => ({}));
+vi.mock('@/features/auth/provider', () => ({
+  useAuth: () => ({
+    state: { status: 'unauthenticated' },
+    logout: vi.fn(),
+    revalidate: vi.fn(),
+  }),
+}));
 vi.mock('@/lib/server/catalog', async (original) => ({
   ...(await original<typeof import('@/lib/server/catalog')>()),
   discoverMovies: vi.fn(),

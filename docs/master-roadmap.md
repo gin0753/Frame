@@ -10,6 +10,12 @@ Each stage must have a defined scope, substage exit criteria, named dependencies
 
 **Stage naming decision:** older references to “Stage 0.2C” mean the interaction/motion work now named **Stage 0.4**. It is one stage, not two; earlier reports remain historical. Stage 0.2B.3 is the current responsive implementation baseline, not proof of final browser QA. Stage 0.3 reconciles these four documents only. Decision records/changelog infrastructure is created in later authorized work, not required as extra files in this documentation task.
 
+**Stage 6.7 local exit — 10 December 2026: PASS WITH CONDITIONS.** Profile and Account Settings, canonical identity/display-name updates, secure Change Password and Google-avatar metadata/rendering integration are complete with owner functional/visual acceptance. Phase E enables accepted Aurora progressively by default with Static Gradient fallback after bounded production-build hardware comparison; cross-device/deployment certification is not implied. Regression evidence, measured latency outliers, environment-dependent verification limits, exact prototype cleanup and retained production/Stage 6.8 gates are recorded in [engineering debt](engineering-debt.md#stage-67-phase-e--local-final-acceptance-with-conditions-10-december-2026). Frozen DELETE /me remains deferred and required for its later product release. Stage 6.8 follow-up is recorded below.
+
+**Stage 6.8 local verification — 10 December 2026: PASS WITH CONDITIONS.** Historical web/transport harness failures are corrected; auth diagnostics, failed dummy-hash recovery, same-provider security-mutation coordination, displayed-identity mutation preconditions and actual Chrome BFCache revalidation are verified. Historical registration/login 503 attribution and independent response cookie ordering remain precisely bounded debt. Physical-device/live-photo/actual-hide checks and production security/deployment gates remain open. See the current [engineering-debt record](engineering-debt.md#stage-68--authentication-hardening-and-regression-acceptance-10-december-2026); local verification does not certify deployment or begin the next product stage.
+
+**Stage 6.9 implementation — pending owner functional/visual acceptance.** Conditional email verification, mailbox-safe password recovery, Mailpit local delivery, optional configured Resend and the related authentication UI are implemented without additional financial cost. Existing accounts retain sign-in without assumed email ownership; explicit mailbox confirmation replaces the credential and revokes sessions. New email-enabled registrations require verification; disabled delivery preserves direct registration and honest unavailable recovery. Production email activation and all Stage 6.8/deployment conditions remain gates. No Personal Library or deferred DELETE /me implementation begins. Evidence and exact limitations are in engineering-debt.md.
+
 ## 2. Dependency spine
 
 ```text
@@ -76,6 +82,8 @@ The prior mobile report leaves browser checks unverified, so this gate is pendin
 - No streaming, public social graph, ML recommendation engine, scraping, or unnecessary infrastructure.
 
 ## 6. Quality gates and handoff template
+
+For user-facing work, plan deliberate visual and interaction design before implementation approval, with planning depth proportionate to the change; trivial refinements do not require elaborate mockups. Apply the [permanent product design principle](product-specification.md#premium-consumer-product-design-and-frontend-craftsmanship) consistently across high- and low-frequency surfaces. New or materially changed experiences require human visual review, and visual and UX acceptance accompany functional and engineering acceptance. Functional correctness alone is insufficient for frontend stage acceptance.
 
 For every substage, Codex must report: (1) exact implemented scope; (2) changed files; (3) architecture decisions; (4) commands/results for lint, typecheck, unit/e2e/build as applicable; (5) screenshots or visual review notes for UI work; (6) known limitations; (7) explicit non-goals; (8) confirmation no future stage was implemented. Fail a gate if critical checks are skipped without explanation.
 

@@ -97,9 +97,19 @@ if (require.main === module) {
       );
     } else {
       localEnvironment();
-      if (command === 'up')
+      if (command === 'up') {
         compose(['up', '-d', '--wait', '--wait-timeout', '90']);
-      else if (command === 'down') compose(['down']);
+        // Separate local project; preserve database and isolated-test commands.
+        compose([
+          '-f',
+          'compose.mail.yaml',
+          'up',
+          '-d',
+          '--wait',
+          '--wait-timeout',
+          '30',
+        ]);
+      } else if (command === 'down') compose(['down']);
       else if (command === 'status') compose(['ps']);
       else if (command === 'test') {
         testTarget(

@@ -1,0 +1,76 @@
+@font-face {
+  font-family: 'Google Sans';
+  src: url('/google-sans-latin-500.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+.google {
+  margin-top: 1.25rem;
+}
+.placeholder {
+  height: 6.125rem;
+}
+.link {
+  display: flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid #8e918f;
+  border-radius: 4px;
+  background: #131314;
+  color: #e3e3e3;
+  font:
+    500 14px / 20px 'Google Sans',
+    sans-serif;
+}
+.logo {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 2px;
+}
+.logo img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.link:hover {
+  background: #252526;
+}
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.separator::before,
+.separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #ffffff24;
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .google {
+    margin-top: 1rem;
+  }
+  .placeholder {
+    height: 5.625rem;
+  }
+  .separator {
+    margin-top: 0.5rem;
+  }
+}

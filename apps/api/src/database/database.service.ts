@@ -22,14 +22,14 @@ export function databaseUrl(value: string | undefined): string | undefined {
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
   readonly client: PrismaClient | undefined;
+  readonly schema: string;
   private closing: Promise<void> | undefined;
   private checking: Promise<boolean> | undefined;
 
   constructor() {
     const connectionString = databaseUrl(process.env.DATABASE_URL);
+    this.schema = connectionString ? (new URL(connectionString).searchParams.get('schema') ?? 'public') : 'public';
     if (connectionString) {
-      const schema =
-        new URL(connectionString).searchParams.get('schema') ?? 'public';
       this.client = new PrismaClient({
         adapter: new PrismaPg(
           {
@@ -40,7 +40,7 @@ export class DatabaseService implements OnApplicationShutdown {
             query_timeout: 1000,
             statement_timeout: 1000,
           },
-          { schema },
+          { schema: this.schema },
         ),
         log: [],
       });

@@ -30,7 +30,7 @@ No public API, provider deadline, cache policy or credential boundary changed. N
 
 `src/catalog/tmdb` exports a Nest-owned `TmdbAdapter`, with no controller. It supports daily/weekly movie trending, popular movies (page 1–500), movie genres and detail by positive int32 TMDB movie ID. Language is an explicit ISO two-letter language with optional uppercase country, default `en-US`. Popular forwards page; trending currently forwards language only, matching the parameters documented in the current trending reference. Expanded trending pagination must be verified before the Stage 2.2 public paginated contract. No search/discover, MoviePreview adaptation, public DTO or OpenAPI change is added. Internal schemas deliberately project only movie identity/title, page counts and genre identity/name; other provider fields are discarded. They are not complete FRAME movie DTOs.
 
-Runtime configuration uses inherited environment variables. The explicit development command `pnpm run api:dev` also loads the optional `apps/api/.env.tmdb.local` through Node's environment-file support, preserving the existing build/Prisma prerequisites and `tsx watch` source reload workflow. A missing file is allowed; TMDB stays disabled unless explicitly enabled. Restart the command after editing the environment file. Direct startup and deployment do not implicitly load it.
+Runtime configuration uses inherited environment variables. The development commands `pnpm dev:api` and `pnpm api:dev` load optional root `.env.database.local`, then optional `apps/api/.env.tmdb.local` through Node's environment-file support. Inherited values win; later files override earlier file values. A shared development-only preload, `config/local-development.cjs`, fills missing browser proxy/web-origin defaults. This preserves the existing build/Prisma-generation prerequisites and `tsx watch` source reload workflow, without running migrations. Missing private files are allowed; TMDB stays disabled unless explicitly enabled. Restart after editing environment files. Build, compiled startup and deployment do not implicitly load these files or the preload.
 
 - `TMDB_ENABLED`: absent/`false` disables provider calls and requires no token. Exactly `true` enables the adapter and validates credentials during Nest startup. Any other value fails safely.
 - `TMDB_READ_ACCESS_TOKEN`: private TMDB **API Read Access Token**, required when enabled. Header-safe bearer syntax is checked; authenticity requires an authorized provider request. Never use `NEXT_PUBLIC_*`, a query credential, an actual token in a shell command/history, or a tracked file. A token supplied while disabled is ignored.
@@ -99,13 +99,13 @@ pnpm run db:down
 
 `db:init` creates `.env.database.local` with random, distinct local passwords and refuses to overwrite it. This file is ignored; do not share it. Keep it while retaining the development volume: changing the file does not rotate a PostgreSQL volume's password. Docker Compose uses PostgreSQL **17.11-alpine**, bound only to `127.0.0.1`: development `frame_dev` on port 5433, test `frame_test` on 5434. Edit the ports and corresponding URLs together in the ignored file if necessary. Development uses a persistent named volume. Tests use a separate server, role, database and tmpfs; stopping it discards its data. `db:down` preserves the development volume. Do not add `--volumes` unless deliberately discarding development data.
 
-Local database commands explicitly validate/load this file and override inherited database variables, preventing an unrelated shell URL from redirecting migrations/tests. The API itself still loads no environment file. For local development, launch it with the documented local environment explicitly, for example from `apps/api`:
+Local database commands explicitly validate/load this file and override inherited database variables, preventing an unrelated shell URL from redirecting migrations/tests. Application code has no dotenv loader. The development script explicitly loads this optional local file, the development defaults and private TMDB settings; from the repository root use:
 
 ```sh
-node --env-file=../../.env.database.local --import tsx src/main.ts
+pnpm dev:api
 ```
 
-Run `pnpm run prisma:generate` first and unset any inherited `DATABASE_URL` before using `--env-file`: Node gives inherited variables precedence. For watch mode, load the local `DATABASE_URL` into the launching shell and use `pnpm run api:dev`. Never expose `DATABASE_URL` or `TEST_DATABASE_URL` through `NEXT_PUBLIC_*`, web configuration or responses. Production uses operator-provided server environment; no production database is provisioned here. The low-level Prisma CLI inherits the shell, so inspect its target before manually running migration commands outside these guarded local wrappers.
+This generates Prisma and starts watch mode without applying migrations. Unset stale inherited `DATABASE_URL` values before using the normal local database: Node gives inherited variables precedence. Explicit isolated test URLs remain supported. Never expose `DATABASE_URL` or `TEST_DATABASE_URL` through `NEXT_PUBLIC_*`, web configuration or responses. Production uses operator-provided server environment; no production database is provisioned here. The low-level Prisma CLI inherits the shell, so inspect its target before manually running migration commands outside these guarded local wrappers.
 
 Prisma CLI, Client and `@prisma/adapter-pg` are pinned to **7.10.1**, the stable 7.x release available during implementation; the registry's latest tag pointed to an 8.0 release candidate. Prisma 7 supports the current Node 24.16.0 / TypeScript 5.9.3 toolchain. Its `prisma-client` generator explicitly uses `moduleFormat = "cjs"`; generated TypeScript compiles with the existing CommonJS Nest build. `prisma.config.ts` owns the CLI datasource URL; the schema contains only the PostgreSQL provider. The runtime uses the required PostgreSQL driver adapter. Build/dev/typecheck generate the client explicitly; generated source and dist are ignored. No ESM conversion, hoisting or new dependency install-script permissions are required.
 
@@ -203,3 +203,31 @@ A selected genre must belong to the current dictionary before the movie request 
 Coordination identity includes normalized genre/year bounds, sort, page, language and fixed adult/video/vote policies. Discover TTL is zero; provider retention remains disabled and rights-blocked. Concurrent dictionary reads may coalesce; independent sequential reads are not retained. The web form and API membership validation can therefore cause up to two dictionary provider operations, rather than per-card fan-out. No new infrastructure, persistence or retries are introduced.
 
 Verification: pnpm run contracts:test; pnpm run api:test; pnpm run openapi:check. After building, node --test apps/api/test/discover.test.cjs exercises exact mapping, caps, semantic validation, error categories, identity isolation, disabled retention, cancellation and shared dictionary/movie deadline behavior. Browser verification uses synthetic transport, not authenticated live TMDB data.
+
+## Stage 6.1A A1 authentication foundation
+
+The Session schema and planned auth contracts are specified in [ADR-002](../../docs/decisions/adr-002-authentication-and-ingress.md). A1 does not implement auth routes, password hashing, sessions or cookie behavior. Migration deployment must precede A2 code; never edit the foundation migration. Removing the new table on rollback invalidates all sessions, so coordinate application rollback and backup first. Production ingress, throttling, email verification/recovery and cleanup gates remain open.
+
+## Stage 6.1A A2 authentication
+
+Auth endpoints use opaque seven-day sessions and Argon2id (19 MiB, two iterations, parallelism one), with at most four active password operations per process. Set `FRAME_WEB_ORIGIN` to the exact browser origin and `FRAME_AUTH_COOKIE_MODE=secure` for HTTPS production. Production requires a database configuration. Local HTTP defaults to `http://localhost:3000` and `local` cookie mode; the local mode only permits loopback origins. Unsafe auth requests require exact Origin, JSON and `X-Frame-Client: web`. The production cookie is `__Host-frame_session`; local HTTP uses `frame_session`.
+
+Every successful login or registration creates a fresh session. Existing sessions remain active until expiry or explicit revocation, including after account switching. Logout revokes only the session presented by that request. Explicit session-management and account-security controls remain future work.
+
+Login and registration are limited to five requests per minute per direct socket address and endpoint, in process memory. Forwarded headers are not trusted. Behind an ingress clients may share an address, and limits are not shared across replicas: production use remains blocked until trusted client attribution, distributed limits, ingress and cookie behavior are verified. Email verification, recovery and expired-session cleanup remain release prerequisites. Duplicate registration returns 409 and exposes account existence.
+
+
+## Local Mailpit email preview
+
+The API development script reads ignored `apps/api/.env.tmdb.local`. Configure:
+
+```dotenv
+FRAME_EMAIL_DELIVERY=mailpit
+FRAME_MAILPIT_ORIGIN=http://127.0.0.1:8025
+```
+
+From the repository root run `pnpm.cmd db:up`, then `pnpm.cmd api:dev` and `pnpm.cmd dev` in separate terminals. No per-session email exports are needed; inherited shell overrides still win. Open Mailpit at http://127.0.0.1:8025.
+
+`db:up` starts the existing loopback-only Mailpit Compose project after PostgreSQL; repeated runs reuse its container. For mail alone use `docker compose -f compose.mail.yaml up -d --wait`. Unrelated processes occupying 8025/1025 cause an explicit Compose conflict: do not kill them or expose public bindings. Stop mail with `docker compose -f compose.mail.yaml stop`; `db:down` retains its database-only behavior. No volumes are reset.
+
+Production build/start does not load the local file. Email defaults to disabled, and Mailpit mode rejects NODE_ENV=production. Never expose Mailpit publicly or deploy it to Railway. Tests retain explicit delivery configuration and disposable database targets; their shared Compose helper/test-container operations are unchanged. No new dependencies or paid services are required.

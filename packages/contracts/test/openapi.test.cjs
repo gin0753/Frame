@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { checkOpenApi, generateOpenApi } = require('../scripts/openapi.cjs');
 
-test('OpenAPI validates, is deterministic and contains only implemented routes', async () => {
+test('OpenAPI validates, is deterministic and identifies auth routes', async () => {
   const document = await checkOpenApi();
   assert.deepEqual(document, generateOpenApi());
   assert.equal(document.openapi, '3.1.0');
@@ -15,6 +15,20 @@ test('OpenAPI validates, is deterministic and contains only implemented routes',
     '/api/v1/movies/popular',
     '/api/v1/genres',
     '/api/v1/movies/{tmdbMovieId}',
+    '/api/v1/auth/register',
+    '/api/v1/auth/login',
+    '/api/v1/auth/logout',
+    '/api/v1/me',
+    '/api/v1/auth/email/availability',
+    '/api/v1/me/email',
+    '/api/v1/auth/email/resend',
+    '/api/v1/auth/password/forgot',
+    '/api/v1/auth/email/verify',
+    '/api/v1/auth/password/reset',
+    '/api/v1/me/password',
+    '/api/v1/auth/google',
+    '/api/v1/auth/google/callback',
+    '/api/v1/auth/google/availability',
   ]);
   for (const [route, statuses, schema] of [
     ['/api/v1/health', ['200', '500'], 'HealthResponse'],
@@ -46,10 +60,76 @@ test('OpenAPI validates, is deterministic and contains only implemented routes',
   ]);
   assert.equal(schemas.ApiError.properties.error.additionalProperties, false);
   assert.ok(document.components.responses.NotFound);
+  for (const [path, method, success, errors] of [
+    ['/api/v1/auth/register', 'post', 201, [400, 403, 409, 429, 503]],
+    ['/api/v1/auth/login', 'post', 200, [400, 401, 403, 429, 503]],
+    ['/api/v1/auth/logout', 'post', 204, [400, 403, 503]],
+    ['/api/v1/me', 'get', 200, [401, 503]],
+  ]) {
+    const operation = document.paths[path][method];
+    assert.match(operation.description, /X-Frame-Client/);
+    assert.match(operation.description, /fresh independent sessions/);
+    assert.match(operation.description, /without revoking prior sessions/);
+    assert.match(operation.description, /fixed seven days/);
+    for (const status of [success, ...errors, 500])
+      assert.equal(
+        operation.responses[status].headers['Cache-Control'].schema.const,
+        'private, no-store',
+      );
+    if (success === 204)
+      assert.equal(operation.responses[success].content, undefined);
+    if (method === 'post') assert.ok(operation.requestBody.required);
+  }
+  assert.equal(
+    document.paths['/api/v1/auth/login'].post.responses[409],
+    undefined,
+  );
+  assert.ok(document.paths['/api/v1/auth/register'].post.responses[409]);
+  assert.deepEqual(document.paths['/api/v1/me'].get.security, [
+    { SessionCookie: [] },
+  ]);
+  assert.equal(document.components.securitySchemes.SessionCookie.in, 'cookie');
   assert.equal(document.servers, undefined); // No local origins or credentials.
+  for (const path of ['/api/v1/auth/google', '/api/v1/auth/google/callback']) {
+    assert.ok(document.paths[path].get.responses['303']);
+    assert.equal(document.paths[path].get.responses['303'].content, undefined);
+  }
+  assert.ok(document.paths['/api/v1/auth/google/availability'].get.responses['200']);
   assert.ok(
     !/passwordHash|DATABASE_URL|Prisma|postgresql:\/\//.test(
       JSON.stringify(document),
     ),
   );
+});
+
+test('auth OpenAPI exposes string bounds and notes runtime normalization differences', () => {
+  const document = generateOpenApi();
+  for (const [path, minimum] of [
+    ['/api/v1/auth/register', 12],
+    ['/api/v1/auth/login', 1],
+  ]) {
+    const schema =
+      document.paths[path].post.requestBody.content['application/json'].schema;
+    assert.equal(schema.additionalProperties, false);
+    assert.equal(schema.properties.email.format, 'email');
+    assert.equal(schema.properties.email.maxLength, 254);
+    assert.match(schema.properties.email.description, /normalization/);
+    assert.equal(schema.properties.password.minLength, minimum);
+    assert.equal(schema.properties.password.maxLength, 128);
+    assert.match(schema.properties.password.description, /UTF-16.*code points/);
+    if (minimum === 12)
+      assert.equal(schema.properties.displayName.maxLength, 100);
+  }
+});
+
+
+test('canonical identity OpenAPI requires authentication and documents only implemented routes', () => {
+  const document = generateOpenApi();
+  const user = document.components.schemas.AuthResponse.properties.user;
+  assert.ok(user.required.includes('authentication'));
+  assert.equal(user.properties.authentication.additionalProperties, false);
+  assert.deepEqual(user.properties.authentication.required, ['providers', 'canChangePassword']);
+  assert.deepEqual(user.properties.authentication.properties.providers.items.enum, ['password', 'google']);
+  assert.ok(document.paths['/api/v1/me'].patch);
+  assert.ok(document.paths['/api/v1/me/password'].post);
 });

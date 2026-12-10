@@ -4,7 +4,7 @@ import {
   ExceptionFilter,
   HttpException,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { STATUS_CODES } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { apiErrorSchema } from '@frame/contracts';
@@ -12,6 +12,11 @@ import {
   CatalogUnavailableException,
   MovieNotFoundException,
 } from './catalog-unavailable.exception';
+import { PasswordChangeException } from '../auth/password-change.exception';
+import {
+  EmailActionException,
+  EmailVerificationRequiredException,
+} from '../auth/email-action.exception';
 export function safeError(error: unknown) {
   const status = error instanceof HttpException ? error.getStatus() : 500;
   return { statusCode: status, message: STATUS_CODES[status] ?? 'Error' };
@@ -30,21 +35,36 @@ export class SafeExceptionFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const body = safeError(error);
     const requestId = `req_${randomUUID()}`;
+    const request = host.switchToHttp().getRequest<Request>();
+    // Express accepts case and trailing-slash aliases; use the registered route.
+    const path =
+      typeof request.route?.path === 'string'
+        ? request.route.path
+        : request.path.toLowerCase().replace(/\/+$/, '');
+    const privateRoute =
+      path === '/api/v1/me' ||
+      path.startsWith('/api/v1/me/') ||
+      path.startsWith('/api/v1/auth/');
     host
       .switchToHttp()
       .getResponse<Response>()
-      .set('Cache-Control', 'no-store')
+      .set('Cache-Control', privateRoute ? 'private, no-store' : 'no-store')
       .set('X-Request-Id', requestId)
       .status(body.statusCode)
       .json(
         apiErrorSchema.parse({
           error: {
             code:
-              error instanceof CatalogUnavailableException
-                ? 'CATALOG_UNAVAILABLE'
-                : error instanceof MovieNotFoundException
-                  ? 'MOVIE_NOT_FOUND'
-                  : (errorCodes[body.statusCode] ?? 'HTTP_ERROR'),
+              error instanceof EmailActionException ||
+              error instanceof EmailVerificationRequiredException
+                ? error.code
+                : error instanceof PasswordChangeException
+                  ? error.code
+                  : error instanceof CatalogUnavailableException
+                    ? 'CATALOG_UNAVAILABLE'
+                    : error instanceof MovieNotFoundException
+                      ? 'MOVIE_NOT_FOUND'
+                      : (errorCodes[body.statusCode] ?? 'HTTP_ERROR'),
             message: body.message,
             requestId,
           },

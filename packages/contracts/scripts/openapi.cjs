@@ -12,6 +12,11 @@ const {
   readinessContract,
   apiErrorSchema,
   catalogContracts,
+  authContracts,
+  emailContracts,
+  userContracts,
+  googleOAuthContracts,
+  googleOAuthSourceSchema,
 } = require('@frame/contracts');
 
 function generateOpenApi() {
@@ -22,6 +27,13 @@ function generateOpenApi() {
     readinessContract.response,
   );
   const error = registry.register('ApiError', apiErrorSchema);
+  const authUser = registry.register('AuthResponse', authContracts.me.response);
+  registry.registerComponent('securitySchemes', 'SessionCookie', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: '__Host-frame_session',
+    description: 'Opaque session cookie; local HTTP uses frame_session.',
+  });
   registry.register('RequestId', apiErrorSchema.shape.error.shape.requestId);
   const cache = {
     'Cache-Control': {
@@ -118,6 +130,129 @@ function generateOpenApi() {
       },
     });
   }
+  const privateHeaders = {
+    'Cache-Control': {
+      description: 'Private responses must never be cached.',
+      schema: { type: 'string', const: 'private, no-store' },
+    },
+  };
+  const cookieHeader = {
+    description:
+      'Host-only HttpOnly SameSite=Lax cookie, Path=/; Secure in production.',
+    schema: { type: 'string' },
+  };
+  for (const [name, contract] of Object.entries(authContracts)) {
+    const statuses = {
+      register: [400, 403, 409, 429, 503],
+      login: [400, 401, 403, 429, 503],
+      logout: [400, 403, 503],
+      me: [401, 503],
+    }[name];
+    const responses = {};
+    responses[contract.successStatus] = {
+      description:
+        name === 'logout'
+          ? 'Session revoked or absent; delete the cookie.'
+          : 'Canonical user in direct mode; verification_pending without Set-Cookie in enabled mode. Credentials and token digests are never returned.',
+      headers: {
+        ...privateHeaders,
+        ...(name === 'me' ? {} : { 'Set-Cookie': cookieHeader }),
+      },
+      ...(name === 'logout'
+        ? {}
+        : { content: { 'application/json': { schema: name === 'register' ? contract.response : authUser } } }),
+    };
+    for (const status of [...statuses, 500]) {
+      const codes = {
+        400: 'VALIDATION_ERROR',
+        401: 'UNAUTHENTICATED',
+        403: 'FORBIDDEN',
+        409: 'CONFLICT',
+        429: 'RATE_LIMITED',
+        503: 'HTTP_ERROR',
+        500: 'INTERNAL_ERROR',
+      };
+      responses[status] = {
+        ...errorResponse(`Error: ${codes[status]}.`),
+        headers: {
+          ...privateHeaders,
+          'X-Request-Id': {
+            schema: { $ref: '#/components/schemas/RequestId' },
+          },
+        },
+      };
+    }
+    registry.registerPath({
+      method: contract.method,
+      path: contract.path,
+      operationId: contract.operationId,
+      description:
+        'Delivery-enabled registration returns verification_pending without a session; the mailbox owner must explicitly choose a password before sign-in. Direct-registration mode and login create fresh independent sessions without revoking prior sessions. Unsafe browser requests require exact Origin, application/json and X-Frame-Client: web. Cookie-backed authentication uses private, no-store responses. Successful login and registration create fresh independent sessions without revoking prior sessions. Logout revokes only the session presented in its cookie. Sessions expire after a fixed seven days.',
+      ...(name === 'me' ? { security: [{ SessionCookie: [] }] } : {}),
+      ...('request' in contract
+        ? {
+            request: {
+              body: {
+                required: true,
+                content: { 'application/json': { schema: contract.request } },
+              },
+            },
+          }
+        : {}),
+      responses,
+    });
+  }
+  for (const [name, contract] of Object.entries(emailContracts)) {
+    registry.registerPath({method:contract.method,path:contract.path,operationId:contract.operationId,
+      description:'Email action links use fragments; GET never consumes a token. Delivery-disabled mode returns 503 on requests/actions. Mailbox proof requires explicit password replacement and all-session revocation. Requests acknowledge receipt without confirming eligibility or delivery, including expected provider failures; only eligible accounts receive mail. Exact Origin, JSON and X-Frame-Client required on POST. Independent process-local address/email limits apply.',
+      ...(name === 'status' ? {security:[{SessionCookie:[]}]} : {}),
+      ...('request' in contract ? {request:{body:{required:true,content:{'application/json':{schema:contract.request}}}}} : {}),
+      responses:{[contract.successStatus]:{description:'Email action result; never returns raw tokens or credentials.',headers:privateHeaders,...('response' in contract ? {content:{'application/json':{schema:contract.response}}}: {})},...Object.fromEntries([400,401,403,429,500,503].map(code=>[code,{...errorResponse('Sanitized error; invalid, expired and used actions share INVALID_EMAIL_ACTION.'),headers:privateHeaders}]))}
+    });
+  }
+  const profile = userContracts.updateProfile;
+  const accountHeaders = z.object({
+    'X-Frame-User': authContracts.me.response.shape.user.shape.id.optional().describe('Optional expected displayed user id. A supplied value must match the authenticated user or the operation returns 401 without mutation. This precondition does not authenticate the caller.'),
+  });
+  registry.registerPath({
+    method: profile.method, path: profile.path, operationId: profile.operationId,
+    security: [{ SessionCookie: [] }],
+    description: 'Update only the authenticated active user displayName. Exact Origin, application/json and X-Frame-Client: web required. Limits: 10/minute/account and 30/minute/socket address, independently enforced in this process. Trim outer whitespace; 1-100 Unicode code points. Unchanged names avoid a write; concurrent edits use ordinary last-committed-write semantics. Response is a fresh canonical identity read, private, no-store. Request-time session authorization does not serialize with logout.',
+    request: { headers: accountHeaders, body: { required: true, content: { 'application/json': { schema: profile.request } } } },
+    responses: {
+      200: { description: 'Confirmed canonical current-user identity.', headers: privateHeaders, content: { 'application/json': { schema: authUser } } },
+      ...Object.fromEntries([[400, 'VALIDATION_ERROR'], [401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [503, 'HTTP_ERROR'], [500, 'INTERNAL_ERROR']].map(([status, code]) => [status, { ...errorResponse(`Error: ${code}.`), headers: { ...privateHeaders, 'X-Request-Id': { schema: { $ref: '#/components/schemas/RequestId' } } } }])),
+    },
+  });
+  const password = userContracts.changePassword;
+  registry.registerPath({
+    method: password.method, path: password.path, operationId: password.operationId,
+    security: [{ SessionCookie: [] }],
+    description: 'Verify current credential and hash replacement outside locks under the shared bounded password-work policy. User-first then authorizing Session lock; revalidate credential, eligibility and Session expiry using current database time after waits. Atomically update credential and revoke all user sessions. No replacement session. Exact Origin, JSON and X-Frame-Client: web required. Limits: 5/minute/account and 20/minute/socket address, process-local. Invalid current password and unchanged password are recoverable 400 errors, distinct from 401 session/credential invalidation.',
+    request: { headers: accountHeaders, body: { required: true, content: { 'application/json': { schema: password.request } } } },
+    responses: {
+      204: { description: 'Committed credential replacement and all-session revocation; clear session cookie and require re-login.', headers: { ...privateHeaders, 'Set-Cookie': cookieHeader } },
+      ...Object.fromEntries([[400, 'VALIDATION_ERROR, INVALID_CURRENT_PASSWORD or PASSWORD_UNCHANGED'], [401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [429, 'RATE_LIMITED'], [503, 'HTTP_ERROR (dependency unavailability or password-work exhaustion)'], [500, 'INTERNAL_ERROR']].map(([status, code]) => [status, { ...errorResponse(`Error: ${code}.`), headers: { ...privateHeaders, 'X-Request-Id': { schema: { $ref: '#/components/schemas/RequestId' } } } }])),
+    },
+  });
+  const redirectHeaders = {
+    ...privateHeaders,
+    'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } },
+    Location: { description: 'Google authorization URL, /, or /login or /register with an allowlisted OAuth error.', schema: { type: 'string' } },
+    'Set-Cookie': { description: 'On successful initiation, a short-lived HttpOnly binding cookie; on successful callback, the FRAME session cookie. Host-only, SameSite=Lax, Path=/; Secure in production.', schema: { type: 'string' } },
+  };
+  for (const [name, contract] of Object.entries({ start: googleOAuthContracts.start, callback: googleOAuthContracts.callback })) {
+    registry.registerPath({
+      method: contract.method, path: contract.path, operationId: contract.operationId,
+      description: 'Browser navigation only. Success returns to /; failures return to /login or /register with oauth_cancelled, oauth_expired, oauth_conflict, oauth_unavailable or oauth_failed. No arbitrary return URL is accepted.',
+      request: { query: name === 'start' ? z.object({ source: googleOAuthSourceSchema }) : z.object({ state: z.string(), code: z.string().optional(), error: z.string().optional(), iss: z.string().optional(), error_description: z.string().optional(), error_uri: z.string().optional() }) },
+      responses: { 303: { description: 'Browser redirect. Binding and session cookies are set only on their respective successful paths.', headers: redirectHeaders } },
+    });
+  }
+  registry.registerPath({ method: 'get', path: googleOAuthContracts.availability.path, operationId: googleOAuthContracts.availability.operationId,
+    description: 'Reports whether both credentials are configured; does not establish provider reachability or validate credentials.',
+    responses: { 200: { description: 'Non-secret configuration availability.', headers: { ...privateHeaders, 'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } } }, content: { 'application/json': { schema: googleOAuthContracts.availability.response } } } },
+  });
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
     info: { title: 'FRAME API', version: '1.0.0' },
