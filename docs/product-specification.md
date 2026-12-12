@@ -60,6 +60,14 @@ Visual and UX acceptance is required alongside functional and engineering accept
 
 Preserve the existing Hero, rails/cards, editorial banner, Genre Browser, header/footer, server/client boundaries, Radix focus management and Embla behavior. Maintain visible focus, comfortable touch targets, truthful unavailable controls, mobile header without SOON labels, readable Hero content, native vertical scrolling and reduced-motion support. A reviewed browser screenshot/interaction baseline is mandatory **before any motion changes**; see the roadmap gate.
 
+### Working Stage 7.1 accepted visual contract — 12 December 2026
+
+The Owner accepted C+B2 Cinematic Collector's Gallery, Search/Discover refinement, Refined Amethyst Silk for Homepage Unavailable and Subtle Movie Details Grid Distortion. The precise defaults and Stage 7.3 integration requirements are recorded in [the roadmap freeze](master-roadmap.md#stage-71-final-design-freeze--owner-accepted-12-december-2026). This is a deliberate amendment to the visual baseline for those surfaces, not a global redesign or production activation; the normal Homepage carousel and accepted Stage 6 identity/account experience are preserved.
+
+Library memberships remain independent. Viewing dates are optional, editable and clearable, without automatically selecting today. Populated collections use collection-driven, independently seeded, session-stable Grid Motion; genuinely empty active collections use the approved Side Ray, while filtered zero matches do not. Search starts with “Find your next film.” over Golden Silk at 87.5%; submitted queries use “Search films.” with restrained Golden Aurora. Search and Discover use six columns at ≥1600px with existing smaller breakpoints and stable card dimensions. Details use the reviewed Subtle preset exclusively on the backdrop, with the original static image for idle, reduced-motion, touch-only and renderer-unavailable presentation.
+
+Shared tokens, premium fallbacks, foreground readability and account/system motion preferences govern page-specific atmospheres; do not stack animated effects unnecessarily or reduce accepted visual quality without measurements/capability evidence. Stage 7.2 owns Library backend/shared state; Stage 7.3 integrates the accepted consumer experience and cinematic refinements. Ratings/reviews and recommendations remain later stages. Visual acceptance does not settle historical personal-content ownership, provider-content rights/retention, third-party licensing/shader provenance, security, deferred account deletion or production-release gates.
+
 ## 7. Information architecture
 
 - `/` cinematic discovery home

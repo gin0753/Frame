@@ -1,0 +1,17 @@
+# Development-only Personal Library artwork
+
+This adds **13 distinct movie-project identities** to the six existing local Blender film fixtures: **19 identities in total**, including 17 released shorts and the two explicitly labelled in-development projects, Cowboi and Overgrown. These are not nineteen crops/URLs for six films. No production catalog API, persistent provider catalog snapshot or new image service is involved.
+
+Official project pages and the [Blender Studio license policy](https://studio.blender.org/terms-and-conditions/) were inspected on 11 December 2026. Studio page artwork is generally CC BY 4.0 unless an exception is stated; trademarks/logos have separate rights. This private development use does not close existing commercial-publication, asset-specific licensing or provider-content retention gates. No film download, soundtrack, paid production file or standalone trademark asset was acquired.
+
+Copyright: Blender Foundation / Blender Studio. The playground's development credits link each source and the license policy. `provenance.json` records the exact original header-image URL, source page, adaptations, byte sizes and SHA-256 of each local file. The header stills were resized and WebP compressed; portrait versions are attention crops for presentation, not official theatrical posters. Genres and memberships are editorial fixture data. Original source binaries and HTML are not included in this directory.
+
+Files are imported exclusively by the development playground, rather than added to the production public asset directory. Existing six-film provenance remains in `public/images/films/provenance.json` and `docs/movie-assets.md`.
+
+## Allocation verification
+
+Use **Large · 19 unique movie projects** (the default) for the expanded demonstration. Six-film, two-film and empty comparison sizes remain available. The background takes the union of Watchlist, Favorites and Watched before identity deduplication, independently of the current view, search or sort.
+
+The preferred image is each movie's landscape backdrop, with its existing poster as fallback. A cryptographically generated visit seed ranks canonical movie identities deterministically; it is created after hydration and retained by the playground parent across collection navigation, search, filtering, sorting, membership changes, Details visits and renderer pauses. A fresh mount/reload can select a new composition. Existing row assignments are retained when membership changes; only new movies, removed movies or a row that becomes empty require allocation changes. This is development-only visit state, not production account-scoped storage; production data integration remains Stage 7.3 work.
+
+Rows receive disjoint inventories whenever the number of identities is at least the number of rows. New identities enter the shortest row deterministically; existing identities retain their row across membership mutations. Each row loops a whole number of its own inventory cycles, rather than truncating a shared sequence. At the default three rows the expanded pool allocates **6 / 7 / 6**, preferring the middle row when balanced counts tie because the current rotated clip exposes more middle-row cells. Repeated copies exist outside the visible clip to allow continuous motion. A small pool or a denser/exceptionally wide grid can still expose repeated instances within an individual row; additional identities are never invented by counting a second crop or URL as another movie.
