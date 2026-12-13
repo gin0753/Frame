@@ -1,7 +1,9 @@
 import {
   Body,
+  BadRequestException,
   CanActivate,
   Controller,
+  ExecutionContext,
   Get,
   Header,
   Inject,
@@ -13,6 +15,7 @@ import {
   ServiceUnavailableException,
   SetMetadata,
   UseGuards,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   emptyQuerySchema,
@@ -22,6 +25,7 @@ import {
   libraryMembershipsQuerySchema,
   libraryMembershipsResponseSchema,
   libraryPatchSchema,
+  libraryIdentityHeadersSchema,
   movieParamsSchema,
   type LibraryCollectionQuery,
   type LibraryMembershipsQuery,
@@ -34,6 +38,18 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { LibraryService } from './library.service';
 import { LibraryCollectionService } from './library-collection.service';
 import { DatabaseService } from '../database/database.service';
+
+@Injectable()
+export class LibraryIdentityGuard implements CanActivate {
+  canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const parsed = libraryIdentityHeadersSchema.safeParse(request.headers);
+    if (!parsed.success) throw new BadRequestException();
+    if (parsed.data['x-frame-expected-user-id'] !== request.frameUser?.id)
+      throw new UnauthorizedException();
+    return true;
+  }
+}
 
 // Until historical entitlement is resolved, allow only explicitly enabled,
 // isolated local test or attested development schemas, never production.
@@ -101,7 +117,7 @@ function membership(row: {
 }
 
 @Controller('me/library')
-@UseGuards(SessionGuard, LibraryIsolationGuard)
+@UseGuards(SessionGuard, LibraryIdentityGuard, LibraryIsolationGuard)
 export class LibraryController {
   constructor(
     @Inject(LibraryService) private readonly library: LibraryService,

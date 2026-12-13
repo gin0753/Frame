@@ -3,6 +3,7 @@ import '@fontsource-variable/inter';
 import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import { AuthProvider } from '@/features/auth/provider';
+import { LibraryProvider } from '@/features/library/provider';
 import './globals.css';
 export const metadata: Metadata = {
   title: 'FRAME — A new perspective on cinema',
@@ -18,7 +19,9 @@ export default function RootLayout({
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <LibraryProvider>{children}</LibraryProvider>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -404,11 +404,20 @@ export const libraryCollectionResponseSchema = z.strictObject({
   pageSize: z.literal(20),
   total: z.number().int().nonnegative(),
 });
+// Account precondition only: ownership always comes from the authenticated session.
+export const libraryIdentityHeadersSchema = z.object({
+  'x-frame-expected-user-id': z
+    .uuid()
+    .describe(
+      'Required expected account ID from the active authentication context. Missing or malformed: 400 VALIDATION_ERROR. Session account mismatch: 401 UNAUTHENTICATED, before Library reads or writes. This is not a credential or a session-generation identifier.',
+    ),
+});
 export const libraryContracts = {
   collection: {
     method: 'get',
     path: '/api/v1/me/library',
     operationId: 'getLibraryCollection',
+    headers: libraryIdentityHeadersSchema,
     query: libraryCollectionQuerySchema,
     response: libraryCollectionResponseSchema,
   },
@@ -416,6 +425,7 @@ export const libraryContracts = {
     method: 'get',
     path: '/api/v1/me/library/memberships',
     operationId: 'getLibraryMemberships',
+    headers: libraryIdentityHeadersSchema,
     query: libraryMembershipsQuerySchema,
     response: libraryMembershipsResponseSchema,
   },
@@ -423,6 +433,7 @@ export const libraryContracts = {
     method: 'patch',
     path: '/api/v1/me/library/{tmdbMovieId}',
     operationId: 'patchLibraryMembership',
+    headers: libraryIdentityHeadersSchema,
     params: movieParamsSchema,
     request: libraryPatchSchema,
     response: libraryMembershipSchema,

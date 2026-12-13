@@ -1,7 +1,11 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render as renderBase } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CinemaAtmosphere } from './cinema-atmosphere';
+import { StateProvider } from '@/state/provider';
+
+const render = (ui: React.ReactNode) =>
+  renderBase(ui, { wrapper: StateProvider });
 
 const activity = vi.hoisted(() => ({
   mount: true,

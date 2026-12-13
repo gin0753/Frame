@@ -1,7 +1,7 @@
 import {
   act,
   fireEvent,
-  render,
+  render as renderBase,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -13,6 +13,10 @@ import type { AuthState } from '@/features/auth/provider';
 import { DisplayNameEditor } from './display-name-editor';
 import { PasswordDialog } from './password-dialog';
 import { AccountPage } from './account-page';
+import { StateProvider } from '@/state/provider';
+
+const render = (ui: React.ReactNode) =>
+  renderBase(ui, { wrapper: StateProvider });
 
 const context = vi.hoisted(() => ({
   state: { status: 'loading' } as AuthState,

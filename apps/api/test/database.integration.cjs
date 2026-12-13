@@ -563,6 +563,12 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
               method,
               headers: {
                 ...(token ? { cookie: `frame_session=${token}` } : {}),
+                ...(tokens.includes(token)
+                  ? {
+                      'X-Frame-Expected-User-Id':
+                        users[tokens.indexOf(token)].id,
+                    }
+                  : {}),
                 ...(method === 'PATCH'
                   ? {
                       origin: 'http://localhost:3000',
@@ -593,6 +599,29 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
           });
           assert.equal(response.status, 200);
           assert.equal((await response.json()).inWatchlist, true);
+          for (const path of ['?collection=watchlist', '/memberships?ids=77']) {
+            const rejected = await call(path, tokens[1], 'GET', undefined, {
+              'X-Frame-Expected-User-Id': users[0].id,
+            });
+            assert.equal(rejected.status, 401);
+            assert.equal(
+              rejected.headers.get('cache-control'),
+              'private, no-store',
+            );
+            assert.equal((await rejected.json()).error.code, 'UNAUTHENTICATED');
+          }
+          response = await call(
+            '/77',
+            tokens[1],
+            'PATCH',
+            { isFavorite: true },
+            { 'X-Frame-Expected-User-Id': users[0].id },
+          );
+          assert.equal(response.status, 401);
+          assert.equal(
+            await first.libraryEntry.count({ where: { userId: users[1].id } }),
+            0,
+          );
           assert.equal(
             (await (await call('?collection=watchlist', tokens[0])).json())
               .total,

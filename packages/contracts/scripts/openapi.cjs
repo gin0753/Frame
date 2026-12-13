@@ -151,6 +151,7 @@ function generateOpenApi() {
       description:
         'Production disabled pending historical ownership review. Local access requires an isolated test database or a freshly initialized and attested development schema. Ordinary browsing enriches only the page. Explicit title or genre filters and title or release sorting resolve at most 100 owned candidates globally; unavailable metadata or a larger collection returns 503 without partial totals. Confirmed removed movies are excluded by metadata filters and sorted last; dates sort descending, titles case-insensitively ascending, missing values last, ties by entry ID descending. Viewed sort is available for watched. Metadata uses at most four concurrent catalog calls and a 2.2 second budget. PATCH requires exact Origin, JSON and X-Frame-Client; memberships are independent and viewing dates cannot be future UTC dates.',
       request: {
+        headers: contract.headers,
         ...('query' in contract ? { query: contract.query } : {}),
         ...('params' in contract ? { params: contract.params } : {}),
         ...('request' in contract

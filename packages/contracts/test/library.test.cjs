@@ -5,6 +5,7 @@ const {
   libraryPatchSchema,
   libraryMembershipsQuerySchema,
   libraryCollectionQuerySchema,
+  libraryIdentityHeadersSchema,
 } = require('../dist');
 
 test('collection query validates supported global controls', () => {
@@ -35,11 +36,34 @@ test('library operations document session security and private responses', () =>
   ]) {
     const operation = document.paths[path][method];
     assert.deepEqual(operation.security, [{ SessionCookie: [] }]);
+    const header = operation.parameters.find(
+      (parameter) =>
+        parameter.in === 'header' &&
+        parameter.name === 'x-frame-expected-user-id',
+    );
+    assert.equal(header.required, true);
+    assert.match(header.description, /401 UNAUTHENTICATED/);
     assert.equal(
       operation.responses[200].headers['Cache-Control'].schema.const,
       'private, no-store',
     );
   }
+});
+
+test('Library identity header requires a UUID and permits ordinary HTTP headers', () => {
+  for (const input of [
+    {},
+    { 'x-frame-expected-user-id': 'owner' },
+    { 'x-frame-expected-user-id': ['11111111-1111-4111-8111-111111111111'] },
+  ])
+    assert.equal(libraryIdentityHeadersSchema.safeParse(input).success, false);
+  assert.equal(
+    libraryIdentityHeadersSchema.safeParse({
+      'x-frame-expected-user-id': '11111111-1111-4111-8111-111111111111',
+      cookie: 'opaque',
+    }).success,
+    true,
+  );
 });
 
 test('library patches validate explicit fields and calendar dates', () => {

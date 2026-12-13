@@ -45,14 +45,14 @@ test(
       const cookie = register.headers.get('set-cookie').split(';')[0];
       const patch = await fetch(`${origin}/api/v1/me/library/550`, {
         method: 'PATCH',
-        headers: { ...headers, cookie },
+        headers: { ...headers, cookie, 'X-Frame-Expected-User-Id': id },
         body: JSON.stringify({ isFavorite: true, inWatchlist: true }),
       });
       assert.equal(patch.status, 200);
       assert.equal((await patch.json()).isFavorite, true);
       const request = () =>
         fetch(`${origin}/api/v1/me/library?collection=favorites`, {
-          headers: { cookie },
+          headers: { cookie, 'X-Frame-Expected-User-Id': id },
         });
       assert.equal((await (await request()).json()).total, 1);
       const attestation = process.env.FRAME_LIBRARY_DEV_ATTESTATION;
