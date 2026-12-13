@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "pnpm --filter @frame/contracts run build && pnpm run prisma:generate && tsx watch --require=../../config/local-development.cjs --env-file-if-exists=../../.env.database.local --env-file-if-exists=.env.tmdb.local src/main.ts",
+    "dev:library": "pnpm --filter @frame/contracts run build && pnpm run prisma:generate && tsx watch --require=../../config/local-development.cjs --env-file-if-exists=../../.env.database.local --env-file-if-exists=.env.tmdb.local --env-file=../../.env.library.local src/main.ts",
     "build": "pnpm --filter @frame/contracts run build && pnpm run prisma:generate && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "pnpm --filter @frame/contracts run build && pnpm run prisma:generate && tsc --noEmit",

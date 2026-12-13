@@ -326,6 +326,114 @@ export const movieParamsSchema = z.strictObject({
     .regex(movieIdPattern)
     .describe('Positive TMDB int32 movie ID (1–2147483647).'),
 });
+// Library mutation input is intentionally independent of catalog availability.
+// State-dependent validation is also required atomically at the database write.
+export const libraryPatchSchema = z
+  .strictObject({
+    inWatchlist: z.boolean().optional(),
+    isFavorite: z.boolean().optional(),
+    isWatched: z.boolean().optional(),
+    viewedOn: z.iso.date().nullable().optional(),
+  })
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    {
+      message: 'At least one field is required.',
+    },
+  )
+  .refine((value) => !(value.isWatched === false && value.viewedOn != null), {
+    message: 'A viewing date requires watched membership.',
+  })
+  .refine(
+    (value) =>
+      value.viewedOn == null ||
+      value.viewedOn <= new Date().toISOString().slice(0, 10),
+    { message: 'Viewing date cannot be in the future.' },
+  );
+export type LibraryPatch = z.infer<typeof libraryPatchSchema>;
+
+export const libraryMembershipSchema = z.strictObject({
+  tmdbMovieId: identity,
+  inWatchlist: z.boolean(),
+  isFavorite: z.boolean(),
+  isWatched: z.boolean(),
+  viewedOn: z.iso.date().nullable(),
+});
+export const libraryMembershipsQuerySchema = z.strictObject({
+  ids: z
+    .string()
+    .max(1099)
+    .refine((value) => {
+      const ids = value.split(',');
+      return (
+        ids.length > 0 &&
+        ids.length <= 100 &&
+        ids.every((id) => movieIdPattern.test(id))
+      );
+    }, 'Supply 1 to 100 comma-separated TMDB movie IDs.'),
+});
+export const libraryMembershipsResponseSchema = z.strictObject({
+  items: z.array(libraryMembershipSchema).max(100),
+});
+export const libraryCollectionQuerySchema = z
+  .strictObject({
+    collection: z.enum(['watchlist', 'favorites', 'watched']),
+    page: popularQuerySchema.shape.page,
+    q: z.string().trim().min(1).max(200).optional(),
+    genreId: movieParamsSchema.shape.tmdbMovieId.optional(),
+    sort: z.enum(['updated', 'viewed', 'title', 'release']).default('updated'),
+  })
+  .refine(
+    (query) => query.sort !== 'viewed' || query.collection === 'watched',
+    { message: 'Viewing date sort requires the watched collection.' },
+  );
+export const libraryEntrySchema = libraryMembershipSchema.extend({
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const libraryCollectionResponseSchema = z.strictObject({
+  items: z
+    .array(
+      libraryEntrySchema.extend({
+        movie: movieSummarySchema.nullable(),
+        catalogStatus: z.enum(['live', 'removed', 'unavailable']),
+      }),
+    )
+    .max(20),
+  page: z.number().int().min(1).max(500),
+  pageSize: z.literal(20),
+  total: z.number().int().nonnegative(),
+});
+export const libraryContracts = {
+  collection: {
+    method: 'get',
+    path: '/api/v1/me/library',
+    operationId: 'getLibraryCollection',
+    query: libraryCollectionQuerySchema,
+    response: libraryCollectionResponseSchema,
+  },
+  memberships: {
+    method: 'get',
+    path: '/api/v1/me/library/memberships',
+    operationId: 'getLibraryMemberships',
+    query: libraryMembershipsQuerySchema,
+    response: libraryMembershipsResponseSchema,
+  },
+  patch: {
+    method: 'patch',
+    path: '/api/v1/me/library/{tmdbMovieId}',
+    operationId: 'patchLibraryMembership',
+    params: movieParamsSchema,
+    request: libraryPatchSchema,
+    response: libraryMembershipSchema,
+  },
+} as const;
+export type LibraryCollectionQuery = z.infer<
+  typeof libraryCollectionQuerySchema
+>;
+export type LibraryMembershipsQuery = z.infer<
+  typeof libraryMembershipsQuerySchema
+>;
 // Native GET empty optional controls mean unset. Arrays remain invalid.
 const optionalGenre = z
   .string()

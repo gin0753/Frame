@@ -1,5 +1,11 @@
 ﻿# FRAME API
 
+## Isolated Library development
+
+Run `pnpm api:library:init` once from the repository root, then `pnpm api:library:dev`. Initialization creates a randomly named schema in the existing loopback `frame_dev` database, applies existing migrations, verifies that it has no users, Library entries or Ratings, and writes the ignored `.env.library.local`. It refuses to overwrite an existing configuration. The separate schema starts with no accounts: register a new development account. The existing normal development schema and its accounts remain unchanged. Keep the ignored file with the development database; inherited environment values override env files. Never import historical users or personal content into this schema. Restores, schema replacement or an identity mismatch invalidate its ownership assumptions and must not be used to enable Library access. Production Library remains disabled. Test the explicit local flow with `node --test apps/api/test/library-dev.integration.cjs` after `pnpm api:build`.
+
+Library queries use page-only metadata enrichment by default. Global title/genre operations are bounded to 100 candidates, four concurrent catalog calls and 2.2 seconds; even smaller collections may exceed that budget. They fail with 503 rather than return incomplete totals. Stage 7.3 must provide a recoverable failure experience. Provider retention and all production gates remain unchanged.
+
 ## Stage 4.3 URL state and pagination
 
 Search and Discover accept omitted page (default string 1) or unpadded decimal strings 1-500. Duplicate, unknown and malformed parameters remain errors. Both forward the requested page and include it in coordination identity. Both return pageSize 20, totalPages=min(provider,500), totalResults=min(provider,10000), preserving provider ordering. This deliberately supersedes Stage 4.1 Search's preserved totals. Totals are bounded provider metadata, not exhaustive catalogue counts or inferred ordinal ranges. Trending retains its existing provider totals and Trending/Popular retain their existing strict provider validation.

@@ -36,6 +36,7 @@ export class MutationGuard implements CanActivate {
       | 'login'
       | 'register'
       | 'profile'
+      | 'library'
       | 'password-change'
       | 'email-verify'
       | 'email-reset'
@@ -47,7 +48,9 @@ export class MutationGuard implements CanActivate {
       if (item.until <= now) this.attempts.delete(key);
     const address = request.socket.remoteAddress ?? 'unknown';
     if (
-      (policy === 'profile' || policy === 'password-change') &&
+      (policy === 'profile' ||
+        policy === 'password-change' ||
+        policy === 'library') &&
       !request.frameUser
     )
       throw new UnauthorizedException();
@@ -55,7 +58,9 @@ export class MutationGuard implements CanActivate {
     // change the cookie without changing this page's displayed identity.
     const expectedUser = request.get('x-frame-user');
     if (
-      (policy === 'profile' || policy === 'password-change') &&
+      (policy === 'profile' ||
+        policy === 'password-change' ||
+        policy === 'library') &&
       expectedUser !== undefined &&
       expectedUser !== request.frameUser!.id
     )
@@ -78,12 +83,17 @@ export class MutationGuard implements CanActivate {
             [`password-change:account:${request.frameUser!.id}`, 5],
             [`password-change:address:${address}`, 20],
           ]
-        : policy === 'profile'
+        : policy === 'library'
           ? [
-              [`profile:account:${request.frameUser!.id}`, 10],
-              [`profile:address:${address}`, 30],
+              [`library:account:${request.frameUser!.id}`, 60],
+              [`library:address:${address}`, 180],
             ]
-          : [[`${address}:${policy}`, 5]];
+          : policy === 'profile'
+            ? [
+                [`profile:account:${request.frameUser!.id}`, 10],
+                [`profile:address:${address}`, 30],
+              ]
+            : [[`${address}:${policy}`, 5]];
     // Shared across registration and both action requests to prevent bypass by
     // switching endpoints. Existing individual limits remain in force.
     if (
