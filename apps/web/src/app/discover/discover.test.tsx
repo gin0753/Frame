@@ -2,6 +2,11 @@
 vi.mock('@/features/library/membership-actions', () => ({
   MembershipActions: () => null,
 }));
+vi.mock('@/components/visual/catalog-atmosphere', () => ({
+  CatalogAtmosphere: ({ mode }: { mode: string }) => (
+    <div data-testid="catalog-atmosphere" data-mode={mode} />
+  ),
+}));
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -17,7 +22,7 @@ import { parseDiscoverParams } from '@/features/movies/data/discover-params';
 const navigation = vi.hoisted(() => ({ search: '', push: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navigation.search),
-  useRouter: () => ({ push: navigation.push }),
+  useRouter: () => ({ push: navigation.push, refresh: vi.fn() }),
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/features/auth/provider', () => ({

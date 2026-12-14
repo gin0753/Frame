@@ -174,6 +174,50 @@ it('validates debounced Discover years, keeps incomplete/invalid drafts and appl
     scroll: false,
   });
 });
+it('reserves Reset and delays year feedback while a four-digit draft is being entered', async () => {
+  vi.useRealTimers();
+  const request = Promise.resolve({ items: genres });
+  render(<DiscoverFilters request={request} filterHref="/discover" />);
+  await act(async () => {
+    await request;
+  });
+  vi.useFakeTimers();
+  const reset = screen.getByRole('button', { name: 'Reset' });
+  const from = screen.getByLabelText('From year');
+  expect(reset).toBeDisabled();
+  fireEvent.change(from, { target: { value: '20' } });
+  expect(reset).toBeEnabled();
+  expect(from).not.toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText('Optional · 1800–2100')).toBeVisible();
+  await advance();
+  expect(from).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText('Enter a year between 1800 and 2100.')).toBeVisible();
+  fireEvent.click(reset);
+  expect(from).toHaveValue('');
+  expect(reset).toBeDisabled();
+});
+it('retries an unavailable genre dictionary locally without losing the selection', async () => {
+  vi.useRealTimers();
+  navigation.search = 'genreId=18';
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue({ ok: true, json: async () => ({ items: genres }) });
+  vi.stubGlobal('fetch', fetcher);
+  const request = Promise.resolve(null);
+  await act(async () => {
+    render(
+      <DiscoverFilters request={request} filterHref="/discover?genreId=18" />,
+    );
+    await request;
+  });
+  expect(screen.getByLabelText('Genre')).toBeDisabled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await screen.findByRole('option', { name: 'Drama' });
+  expect(screen.getByLabelText('Genre')).toHaveValue('18');
+  expect(screen.getByLabelText('Genre')).toBeEnabled();
+  expect(navigation.push).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
 it('cancels a debounced public filter on an account generation change', async () => {
   vi.useRealTimers();
   const request = Promise.resolve({ items: genres });

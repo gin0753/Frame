@@ -12,6 +12,7 @@ import { getCatalogGenres } from '@/lib/server/catalog';
 import { DiscoverResults } from './discover-results';
 import styles from './discover.module.css';
 import { DiscoverFilters } from './discover-filters';
+import { CatalogAtmosphere } from '@/components/visual/catalog-atmosphere';
 
 export const metadata: Metadata = {
   title: 'Discover films — FRAME',
@@ -35,11 +36,13 @@ export default async function DiscoverPage({
     () => null,
   );
   return (
-    <>
+    <div className={styles.page}>
+      <CatalogAtmosphere mode="aurora" />
       <Header context="discover" />
       <main id="main" className={`container-shell ${styles.main}`}>
-        <h1 className={styles.title}>Discover films</h1>
-        <p className={styles.description}>Find your next film.</p>
+        <h1 className={styles.title}>
+          Discover <em>your next film.</em>
+        </h1>
         <DiscoverFilters
           request={genresRequest}
           filterHref={query ? discoverPageUrl(query) : null}
@@ -86,6 +89,6 @@ export default async function DiscoverPage({
         </div>
       </main>
       <Footer homeHref="/#discover" />
-    </>
+    </div>
   );
 }

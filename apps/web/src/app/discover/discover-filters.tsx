@@ -1,7 +1,7 @@
 'use client';
-import { Suspense, use } from 'react';
+import { Suspense, use, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { GenresResponse } from '@frame/contracts';
+import { genresResponseSchema, type GenresResponse } from '@frame/contracts';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/provider';
 import { useReactiveFilters } from '@/features/movies/components/use-reactive-filters';
@@ -23,7 +23,23 @@ function GenreSelect({
   invalid: boolean;
   change: (value: string) => void;
 }) {
-  const dictionary = use(request);
+  const initialDictionary = use(request);
+  const [recovered, setRecovered] = useState<GenresResponse | null>(null);
+  const [retry, setRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const dictionary = recovered ?? initialDictionary;
+  async function retryGenres() {
+    setRetry('pending');
+    try {
+      const response = await fetch('/api/v1/genres', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Unavailable');
+      const value = genresResponseSchema.parse(await response.json());
+      if (!value.items.length) throw new Error('Unavailable');
+      setRecovered(value);
+      setRetry('idle');
+    } catch {
+      setRetry('failed');
+    }
+  }
   const unknown =
     !!selected &&
     !!dictionary &&
@@ -63,11 +79,22 @@ function GenreSelect({
         <input type="hidden" name="genreId" value={selected} />
       )}
       {!dictionary && (
-        <p id="genre-availability" className={styles.help}>
+        <div
+          id="genre-availability"
+          className={styles.genreWarning}
+          role="status"
+        >
           Genre options are temporarily unavailable. Your selection is retained;
-          year and sort filters still work. Reload to retry or Reset to clear
-          filters.
-        </p>
+          year and sort filters still work.
+          {retry === 'failed' && ' Genre options are still unavailable.'}
+          <button
+            type="button"
+            disabled={retry === 'pending'}
+            onClick={() => void retryGenres()}
+          >
+            {retry === 'pending' ? 'Retrying…' : 'Retry'}
+          </button>
+        </div>
       )}
       {unknown && !invalid && (
         <p id="genre-unknown" className={styles.error}>
@@ -108,6 +135,20 @@ export function DiscoverFilters({
   );
   const fields = form.fields;
   const { errors } = parseDiscoverParams(fields);
+  const [showYearErrors, setShowYearErrors] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShowYearErrors(true), 500);
+    return () => clearTimeout(timer);
+  }, [fields.yearFrom, fields.yearTo]);
+  const yearError = showYearErrors && (errors.yearFrom || errors.yearTo);
+  const canReset = !!(
+    fields.genreId ||
+    fields.yearFrom ||
+    fields.yearTo ||
+    fields.sort !== 'popular' ||
+    filterHref !== '/discover' ||
+    params.has('page')
+  );
   const fieldError = (key: string) =>
     errors[key] && (
       <p id={`${key}-error`} className={styles.error}>
@@ -163,11 +204,7 @@ export function DiscoverFilters({
         </div>
       </div>
       <fieldset>
-        <legend className="sr-only">Release year</legend>
-        <div className={styles.years}>
-          <label htmlFor="discover-yearFrom">From year</label>
-          <label htmlFor="discover-yearTo">To year</label>
-        </div>
+        <legend>Release year</legend>
         <div className={styles.years}>
           {(['yearFrom', 'yearTo'] as const).map((key) => (
             <div key={key}>
@@ -178,20 +215,38 @@ export function DiscoverFilters({
                 inputMode="numeric"
                 maxLength={4}
                 value={fields[key]}
-                onChange={(event) =>
-                  form.change({ ...fields, [key]: event.target.value }, false)
+                onChange={(event) => {
+                  setShowYearErrors(false);
+                  form.change({ ...fields, [key]: event.target.value }, false);
+                }}
+                onBlur={() => setShowYearErrors(true)}
+                placeholder={key === 'yearFrom' ? 'From' : 'To'}
+                aria-label={key === 'yearFrom' ? 'From year' : 'To year'}
+                aria-invalid={
+                  (!!yearError &&
+                    (!!errors[key] ||
+                      (!!errors.yearTo &&
+                        !!fields.yearFrom &&
+                        !!fields.yearTo))) ||
+                  undefined
                 }
-                placeholder={key === 'yearFrom' ? '1800' : '2100'}
-                aria-invalid={!!errors[key] || undefined}
-                aria-describedby={
-                  errors[key] ? `${key}-error year-help` : 'year-help'
-                }
+                aria-describedby="year-help"
               />
-              {fieldError(key)}
             </div>
           ))}
-          <p id="year-help" className={`${styles.help} ${styles.yearHelp}`}>
-            Optional · 1800–2100
+          <p
+            id="year-help"
+            className={`${yearError ? styles.error : styles.help} ${styles.yearHelp}`}
+            aria-live="polite"
+          >
+            {yearError
+              ? errors.yearTo &&
+                fields.yearFrom.length === 4 &&
+                fields.yearTo.length === 4 &&
+                Number(fields.yearFrom) > Number(fields.yearTo)
+                ? 'Start year must not exceed end year.'
+                : 'Enter a year between 1800 and 2100.'
+              : 'Optional · 1800–2100'}
           </p>
         </div>
       </fieldset>
@@ -230,6 +285,7 @@ export function DiscoverFilters({
         <Button
           variant="ghost"
           type="button"
+          disabled={!canReset}
           onClick={() =>
             form.reset({
               genreId: '',
