@@ -49,7 +49,9 @@ export function createMembershipBatcher() {
     pending = [];
     for (const request of requests) {
       if (request.signal.aborted) {
-        request.reject(new LibraryError('unauthenticated'));
+        // Observer cleanup (including StrictMode replay) is not identity loss.
+        // TanStack owns cancellation; only a server 401 may retire this scope.
+        request.reject(new LibraryError('unavailable'));
         continue;
       }
       const key = JSON.stringify(request.scope);

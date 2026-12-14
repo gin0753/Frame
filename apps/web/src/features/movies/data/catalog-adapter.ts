@@ -48,6 +48,7 @@ export function toMoviePreview(
     genreIds: [...summary.genreIds],
     movie: {
       id: `tmdb:${summary.id}`,
+      tmdbMovieId: summary.id,
       detailPath: `/movies/${summary.id}`,
       title: summary.title,
       year: summary.releaseDate

@@ -39,12 +39,14 @@ export function ViewingDateDialog({
   onClose,
   onSave,
   restoreFocus,
+  disabled = false,
 }: {
   title: string;
   value: string | null;
   onClose: () => void;
   onSave: (value: string | null) => Promise<void>;
   restoreFocus: () => void;
+  disabled?: boolean;
 }) {
   const errorId = useId();
   const [busy, setBusy] = useState(false);
@@ -55,6 +57,8 @@ export function ViewingDateDialog({
   const [month, setMonth] = useState(m - 1);
   const [draft, setDraft] = useState(value ?? '');
   const [error, setError] = useState('');
+  const unavailable = busy || disabled;
+  const unchanged = (draft || null) === value;
   const first = utcDate(year, month, 1).getUTCDay();
   const days = utcDate(year, month + 1, 0).getUTCDate();
   const limit = Number(today.slice(0, 4));
@@ -65,7 +69,7 @@ export function ViewingDateDialog({
     setMonth(d.getUTCMonth());
   }
   async function save(next = draft) {
-    if (busy) return;
+    if (unavailable || (next || null) === value) return;
     if (
       next &&
       (!validDate(next, today) ||
@@ -126,7 +130,7 @@ export function ViewingDateDialog({
               type="button"
               onClick={() => move(-1)}
               aria-label="Previous month"
-              disabled={year === 1 && month === 0}
+              disabled={unavailable || (year === 1 && month === 0)}
             >
               <ChevronLeft size={18} />
             </button>
@@ -134,6 +138,7 @@ export function ViewingDateDialog({
               <span className="sr-only">Month</span>
               <select
                 value={month}
+                disabled={unavailable}
                 onChange={(e) => setMonth(Number(e.target.value))}
               >
                 {Array.from({ length: 12 }, (_, i) => (
@@ -150,6 +155,7 @@ export function ViewingDateDialog({
               <span className="sr-only">Year</span>
               <select
                 value={year}
+                disabled={unavailable}
                 onChange={(e) => setYear(Number(e.target.value))}
               >
                 {Array.from({ length: limit }, (_, i) => limit - i).map((n) => (
@@ -163,7 +169,7 @@ export function ViewingDateDialog({
               type="button"
               onClick={() => move(1)}
               aria-label="Next month"
-              disabled={year === limit && month === 11}
+              disabled={unavailable || (year === limit && month === 11)}
             >
               <ChevronRight size={18} />
             </button>
@@ -189,7 +195,7 @@ export function ViewingDateDialog({
                 <button
                   type="button"
                   key={day}
-                  disabled={day > today}
+                  disabled={unavailable || day > today}
                   aria-label={formatViewingDate(day)}
                   aria-pressed={day === draft}
                   onClick={() => {
@@ -209,6 +215,7 @@ export function ViewingDateDialog({
               inputMode="numeric"
               placeholder="YYYY-MM-DD"
               value={draft}
+              disabled={unavailable}
               aria-invalid={!!error}
               aria-describedby={error ? errorId : undefined}
               onChange={(e) => {
@@ -226,10 +233,18 @@ export function ViewingDateDialog({
             <button type="button" disabled={busy} onClick={onClose}>
               Cancel
             </button>
-            <button type="button" disabled={busy} onClick={() => void save('')}>
+            <button
+              type="button"
+              disabled={unavailable || value === null}
+              onClick={() => void save('')}
+            >
               Clear date
             </button>
-            <button type="button" disabled={busy} onClick={() => void save()}>
+            <button
+              type="button"
+              disabled={unavailable || unchanged}
+              onClick={() => void save()}
+            >
               {busy ? 'Saving…' : 'Save date'}
             </button>
           </div>

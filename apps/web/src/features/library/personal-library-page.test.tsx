@@ -575,6 +575,7 @@ it('recovers failed membership reads without replaying the failed write', async 
 });
 
 it('edits and clears only the viewing date, and restores focus after Escape', async () => {
+  navigation.search = 'collection=watched';
   member.isWatched = true;
   const events = userEvent.setup();
   render(<App />);
@@ -648,6 +649,7 @@ it('returns keyboard focus to the collection heading after removing its final ca
 });
 
 it('retires a date draft and private cards on confirmed account loss', async () => {
+  navigation.search = 'collection=watched';
   member.isWatched = true;
   const events = userEvent.setup();
   render(<App />);

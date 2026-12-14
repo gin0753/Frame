@@ -294,57 +294,6 @@
   display: flex;
   gap: 0;
 }
-.finalActions button {
-  display: grid;
-  place-items: center;
-  position: relative;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #f3e9e0;
-}
-.finalActions button::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  border: 1px solid #ffffff38;
-  background: #111114e6;
-  box-shadow: 0 3px 15px #0005;
-  backdrop-filter: blur(10px);
-}
-.finalActions button svg {
-  position: relative;
-}
-.finalActions button:hover::before,
-.finalActions button[data-state='open']::before {
-  border-color: #e0af86;
-  background: #302925ed;
-}
-.finalActions button[aria-pressed='true']::before {
-  border-color: #d2b89f;
-  background: #302a28ed;
-}
-.finalActions button[aria-pressed='true']::after {
-  content: '\2713';
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ede2d8;
-  color: #211b18;
-  font: 700 10px/1 sans-serif;
-}
-.finalActions button:disabled {
-  opacity: 0.55;
-}
 .membershipFeedback {
   font-size: 0.72rem;
   color: #d8b295;
@@ -394,6 +343,17 @@
   outline: none;
   font-size: 0.8rem;
   cursor: pointer;
+}
+.menuItem[data-state='checked'] {
+  color: #efc29a;
+  background: #d99c670c;
+}
+.menuIndicator {
+  display: flex;
+  justify-content: center;
+  width: 15px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 .menuItem[data-highlighted] {
   background: #d99c6724;

@@ -1,10 +1,34 @@
 import { expect, it } from 'vitest';
-import { libraryReturnDestination } from './return-destination';
+import { authReturnDestination } from './return-destination';
+
+it.each([
+  '/movies/550',
+  '/discover?genreId=18&sort=rated',
+  '/search?q=Fight+Club&page=2',
+  '/search',
+  '/discover',
+])('retains the validated browsing destination %s', (destination) => {
+  expect(
+    authReturnDestination(`?next=${encodeURIComponent(destination)}`),
+  ).toBe(destination);
+});
+it.each([
+  '/movies/0',
+  '/movies/9999999999999999',
+  '/movies/550?token=secret',
+  '/profile',
+  '/discover?unknown=bad',
+  '/search?q=a&q=b',
+])('rejects an unsupported browsing destination %s', (destination) => {
+  expect(
+    authReturnDestination(`?next=${encodeURIComponent(destination)}`),
+  ).toBe('/');
+});
 
 it('preserves validated Library query state without accepting external or invalid destinations', () => {
   const destination = '/library?collection=watched&page=2&sort=viewed';
   expect(
-    libraryReturnDestination(`?next=${encodeURIComponent(destination)}`),
+    authReturnDestination(`?next=${encodeURIComponent(destination)}`),
   ).toBe(destination);
   for (const value of [
     'https://evil.example',
@@ -16,10 +40,8 @@ it('preserves validated Library query state without accepting external or invali
     '/library?unknown=bad',
     '/library/../login',
   ])
-    expect(libraryReturnDestination(`?next=${encodeURIComponent(value)}`)).toBe(
+    expect(authReturnDestination(`?next=${encodeURIComponent(value)}`)).toBe(
       '/',
     );
-  expect(libraryReturnDestination('?next=/library&next=//evil.example')).toBe(
-    '/',
-  );
+  expect(authReturnDestination('?next=/library&next=//evil.example')).toBe('/');
 });

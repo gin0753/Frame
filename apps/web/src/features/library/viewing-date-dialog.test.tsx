@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { ViewingDateDialog, formatViewingDate } from './viewing-date-dialog';
 
-function mount(value: string | null = null) {
+function mount(value: string | null = null, disabled = false) {
   const save = vi.fn().mockResolvedValue(undefined),
     close = vi.fn(),
     restore = vi.fn();
@@ -11,6 +11,7 @@ function mount(value: string | null = null) {
     <ViewingDateDialog
       title="A film"
       value={value}
+      disabled={disabled}
       onSave={save}
       onClose={close}
       restoreFocus={restore}
@@ -18,7 +19,7 @@ function mount(value: string | null = null) {
   );
   return { save, close, restore };
 }
-it('starts with no selected date and saves absence explicitly', async () => {
+it('starts with no selected date and disables unchanged absence without a write', async () => {
   const events = userEvent.setup(),
     { save } = mount();
   expect(screen.getByRole('textbox', { name: /Or enter a date/ })).toHaveValue(
@@ -30,7 +31,9 @@ it('starts with no selected date and saves absence explicitly', async () => {
       .filter((button) => button.getAttribute('aria-pressed') === 'true'),
   ).toHaveLength(0);
   await events.click(screen.getByRole('button', { name: 'Save date' }));
-  expect(save).toHaveBeenCalledWith(null);
+  expect(screen.getByRole('button', { name: 'Save date' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Clear date' })).toBeDisabled();
+  expect(save).not.toHaveBeenCalled();
 });
 it('edits a date as a calendar date without timezone conversion', async () => {
   const events = userEvent.setup(),
@@ -69,12 +72,46 @@ it('keeps the draft and offers recovery when saving fails', async () => {
   const events = userEvent.setup(),
     { save, close } = mount('2020-03-01');
   save.mockRejectedValueOnce(new Error('offline'));
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '2020-03-02' },
+  });
   await events.click(screen.getByRole('button', { name: 'Save date' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'could not be saved',
   );
   expect(close).not.toHaveBeenCalled();
-  expect(screen.getByRole('textbox')).toHaveValue('2020-03-01');
+  expect(screen.getByRole('textbox')).toHaveValue('2020-03-02');
+});
+it('disables unchanged saved dates and date editing while memberships are unavailable', () => {
+  mount('2020-03-01', true);
+  expect(screen.getByRole('button', { name: 'Save date' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Clear date' })).toBeDisabled();
+  expect(screen.getByRole('textbox')).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: 'Month' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+});
+it('disables unchanged saved dates, then prevents editing or duplicate writes during a save', async () => {
+  const events = userEvent.setup(),
+    { save } = mount('2020-03-01');
+  expect(screen.getByRole('button', { name: 'Save date' })).toBeDisabled();
+  let finish!: () => void;
+  save.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '2020-03-02' },
+  });
+  await events.click(screen.getByRole('button', { name: 'Save date' }));
+  expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Clear date' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: 'Year' })).toBeDisabled();
+  expect(screen.getByRole('textbox')).toBeDisabled();
+  expect(save).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
 });
 it('supports keyboard dismissal without saving', async () => {
   const events = userEvent.setup(),

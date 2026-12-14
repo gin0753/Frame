@@ -417,6 +417,7 @@ function CollectionView({
                     </p>
                   </div>
                   <MembershipActions
+                    focusFallbackId="library-heading"
                     movieId={item.tmdbMovieId}
                     title={title}
                     primary={query.collection}

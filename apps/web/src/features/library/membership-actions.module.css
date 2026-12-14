@@ -1,0 +1,196 @@
+:global(.movie-card):has(> .compact) {
+  position: relative;
+}
+.compact {
+  position: absolute;
+  z-index: 4;
+  top: 0.35rem;
+  left: 0.35rem;
+  right: 0.35rem;
+  pointer-events: none;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.buttons button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #ffffff35;
+  border-radius: 6px;
+  background: #141416ed;
+  color: #f2e9e1;
+  box-shadow: 0 3px 12px #0003;
+}
+.buttons button[aria-pressed='true'] {
+  color: #efc29a;
+  border-color: #d7a579b0;
+  background: #352b24f2;
+}
+.buttons button[aria-pressed='true'][data-collection='watchlist'] svg,
+.buttons button[aria-pressed='true'][data-collection='favorites'] svg,
+.overlayButtons button[aria-pressed='true'][data-collection='watchlist'] svg,
+.overlayButtons button[aria-pressed='true'][data-collection='favorites'] svg {
+  fill: currentColor;
+}
+.overlayButtons {
+  gap: 0;
+}
+.overlayButtons button {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #f3e9e0;
+  box-shadow: none;
+}
+.overlayButtons button::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px solid #ffffff30;
+  background: #111114bf;
+  backdrop-filter: blur(10px);
+}
+.overlayButtons button svg {
+  position: relative;
+}
+.overlayButtons button:hover::before,
+.overlayButtons button[data-state='open']::before {
+  border-color: #e0af86;
+  background: #302925e6;
+}
+.overlayButtons button[aria-pressed='true'] {
+  color: #efc29a;
+  border: 0;
+  background: transparent;
+}
+.overlayButtons button[aria-pressed='true']::before {
+  border-color: #d2b89f99;
+  background: #302a28d9;
+}
+.overlayButtons button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.overlayButtons button:focus-visible {
+  outline: 2px solid #e8b78f;
+  outline-offset: 1px;
+}
+.buttons button:disabled {
+  cursor: wait;
+}
+[data-membership='loading'] > .buttons,
+[data-membership='unknown'] > .buttons {
+  opacity: 0.6;
+}
+.buttons button:hover {
+  border-color: #e0af86;
+}
+.buttons button:focus-visible,
+.guidance a:focus-visible,
+.guidance button:focus-visible {
+  outline: 2px solid #e8b78f;
+  outline-offset: 3px;
+}
+.compact .feedback {
+  pointer-events: auto;
+  position: absolute;
+  top: 3.1rem;
+  left: 0;
+  right: 0;
+  max-height: 12rem;
+  overflow: auto;
+  font-size: 0.72rem;
+  background: #211e1e;
+  border-radius: 4px;
+}
+.compact .feedback > [role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.compact[data-membership='pending'] .feedback > [role='status'] {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 0.25rem 0.5rem;
+  clip-path: none;
+}
+.compact[data-membership='loading'] .buttons button::before,
+.compact[data-membership='unknown'] .buttons button::before {
+  border-style: dashed;
+}
+.detail {
+  margin-top: 1.4rem;
+}
+.detail .buttons button {
+  padding: 0.65rem 1rem;
+  font-size: 0.85rem;
+}
+.detail .feedback {
+  min-height: 3rem;
+  max-width: 30rem;
+  font-size: 0.75rem;
+}
+.guidance {
+  position: fixed;
+  z-index: 91;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(27rem, calc(100vw - 2.5rem));
+  padding: 1.75rem;
+  color: #f4ece5;
+  background: #1b1a1c;
+  border: 1px solid #d99c6760;
+  border-radius: 8px;
+  box-shadow: 0 15px 70px #0008;
+}
+.guidance h2 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+}
+.guidance p {
+  margin: 0.8rem 0 1.2rem;
+  color: #c6beb8;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+.guidance a,
+.guidance button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  color: #edc49f;
+}
+@media (hover: hover) and (pointer: fine) {
+  .compact .buttons button {
+    opacity: 0;
+  }
+  :global(.movie-card):hover > .compact .buttons button,
+  :global(.movie-card):focus-within > .compact .buttons button,
+  .compact .buttons button[aria-pressed='true'],
+  .compact .buttons button[data-state='open'],
+  .compact[data-membership='pending'] .buttons button,
+  .compact[data-membership='error'] .buttons button {
+    opacity: 1;
+  }
+}

@@ -1,3 +1,7 @@
+// Membership UI is covered with the real providers in movie-membership.test.tsx.
+vi.mock('@/features/library/membership-actions', () => ({
+  MembershipActions: () => null,
+}));
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi, beforeEach } from 'vitest';
 import { setImmediate } from 'node:timers/promises';

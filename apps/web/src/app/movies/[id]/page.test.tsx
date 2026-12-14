@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('./detail-data', () => ({ readDetail: vi.fn() }));
@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({
 import Page, { generateMetadata } from './page';
 import { readDetail } from './detail-data';
 import { AuthProvider } from '@/features/auth/provider';
+import { LibraryProvider } from '@/features/library/provider';
 import { authClient, AuthError } from '@/features/auth/client';
 vi.mock('@/features/auth/client', async (original) => ({
   ...(await original<typeof import('@/features/auth/client')>()),
@@ -51,7 +52,11 @@ beforeEach(() => {
 });
 it('renders truthful details, compact cast and real rail destinations', async () => {
   vi.mocked(readDetail).mockResolvedValue({ status: 'success', movie });
-  render(<AuthProvider>{await Page(props)}</AuthProvider>);
+  render(
+    <AuthProvider>
+      <LibraryProvider>{await Page(props)}</LibraryProvider>
+    </AuthProvider>,
+  );
   expect(
     screen.getByRole('heading', { name: 'A Film', level: 1 }),
   ).toBeInTheDocument();
@@ -64,16 +69,55 @@ it('renders truthful details, compact cast and real rail destinations', async ()
     'href',
     '/',
   );
-  expect(screen.getByRole('button', { name: /watchlist/i })).toBeDisabled();
+  expect(
+    await screen.findByRole('button', { name: 'Add to Watchlist: A Film' }),
+  ).toBeEnabled();
+  expect(
+    within(
+      screen.getByRole('navigation', { name: 'Film navigation' }),
+    ).queryByRole('link', { name: 'My library' }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Add to Favorites: A Film' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Add to Watched: A Film' }),
+  ).toBeInTheDocument();
   expect(await generateMetadata(props)).toMatchObject({
     title: 'A Film — FRAME',
   });
+});
+it('adds My library to the existing detail rail for an authenticated account', async () => {
+  vi.mocked(readDetail).mockResolvedValue({ status: 'success', movie });
+  vi.mocked(authClient.me).mockResolvedValue({
+    user: {
+      id: '11111111-1111-4111-8111-111111111111',
+      email: 'rail@example.invalid',
+      displayName: 'Rail',
+      avatarUrl: null,
+      authentication: { providers: ['password'], canChangePassword: true },
+    },
+  });
+  render(
+    <AuthProvider>
+      <LibraryProvider>{await Page(props)}</LibraryProvider>
+    </AuthProvider>,
+  );
+  expect(
+    await within(
+      screen.getByRole('navigation', { name: 'Film navigation' }),
+    ).findByRole('link', { name: 'My library' }),
+  ).toHaveAttribute('href', '/library');
 });
 it.each(['busy', 'unavailable'] as const)(
   'renders %s with retry and noindex',
   async (status) => {
     vi.mocked(readDetail).mockResolvedValue({ status });
-    render(<AuthProvider>{await Page(props)}</AuthProvider>);
+    render(
+      <AuthProvider>
+        <LibraryProvider>{await Page(props)}</LibraryProvider>
+      </AuthProvider>,
+    );
     expect(
       screen.getByRole('button', { name: 'Try again' }),
     ).toBeInTheDocument();

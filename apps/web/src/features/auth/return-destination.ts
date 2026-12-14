@@ -1,25 +1,39 @@
-import { libraryCollectionQuerySchema } from '@frame/contracts';
+import {
+  libraryCollectionQuerySchema,
+  movieParamsSchema,
+  discoverQuerySchema,
+  searchQuerySchema,
+} from '@frame/contracts';
 
-/** Only canonical Library views are accepted by this scoped return convention. */
-export function libraryReturnDestination(search: string): string {
+/** Only validated FRAME browsing views are accepted; no mutation intent is retained. */
+export function authReturnDestination(search: string): string {
   const values = new URLSearchParams(search).getAll('next');
   if (values.length !== 1) return '/';
   const value = values[0];
-  if (!value.startsWith('/library') || /[\\#\s\u0000-\u001f]/u.test(value))
-    return '/';
+  if (!value.startsWith('/') || /[\\#\s\u0000-\u001f]/u.test(value)) return '/';
   const url = new URL(value, 'https://frame.invalid');
-  if (url.origin !== 'https://frame.invalid' || url.pathname !== '/library')
-    return '/';
+  if (url.origin !== 'https://frame.invalid') return '/';
   if (
     [...url.searchParams.keys()].some(
       (key) => url.searchParams.getAll(key).length !== 1,
     )
   )
     return '/';
-  const result = libraryCollectionQuerySchema.safeParse({
-    collection: 'watchlist',
-    ...Object.fromEntries(url.searchParams),
-  });
-  if (!result.success) return '/';
-  return `/library${url.search}`;
+  const input = Object.fromEntries(url.searchParams);
+  const valid =
+    url.pathname === '/library'
+      ? libraryCollectionQuerySchema.safeParse({
+          collection: 'watchlist',
+          ...input,
+        }).success
+      : url.pathname === '/discover'
+        ? discoverQuerySchema.safeParse(input).success
+        : url.pathname === '/search'
+          ? !url.search || searchQuerySchema.safeParse(input).success
+          : /^\/movies\/[1-9]\d*$/.test(url.pathname) &&
+            !url.search &&
+            movieParamsSchema.safeParse({ tmdbMovieId: url.pathname.slice(8) })
+              .success;
+  if (!valid) return '/';
+  return `${url.pathname}${url.search}`;
 }
