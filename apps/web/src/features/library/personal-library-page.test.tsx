@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useLayoutEffect } from 'react';
@@ -22,7 +22,12 @@ vi.mock('../auth/client', async (original) => ({
 }));
 vi.mock('./client', async (original) => ({
   ...(await original<typeof import('./client')>()),
-  libraryClient: { collection: vi.fn(), memberships: vi.fn(), patch: vi.fn() },
+  libraryClient: {
+    collection: vi.fn(),
+    memberships: vi.fn(),
+    patch: vi.fn(),
+    remove: vi.fn(),
+  },
 }));
 vi.mock('./library-atmosphere', () => ({
   LibraryAtmosphere: ({ empty }: { empty: boolean }) => (
@@ -122,6 +127,211 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+it('keeps previous results visibly updating and refuses an obsolete filtered response', async () => {
+  const responses: Record<string, (value: ReturnType<typeof page>) => void> =
+    {};
+  vi.mocked(libraryClient.collection).mockImplementation(async (query) =>
+    query.q
+      ? new Promise((resolve) => {
+          responses[query.q!] = resolve;
+        })
+      : page(),
+  );
+  const view = render(<App />);
+  await screen.findByRole('article', { name: 'A story' });
+  navigation.search = 'q=first';
+  view.rerender(<App />);
+  expect(screen.getByRole('article', { name: 'A story' })).toBeInTheDocument();
+  expect(screen.getByText(/Previous results are shown/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Select' })).toBeDisabled();
+  navigation.search = 'q=latest';
+  view.rerender(<App />);
+  await waitFor(() => expect(responses.latest).toBeTypeOf('function'));
+  await act(async () => responses.latest(page([])));
+  expect(await screen.findByText('No films found.')).toBeInTheDocument();
+  await act(async () => responses.first(page()));
+  expect(screen.queryByRole('article')).toBeNull();
+  expect(screen.getByRole('searchbox')).toHaveValue('latest');
+  expectEmptyComposition(false);
+});
+
+it('selects individual/current-page films, cancels safely, and restores browsing controls and focus', async () => {
+  const events = userEvent.setup();
+  vi.mocked(libraryClient.collection).mockResolvedValue(
+    page(
+      [
+        entry(),
+        {
+          ...entry(),
+          tmdbMovieId: 8,
+          movie: { ...movie, id: 8, title: 'Another story' },
+        },
+      ],
+      41,
+    ),
+  );
+  render(<App />);
+  const select = await screen.findByRole('button', {
+    name: 'Select',
+  });
+  await waitFor(() => expect(select).toBeEnabled());
+  const poster = document.querySelector('article img');
+  await events.click(select);
+  expect(document.querySelector('article img')).toBe(poster);
+  expect(
+    screen.queryByRole('form', { name: 'Collection controls' }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /More collection actions/ }),
+  ).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Explore A story' })).toBeNull();
+  await events.click(screen.getByRole('checkbox', { name: 'Select A story' }));
+  expect(screen.getByText('1 selected on this page')).toBeInTheDocument();
+  await events.click(
+    screen.getByRole('button', { name: 'Select all on this page' }),
+  );
+  expect(screen.getByText('2 selected on this page')).toBeInTheDocument();
+  await events.click(
+    screen.getByRole('button', { name: 'Deselect all on this page' }),
+  );
+  expect(screen.getByText('0 selected on this page')).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Remove selected' }),
+  ).toBeDisabled();
+  await events.click(screen.getByRole('button', { name: 'Done' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveFocus(),
+  );
+  expect(
+    screen.getByRole('form', { name: 'Collection controls' }),
+  ).toBeInTheDocument();
+  expect(libraryClient.remove).not.toHaveBeenCalled();
+});
+
+it('keeps Watched artwork and date spacing mounted but makes ordinary actions inaccessible during selection', async () => {
+  navigation.search = 'collection=watched';
+  member.isWatched = true;
+  member.viewedOn = '2020-02-29';
+  const events = userEvent.setup();
+  render(<App />);
+  const date = await screen.findByRole('button', {
+    name: 'Edit viewing date: A story',
+  });
+  const poster = document.querySelector('article img');
+  await events.click(screen.getByRole('button', { name: 'Select' }));
+  expect(date.isConnected).toBe(true);
+  expect(date.closest('[inert]')).not.toBeNull();
+  expect(document.querySelector('article img')).toBe(poster);
+  expect(
+    screen.queryByRole('button', { name: 'Edit viewing date: A story' }),
+  ).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Explore A story' })).toBeNull();
+  expect(
+    screen.getByRole('checkbox', { name: 'Select A story' }),
+  ).toBeEnabled();
+});
+
+it('confirms a selected subset, reconciles its memberships/count and restores the final empty state', async () => {
+  const events = userEvent.setup();
+  vi.mocked(libraryClient.collection).mockImplementation(async () =>
+    page(member.inWatchlist ? [entry()] : []),
+  );
+  vi.mocked(libraryClient.remove).mockImplementation(async () => {
+    member.inWatchlist = false;
+    return { removedCount: 1 };
+  });
+  render(<App />);
+  await events.click(await screen.findByRole('button', { name: 'Select' }));
+  await events.click(screen.getByRole('checkbox', { name: 'Select A story' }));
+  await events.click(screen.getByRole('button', { name: 'Remove selected' }));
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent('1 selected film on this page');
+  expect(dialog).toHaveTextContent(
+    'Favorites, Watched and viewing dates are kept',
+  );
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  await events.click(
+    within(dialog).getByRole('button', { name: 'Remove selected' }),
+  );
+  await screen.findByText('Your next story starts here.');
+  expect(libraryClient.remove).toHaveBeenCalledWith(
+    { collection: 'watchlist', scope: 'selected', movieIds: [7] },
+    user.id,
+    expect.any(AbortSignal),
+  );
+  expect(
+    screen.queryByRole('group', { name: 'Collection selection' }),
+  ).toBeNull();
+  expectEmptyComposition(true);
+});
+
+it('clears across pages with active filters without treating their matching total as the whole count', async () => {
+  const events = userEvent.setup();
+  navigation.search = 'collection=watched&q=story&page=2';
+  member.isWatched = true;
+  vi.mocked(libraryClient.collection).mockResolvedValue(page([entry()], 41, 2));
+  vi.mocked(libraryClient.remove).mockResolvedValue({ removedCount: 73 });
+  render(<App />);
+  await events.click(
+    await screen.findByRole('button', { name: 'Clear collection' }),
+  );
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent('every film from Watched across every page');
+  expect(dialog).not.toHaveTextContent('all 41 films');
+  expect(dialog).toHaveTextContent(
+    'Viewing dates for the removed films will be cleared',
+  );
+  await events.click(
+    within(dialog).getByRole('button', { name: 'Clear collection' }),
+  );
+  await waitFor(() =>
+    expect(navigation.push).toHaveBeenCalledWith(
+      '/library?collection=watched',
+      { scroll: false },
+    ),
+  );
+  expect(libraryClient.remove).toHaveBeenCalledWith(
+    { collection: 'watched', scope: 'all' },
+    user.id,
+    expect.any(AbortSignal),
+  );
+});
+
+it('retires selection on page, collection and account changes and leaves failures recoverable without replay', async () => {
+  const events = userEvent.setup();
+  const view = render(<App />);
+  await events.click(await screen.findByRole('button', { name: 'Select' }));
+  await events.click(screen.getByRole('checkbox', { name: 'Select A story' }));
+  navigation.search = 'page=2';
+  view.rerender(<App />);
+  await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull());
+  navigation.search = 'collection=favorites';
+  view.rerender(<App />);
+  await events.click(await screen.findByRole('button', { name: 'Select' }));
+  await events.click(screen.getByRole('checkbox', { name: 'Select A story' }));
+  vi.mocked(libraryClient.remove).mockRejectedValueOnce(
+    new LibraryError('ambiguous'),
+  );
+  await events.click(screen.getByRole('button', { name: 'Remove selected' }));
+  await events.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Remove selected',
+    }),
+  );
+  expect(
+    await screen.findByText(/Some changes may have completed/),
+  ).toBeInTheDocument();
+  await events.click(
+    screen.getByRole('button', { name: 'Refresh collection' }),
+  );
+  expect(libraryClient.remove).toHaveBeenCalledTimes(1);
+  vi.mocked(authClient.me).mockResolvedValue({
+    user: { ...user, id: '22222222-2222-4222-8222-222222222222' },
+  });
+  await act(() => auth.revalidate());
+  await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull());
+});
+
 function expectEmptyComposition(empty: boolean) {
   expect(screen.getByTestId('atmosphere')).toHaveAttribute(
     'data-empty',
@@ -146,7 +356,7 @@ it('retains confirmed empty composition through real Query staleness and revalid
     { userId: user.id, generation: auth.scope.generation },
     { collection: 'watchlist', page: '1', sort: 'updated' },
   );
-  const query = client.getQueryCache().find({ queryKey: key, exact: true })!;
+  const query = client.getQueryCache().find({ queryKey: key })!;
   expect(client.getDefaultOptions().queries?.staleTime).toBe(30_000);
   expect(query.isStale()).toBe(false);
   await act(() => vi.advanceTimersByTimeAsync(30_001));
@@ -163,7 +373,7 @@ it('retains confirmed empty composition through real Query staleness and revalid
   );
   let refreshing!: Promise<void>;
   await act(async () => {
-    refreshing = client.refetchQueries({ queryKey: key, exact: true });
+    refreshing = client.refetchQueries({ queryKey: key });
   });
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(query.state.fetchStatus).toBe('fetching');
@@ -178,7 +388,7 @@ it('retains confirmed empty composition through real Query staleness and revalid
   expectEmptyComposition(true);
 
   vi.mocked(libraryClient.collection).mockResolvedValue(page());
-  await act(() => client.refetchQueries({ queryKey: key, exact: true }));
+  await act(() => client.refetchQueries({ queryKey: key }));
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(screen.getByRole('article', { name: 'A story' })).toBeInTheDocument();
   expectEmptyComposition(false);
@@ -331,7 +541,7 @@ it('commits title, genre and sort to the URL and resets pagination', async () =>
     screen.getByRole('combobox', { name: 'Sort by' }),
     'viewed',
   );
-  await events.click(screen.getByRole('button', { name: 'Apply' }));
+  expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
   expect(navigation.push).toHaveBeenCalledWith(
     '/library?collection=watched&q=A+story&genreId=18&sort=viewed',
     { scroll: false },

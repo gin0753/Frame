@@ -1,0 +1,250 @@
+'use client';
+import { Suspense, use } from 'react';
+import { useSearchParams } from 'next/navigation';
+import type { GenresResponse } from '@frame/contracts';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/features/auth/provider';
+import { useReactiveFilters } from '@/features/movies/components/use-reactive-filters';
+import {
+  parseDiscoverParams,
+  discoverPageUrl,
+  discoverSortLabels,
+} from '@/features/movies/data/discover-params';
+import styles from './discover.module.css';
+
+function GenreSelect({
+  request,
+  selected,
+  invalid,
+  change,
+}: {
+  request: Promise<GenresResponse | null>;
+  selected: string;
+  invalid: boolean;
+  change: (value: string) => void;
+}) {
+  const dictionary = use(request);
+  const unknown =
+    !!selected &&
+    !!dictionary &&
+    !dictionary.items.some((genre) => String(genre.id) === selected);
+  return (
+    <>
+      <select
+        id="discover-genre"
+        name="genreId"
+        disabled={!dictionary}
+        value={selected}
+        onChange={(event) => change(event.target.value)}
+        aria-invalid={invalid || unknown || undefined}
+        aria-describedby={
+          !dictionary
+            ? 'genre-availability'
+            : invalid
+              ? 'genreId-error'
+              : unknown
+                ? 'genre-unknown'
+                : undefined
+        }
+      >
+        <option value="">
+          {dictionary ? 'All genres' : 'Genres unavailable'}
+        </option>
+        {selected && (!dictionary || unknown) && (
+          <option value={selected}>{`Unavailable genre (${selected})`}</option>
+        )}
+        {dictionary?.items.map((genre) => (
+          <option value={genre.id} key={genre.id}>
+            {genre.name}
+          </option>
+        ))}
+      </select>
+      {!dictionary && selected && (
+        <input type="hidden" name="genreId" value={selected} />
+      )}
+      {!dictionary && (
+        <p id="genre-availability" className={styles.help}>
+          Genre options are temporarily unavailable. Your selection is retained;
+          year and sort filters still work. Reload to retry or Reset to clear
+          filters.
+        </p>
+      )}
+      {unknown && !invalid && (
+        <p id="genre-unknown" className={styles.error}>
+          Choose an available genre.
+        </p>
+      )}
+    </>
+  );
+}
+
+export function DiscoverFilters({
+  request,
+  filterHref,
+}: {
+  request: Promise<GenresResponse | null>;
+  filterHref: string | null;
+}) {
+  const params = useSearchParams();
+  const raw: Record<string, string | string[]> = {};
+  for (const key of params.keys()) {
+    const values = params.getAll(key);
+    raw[key] = values.length === 1 ? values[0] : values;
+  }
+  const { fields: initial } = parseDiscoverParams(raw);
+  const { scope } = useAuth();
+  const location = '/discover' + (params.size ? '?' + params : '');
+  const form = useReactiveFilters(
+    initial,
+    location,
+    filterHref,
+    (fields) => {
+      const parsed = parseDiscoverParams(fields);
+      return parsed.query
+        ? { href: discoverPageUrl(parsed.query) }
+        : { href: null, error: Object.values(parsed.errors).join(' ') };
+    },
+    scope?.generation ?? 0,
+  );
+  const fields = form.fields;
+  const { errors } = parseDiscoverParams(fields);
+  const fieldError = (key: string) =>
+    errors[key] && (
+      <p id={`${key}-error`} className={styles.error}>
+        {errors[key]}
+      </p>
+    );
+  return (
+    <form
+      action="/discover"
+      method="get"
+      aria-label="Discover filters"
+      className={styles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.submit();
+      }}
+    >
+      <div className={styles.field}>
+        <label htmlFor="discover-genre">Genre</label>
+        <div>
+          <Suspense
+            fallback={
+              <>
+                <select
+                  id="discover-genre"
+                  disabled
+                  value={fields.genreId}
+                  aria-invalid={!!errors.genreId || undefined}
+                  aria-describedby={
+                    errors.genreId ? 'genreId-error' : undefined
+                  }
+                >
+                  <option value={fields.genreId}>
+                    {fields.genreId
+                      ? `Genre ID ${fields.genreId} — loading`
+                      : 'Loading genres…'}
+                  </option>
+                </select>
+                {fields.genreId && (
+                  <input type="hidden" name="genreId" value={fields.genreId} />
+                )}
+              </>
+            }
+          >
+            <GenreSelect
+              request={request}
+              selected={fields.genreId}
+              invalid={!!errors.genreId}
+              change={(genreId) => form.change({ ...fields, genreId }, true)}
+            />
+          </Suspense>
+          {fieldError('genreId')}
+        </div>
+      </div>
+      <fieldset>
+        <legend className="sr-only">Release year</legend>
+        <div className={styles.years}>
+          <label htmlFor="discover-yearFrom">From year</label>
+          <label htmlFor="discover-yearTo">To year</label>
+        </div>
+        <div className={styles.years}>
+          {(['yearFrom', 'yearTo'] as const).map((key) => (
+            <div key={key}>
+              <input
+                id={`discover-${key}`}
+                name={key}
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={fields[key]}
+                onChange={(event) =>
+                  form.change({ ...fields, [key]: event.target.value }, false)
+                }
+                placeholder={key === 'yearFrom' ? '1800' : '2100'}
+                aria-invalid={!!errors[key] || undefined}
+                aria-describedby={
+                  errors[key] ? `${key}-error year-help` : 'year-help'
+                }
+              />
+              {fieldError(key)}
+            </div>
+          ))}
+          <p id="year-help" className={`${styles.help} ${styles.yearHelp}`}>
+            Optional · 1800–2100
+          </p>
+        </div>
+      </fieldset>
+      <div className={styles.field}>
+        <label htmlFor="discover-sort">Sort</label>
+        <div>
+          <select
+            id="discover-sort"
+            name="sort"
+            value={fields.sort}
+            onChange={(event) =>
+              form.change({ ...fields, sort: event.target.value }, true)
+            }
+            aria-invalid={!!errors.sort || undefined}
+            aria-describedby={
+              errors.sort ? 'sort-error sort-help' : 'sort-help'
+            }
+          >
+            {!Object.hasOwn(discoverSortLabels, fields.sort) && (
+              <option value={fields.sort}>Unsupported sort</option>
+            )}
+            {Object.entries(discoverSortLabels).map(([value, label]) => (
+              <option value={value} key={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <p id="sort-help" className={styles.help}>
+            Newest includes upcoming films; Top Rated uses TMDB ratings with
+            100+ votes.
+          </p>
+          {fieldError('sort')}
+        </div>
+      </div>
+      <div className={styles.actions}>
+        <Button
+          variant="ghost"
+          type="button"
+          onClick={() =>
+            form.reset({
+              genreId: '',
+              yearFrom: '',
+              yearTo: '',
+              sort: 'popular',
+            })
+          }
+        >
+          Reset
+        </Button>
+      </div>
+      <p role="status" className={styles.help}>
+        {form.updating && !form.error ? 'Updating films…' : ''}
+      </p>
+    </form>
+  );
+}

@@ -3,6 +3,8 @@ import {
   libraryPatchSchema,
   type LibraryPatch,
   type LibraryCollectionQuery,
+  libraryRemovalSchema,
+  type LibraryRemoval,
 } from '@frame/contracts';
 import type { AuthScope } from '../auth/slice';
 import { libraryClient, LibraryError } from './client';
@@ -21,6 +23,7 @@ export const libraryKeys = {
     [...libraryKeys.root(scope), 'patch'] as const,
   patch: (scope: LibraryScope, id: number) =>
     [...libraryKeys.patches(scope), id] as const,
+  bulk: (scope: LibraryScope) => [...libraryKeys.root(scope), 'bulk'] as const,
 };
 export type LibraryDependencies = {
   client: QueryClient;
@@ -92,6 +95,7 @@ export function membershipOptions(deps: LibraryDependencies, id: number) {
       try {
         const value = await deps.batch(id, deps.scope, signal);
         assertCurrent(deps);
+        if (signal.aborted) throw new LibraryError('unavailable');
         return value;
       } catch (error) {
         throw failure(deps, error);
@@ -160,6 +164,8 @@ export function executePatch(
     return Promise.reject(error);
   }
   const parsed = libraryPatchSchema.safeParse(input);
+  if (deps.client.isMutating({ mutationKey: libraryKeys.bulk(deps.scope) }))
+    return Promise.reject(new LibraryError('unavailable'));
   const displayed = displayedMembership(
     deps.client.getQueryData<Membership>(libraryKeys.member(deps.scope, id)),
     pendingPatches(deps, id),
@@ -241,4 +247,66 @@ export function executePatch(
       },
     });
   return mutation.execute({ id, patch: parsed.data });
+}
+
+/** No bulk optimistic snapshots: cancel old reads, then reset/refetch authoritative state. */
+export function executeRemoval(
+  deps: LibraryDependencies,
+  input: LibraryRemoval,
+) {
+  const parsed = libraryRemovalSchema.safeParse(input);
+  if (!isCurrent(deps))
+    return Promise.reject(new LibraryError('unauthenticated'));
+  if (!parsed.success) return Promise.reject(new LibraryError('validation'));
+  if (deps.client.isMutating({ mutationKey: libraryKeys.root(deps.scope) }))
+    return Promise.reject(new LibraryError('unavailable'));
+  const mutation = deps.client
+    .getMutationCache()
+    .build<{ removedCount: number }, LibraryError, LibraryRemoval, void>(
+      deps.client,
+      {
+        mutationKey: libraryKeys.bulk(deps.scope),
+        retry: false,
+        gcTime: 60_000,
+        onMutate: async () => {
+          await deps.client.cancelQueries({
+            queryKey: libraryKeys.root(deps.scope),
+          });
+          // Failed single-film intents must not shadow fresh post-bulk memberships.
+          for (const previous of deps.client.getMutationCache().findAll({
+            mutationKey: libraryKeys.patches(deps.scope),
+            status: 'error',
+          }))
+            deps.client.getMutationCache().remove(previous);
+        },
+        mutationFn: async (removal) => {
+          assertCurrent(deps);
+          try {
+            const result = await libraryClient.remove(
+              removal,
+              deps.scope.userId,
+              new AbortController().signal,
+            );
+            assertCurrent(deps);
+            return result;
+          } catch (error) {
+            throw failure(deps, error);
+          }
+        },
+        onSettled: async () => {
+          if (!isCurrent(deps)) return;
+          await deps.client.cancelQueries({
+            queryKey: libraryKeys.root(deps.scope),
+          });
+          // Reset also retires inactive cached memberships before future navigation.
+          await deps.client.resetQueries({
+            queryKey: libraryKeys.root(deps.scope),
+          });
+        },
+      },
+    );
+  return mutation.execute(parsed.data).then((result) => {
+    assertCurrent(deps);
+    return result;
+  });
 }

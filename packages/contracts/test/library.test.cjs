@@ -6,6 +6,7 @@ const {
   libraryMembershipsQuerySchema,
   libraryCollectionQuerySchema,
   libraryIdentityHeadersSchema,
+  libraryRemovalSchema,
 } = require('../dist');
 
 test('collection query validates supported global controls', () => {
@@ -33,6 +34,7 @@ test('library operations document session security and private responses', () =>
     ['/api/v1/me/library', 'get'],
     ['/api/v1/me/library/memberships', 'get'],
     ['/api/v1/me/library/{tmdbMovieId}', 'patch'],
+    ['/api/v1/me/library/remove', 'post'],
   ]) {
     const operation = document.paths[path][method];
     assert.deepEqual(operation.security, [{ SessionCookie: [] }]);
@@ -48,6 +50,37 @@ test('library operations document session security and private responses', () =>
       'private, no-store',
     );
   }
+});
+
+test('bulk removal distinguishes a bounded selection from an unbounded whole collection', () => {
+  assert.equal(
+    libraryRemovalSchema.safeParse({ collection: 'watchlist', scope: 'all' })
+      .success,
+    true,
+  );
+  assert.equal(
+    libraryRemovalSchema.safeParse({
+      collection: 'watched',
+      scope: 'selected',
+      movieIds: [1, 2147483647],
+    }).success,
+    true,
+  );
+  for (const input of [
+    { collection: 'other', scope: 'all' },
+    { collection: 'favorites', scope: 'selected', movieIds: [] },
+    {
+      collection: 'favorites',
+      scope: 'selected',
+      movieIds: Array(101).fill(1),
+    },
+    { collection: 'watched', scope: 'selected', movieIds: [0] },
+    { collection: 'watched', scope: 'selected', movieIds: [1.5] },
+    { collection: 'watched', scope: 'selected', movieIds: [2147483648] },
+    { collection: 'watchlist', scope: 'all', movieIds: [1] },
+    { collection: 'watchlist', scope: 'all', q: 'a' },
+  ])
+    assert.equal(libraryRemovalSchema.safeParse(input).success, false);
 });
 
 test('Library identity header requires a UUID and permits ordinary HTTP headers', () => {

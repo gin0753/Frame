@@ -2,7 +2,7 @@
 vi.mock('@/features/library/membership-actions', () => ({
   MembershipActions: () => null,
 }));
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   cloneElement,
@@ -14,6 +14,11 @@ import {
 import { beforeEach, expect, it, vi } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { parseDiscoverParams } from '@/features/movies/data/discover-params';
+const navigation = vi.hoisted(() => ({ search: '', push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(navigation.search),
+  useRouter: () => ({ push: navigation.push }),
+}));
 vi.mock('server-only', () => ({}));
 vi.mock('@/features/auth/provider', () => ({
   useAuth: () => ({
@@ -74,6 +79,7 @@ const empty = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  navigation.search = '';
   vi.mocked(getCatalogGenres).mockResolvedValue({
     items: [{ id: 18, name: 'Drama' }],
   });
@@ -113,11 +119,15 @@ async function resolveServer(
       );
 }
 async function page(params: Record<string, string | string[]> = {}) {
-  render(
-    await resolveServer(
-      await DiscoverPage({ searchParams: Promise.resolve(params) }),
-    ),
+  navigation.search = new URLSearchParams(
+    params as Record<string, string>,
+  ).toString();
+  const node = await resolveServer(
+    await DiscoverPage({ searchParams: Promise.resolve(params) }),
   );
+  await act(async () => {
+    render(node);
+  });
 }
 it('rejects invalid tuples, duplicates and unknowns while preserving sibling fields', () => {
   for (const p of [
@@ -154,9 +164,9 @@ it('default discovery fetches results, renders native GET controls and route-awa
       .map((option) => option.textContent),
   ).toEqual(['Most Popular', 'Newest', 'Top Rated']);
   expect(screen.getByRole('group', { name: 'Release year' })).toBeVisible();
-  expect(within(form).getByRole('link', { name: 'Reset' })).toHaveAttribute(
-    'href',
-    '/discover',
+  expect(within(form).getByRole('button', { name: 'Reset' })).toHaveAttribute(
+    'type',
+    'button',
   );
   expect(
     within(
@@ -164,7 +174,7 @@ it('default discovery fetches results, renders native GET controls and route-awa
     ).getByRole('link', { name: 'Discover' }),
   ).toHaveAttribute('aria-current', 'page');
 });
-it('preserves applied values and edits do not change results or fetch until submission', async () => {
+it('preserves applied values and transitions sort through the URL while retaining current server results', async () => {
   await page({
     genreId: '18',
     yearFrom: '1990',
@@ -182,6 +192,10 @@ it('preserves applied values and edits do not change results or fetch until subm
     .selectOptions(screen.getByLabelText('Sort'), 'newest');
   expect(summary).toBeVisible();
   expect(discoverMovies).toHaveBeenCalledTimes(1);
+  expect(navigation.push).toHaveBeenCalledWith(
+    '/discover?genreId=18&yearFrom=1990&yearTo=1999&sort=newest',
+    { scroll: false },
+  );
   expect(
     screen.getByText(
       'Newest includes upcoming films; Top Rated uses TMDB ratings with 100+ votes.',
@@ -328,6 +342,7 @@ it.each([
 ])(
   'preserves pending Genre $genreId validation and one submitted value through resolution',
   async ({ genreId, invalid }) => {
+    navigation.search = `genreId=${genreId}`;
     let resolve!: (value: Awaited<ReturnType<typeof getCatalogGenres>>) => void;
     vi.mocked(getCatalogGenres).mockReturnValue(
       new Promise((accept) => {
@@ -360,7 +375,10 @@ it.each([
       ).getAll('genreId');
     expect(values()).toEqual([genreId]);
     resolve({ items: [{ id: 18, name: 'Drama' }] });
-    view.rerender(await resolveServer(shell));
+    const resolvedNode = await resolveServer(shell);
+    await act(async () => {
+      view.rerender(resolvedNode);
+    });
     const resolved = screen.getByLabelText('Genre');
     expect(resolved).toBeEnabled();
     expect(resolved).toHaveValue(genreId);
@@ -380,6 +398,7 @@ it.each([
 );
 
 it('retains a selected Genre after a deferred dictionary rejection without broadening or duplicate values', async () => {
+  navigation.search = 'genreId=18';
   let reject!: (error: Error) => void;
   vi.mocked(getCatalogGenres).mockReturnValue(
     new Promise((_accept, decline) => {
@@ -393,7 +412,10 @@ it('retains a selected Genre after a deferred dictionary rejection without broad
   expect(screen.getByLabelText('Genre')).toBeDisabled();
   reject(new Error('late optional dictionary failure'));
   await setImmediate();
-  view.rerender(await resolveServer(shell));
+  const resolvedNode = await resolveServer(shell);
+  await act(async () => {
+    view.rerender(resolvedNode);
+  });
   const genre = screen.getByLabelText('Genre');
   expect(genre).toBeDisabled();
   expect(genre).toHaveValue('18');

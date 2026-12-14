@@ -8,6 +8,9 @@ import {
   movieParamsSchema,
   type LibraryCollectionQuery,
   type LibraryPatch,
+  libraryRemovalSchema,
+  libraryRemovalResponseSchema,
+  type LibraryRemoval,
 } from '@frame/contracts';
 
 export class LibraryError extends Error {
@@ -28,12 +31,13 @@ async function request(
   path: string,
   signal: AbortSignal,
   userId: string,
-  patch?: LibraryPatch,
+  patch?: LibraryPatch | LibraryRemoval,
+  method = patch ? 'PATCH' : 'GET',
 ) {
   let response: Response;
   try {
     response = await fetch(path, {
-      method: patch ? 'PATCH' : 'GET',
+      method,
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
@@ -81,6 +85,20 @@ async function request(
 }
 
 export const libraryClient = {
+  async remove(input: LibraryRemoval, userId: string, signal: AbortSignal) {
+    const parsed = libraryRemovalSchema.safeParse(input);
+    if (!parsed.success) throw new LibraryError('validation');
+    const body = await request(
+      '/api/v1/me/library/remove',
+      signal,
+      userId,
+      parsed.data,
+      'POST',
+    );
+    const result = libraryRemovalResponseSchema.safeParse(body);
+    if (!result.success) throw new LibraryError('ambiguous');
+    return result.data;
+  },
   async memberships(ids: number[], userId: string, signal: AbortSignal) {
     if (
       !ids.length ||

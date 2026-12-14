@@ -7,6 +7,7 @@ import {
   collectionOptions,
   displayedMembership,
   executePatch,
+  executeRemoval,
   libraryKeys,
   membershipOptions,
   pendingPatches,
@@ -16,7 +17,12 @@ import { libraryClient, LibraryError } from './client';
 
 vi.mock('./client', async (original) => ({
   ...(await original<typeof import('./client')>()),
-  libraryClient: { memberships: vi.fn(), patch: vi.fn(), collection: vi.fn() },
+  libraryClient: {
+    memberships: vi.fn(),
+    patch: vi.fn(),
+    collection: vi.fn(),
+    remove: vi.fn(),
+  },
 }));
 const user = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -76,6 +82,84 @@ beforeEach(() => {
 });
 afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
+});
+
+it('locks conflicting local operations and resets active and inactive memberships after bulk removal', async () => {
+  const { deps, read, client, value } = setup();
+  await read(1);
+  await read(2);
+  const write = deferred<{ removedCount: number }>();
+  vi.mocked(libraryClient.remove).mockReturnValueOnce(write.promise);
+  const removing = executeRemoval(deps, {
+    collection: 'watchlist',
+    scope: 'selected',
+    movieIds: [1],
+  });
+  await vi.waitFor(() => expect(libraryClient.remove).toHaveBeenCalledTimes(1));
+  await expect(
+    executePatch(deps, 1, { inWatchlist: true }),
+  ).rejects.toMatchObject({ kind: 'unavailable' });
+  await expect(
+    executeRemoval(deps, { collection: 'favorites', scope: 'all' }),
+  ).rejects.toMatchObject({ kind: 'unavailable' });
+  expect(libraryClient.patch).not.toHaveBeenCalled();
+  write.resolve({ removedCount: 1 });
+  await expect(removing).resolves.toEqual({ removedCount: 1 });
+  expect(value(1)).toBeUndefined();
+  expect(value(2)).toBeUndefined();
+  expect(
+    client.getQueryState(libraryKeys.member(deps.scope, 1))?.isInvalidated,
+  ).toBe(false);
+  await read(1);
+  expect(value(1)?.inWatchlist).toBe(false);
+});
+
+it('rejects bulk dispatch while a single-film intent is pending and never replays an ambiguous bulk write', async () => {
+  const { deps, read, value } = setup();
+  await read(1);
+  const patch = deferred<ReturnType<typeof base>>();
+  vi.mocked(libraryClient.patch).mockReturnValueOnce(patch.promise);
+  const changing = executePatch(deps, 1, { isFavorite: true });
+  await expect(
+    executeRemoval(deps, { collection: 'watchlist', scope: 'all' }),
+  ).rejects.toMatchObject({ kind: 'unavailable' });
+  expect(libraryClient.remove).not.toHaveBeenCalled();
+  patch.resolve({ ...base(1), isFavorite: true });
+  await changing;
+  vi.mocked(libraryClient.remove).mockRejectedValueOnce(
+    new LibraryError('ambiguous'),
+  );
+  await expect(
+    executeRemoval(deps, { collection: 'watched', scope: 'all' }),
+  ).rejects.toMatchObject({ kind: 'ambiguous' });
+  expect(libraryClient.remove).toHaveBeenCalledTimes(1);
+  expect(value(1)).toBeUndefined();
+});
+
+it('cancels late membership reads and never publishes or navigates a bulk result after account retirement', async () => {
+  const { deps, read, client, store, value } = setup();
+  const late = deferred<ReturnType<typeof base>[]>();
+  vi.mocked(libraryClient.memberships).mockReturnValueOnce(late.promise);
+  const reading = read(1).catch((error) => error);
+  await vi.waitFor(() =>
+    expect(libraryClient.memberships).toHaveBeenCalledTimes(1),
+  );
+  const write = deferred<{ removedCount: number }>();
+  vi.mocked(libraryClient.remove).mockReturnValueOnce(write.promise);
+  const removing = executeRemoval(deps, {
+    collection: 'watchlist',
+    scope: 'all',
+  }).catch((error) => error);
+  await vi.waitFor(() => expect(libraryClient.remove).toHaveBeenCalledTimes(1));
+  late.resolve([{ ...base(1), inWatchlist: true }]);
+  await reading;
+  store.dispatch(authRetired());
+  write.resolve({ removedCount: 1 });
+  expect(await removing).toMatchObject({ kind: 'unauthenticated' });
+  expect(value(1)).toBeUndefined();
+  expect(
+    client.getQueryCache().findAll({ queryKey: libraryKeys.root(deps.scope) }),
+  ).toHaveLength(0);
 });
 
 it('uses TanStack deduplication and batches 205 memberships into 100/100/5', async () => {

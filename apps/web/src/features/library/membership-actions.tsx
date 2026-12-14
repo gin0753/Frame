@@ -69,6 +69,7 @@ function Actions({
   const pending = membership.status === 'pending';
   const disabled =
     pending ||
+    membership.locked ||
     (!anonymous && !unavailable && (!membership.available || !value));
   const Icon =
     primary === 'watched' && value?.isWatched ? CircleCheck : icons[primary];

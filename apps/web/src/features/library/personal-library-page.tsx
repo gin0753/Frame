@@ -1,18 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Film, LockKeyhole, Check } from 'lucide-react';
 import {
-  Search,
-  ArrowUpRight,
-  Film,
-  RotateCcw,
-  LockKeyhole,
-} from 'lucide-react';
-import {
-  libraryCollectionQuerySchema,
   type Genre,
   type LibraryCollectionQuery,
+  type LibraryRemoval,
 } from '@frame/contracts';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
@@ -20,7 +14,7 @@ import { MovieArtwork } from '../movies/components/movie-artwork';
 import { artwork } from '../movies/data/catalog-adapter';
 import { movieImageFallbacks } from '../movies/data/image-fallbacks';
 import { useAuth } from '../auth/provider';
-import { useLibraryCollection } from './hooks';
+import { useLibraryCollection, useLibraryRemoval } from './hooks';
 import {
   collectionLabels,
   libraryHref,
@@ -29,6 +23,8 @@ import {
   type Collection,
 } from './navigation';
 import { MembershipActions } from './membership-actions';
+import { CollectionControls } from './collection-controls';
+import { RemovalDialog } from './removal-dialog';
 import { LibraryAtmosphere } from './library-atmosphere';
 import styles from './personal-library.module.css';
 
@@ -177,117 +173,6 @@ export function LibraryOpening() {
   );
 }
 
-function Controls({
-  query,
-  genres,
-}: {
-  query: LibraryCollectionQuery;
-  genres: Genre[] | null;
-}) {
-  const router = useRouter();
-  const [error, setError] = useState('');
-  // Keep a selected fallback option's identity when the dictionary recovers.
-  const genreOptions =
-    query.genreId &&
-    !genres?.some((genre) => String(genre.id) === query.genreId)
-      ? [
-          { id: Number(query.genreId), name: `Genre ${query.genreId}` },
-          ...(genres ?? []),
-        ]
-      : (genres ?? []);
-  function apply(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    const q = String(values.get('q') ?? '').trim();
-    const genreId = String(values.get('genreId') ?? '');
-    const result = libraryCollectionQuerySchema.safeParse({
-      collection: query.collection,
-      page: '1',
-      sort: values.get('sort'),
-      ...(q ? { q } : {}),
-      ...(genreId ? { genreId } : {}),
-    });
-    if (!result.success) {
-      setError(
-        'Use a title of at most 200 characters and a valid genre and sort.',
-      );
-      return;
-    }
-    setError('');
-    router.push(libraryHref(result.data), { scroll: false });
-  }
-  return (
-    <>
-      <form
-        onSubmit={apply}
-        className={styles.filters}
-        aria-label="Collection controls"
-      >
-        <label className={styles.search}>
-          <Search size={17} aria-hidden="true" />
-          <span className="sr-only">Search titles</span>
-          <input
-            type="search"
-            name="q"
-            defaultValue={query.q ?? ''}
-            maxLength={200}
-            placeholder="Search your collection"
-          />
-        </label>
-        <label className={styles.genre}>
-          <span className="sr-only">Genre</span>
-          <select
-            name="genreId"
-            defaultValue={query.genreId ?? ''}
-            aria-describedby={genres ? undefined : 'library-genres-unavailable'}
-          >
-            <option value="">All genres</option>
-            {genreOptions.map((genre) => (
-              <option key={genre.id} value={genre.id}>
-                {genre.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">Sort by</span>
-          <select name="sort" defaultValue={query.sort}>
-            <option value="updated">Recently updated</option>
-            <option value="title">Title A–Z</option>
-            <option value="release">Release date</option>
-            {query.collection === 'watched' && (
-              <option value="viewed">Viewing date</option>
-            )}
-          </select>
-        </label>
-        <button className={styles.apply} type="submit">
-          Apply
-        </button>
-        {(query.q || query.genreId || query.sort !== 'updated') && (
-          <Link
-            className={styles.reset}
-            href={ordinaryLibraryHref(query.collection)}
-          >
-            <RotateCcw size={14} aria-hidden="true" />
-            Reset
-          </Link>
-        )}
-      </form>
-      {error && (
-        <p role="alert" className={styles.outage}>
-          {error}
-        </p>
-      )}
-      {!genres && (
-        <p id="library-genres-unavailable" className={styles.help}>
-          Genre options are temporarily unavailable. Title search and sorting
-          still work. Reload this page to retry genre options.
-        </p>
-      )}
-    </>
-  );
-}
-
 function CollectionView({
   query,
   genres,
@@ -296,7 +181,89 @@ function CollectionView({
   genres: Genre[] | null;
 }) {
   const result = useLibraryCollection(query);
+  const router = useRouter();
+  const bulk = useLibraryRemoval();
+  const location = libraryHref(query);
+  const currentLocation = useRef(location);
+  useLayoutEffect(() => {
+    currentLocation.current = location;
+  }, [location]);
+  const [selection, setSelection] = useState<{
+    location: string;
+    ids: number[];
+  } | null>(null);
+  const [confirmation, setConfirmation] = useState<LibraryRemoval | null>(null);
+  const [notice, setNotice] = useState('');
+  const [failed, setFailed] = useState(false);
+  const selectTrigger = useRef<HTMLButtonElement>(null);
+  const firstSelection = useRef<HTMLInputElement>(null);
+  const confirmationTrigger = useRef<HTMLElement | null>(null);
+  const [observed, setObserved] = useState(location);
+  if (observed !== location) {
+    setObserved(location);
+    setSelection(null);
+    setConfirmation(null);
+    setNotice('');
+    setFailed(false);
+  }
   const data = result.data;
+  const selecting = selection?.location === location;
+  const selected = selecting
+    ? selection.ids.filter((id) =>
+        data?.items.some((item) => item.tmdbMovieId === id),
+      )
+    : [];
+  const ready =
+    result.status === 'confirmed' &&
+    !result.placeholder &&
+    !result.fetching &&
+    !bulk.busy;
+  const pageIds = data?.items.map((item) => item.tmdbMovieId) ?? [];
+  const allSelected =
+    pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  const focusHeading = () =>
+    document.getElementById('library-heading')?.focus();
+  function toggle(id: number) {
+    if (!ready) return;
+    setSelection({
+      location,
+      ids: selected.includes(id)
+        ? selected.filter((value) => value !== id)
+        : [...selected, id],
+    });
+  }
+  function ask(removal: LibraryRemoval) {
+    confirmationTrigger.current = document.activeElement as HTMLElement;
+    setConfirmation(removal);
+  }
+  async function remove() {
+    if (!confirmation || bulk.pending) return;
+    setNotice('');
+    setFailed(false);
+    try {
+      const removal = confirmation;
+      const result = await bulk.remove(removal);
+      if (currentLocation.current !== location) return;
+      setSelection(null);
+      setConfirmation(null);
+      confirmationTrigger.current = null;
+      setNotice(
+        `${result.removedCount} ${result.removedCount === 1 ? 'film removed' : 'films removed'} from ${collectionLabels[removal.collection]}.`,
+      );
+      if (removal.scope === 'all')
+        router.push(ordinaryLibraryHref(query.collection), { scroll: false });
+      else if (query.page !== '1')
+        router.push(libraryHref({ ...query, page: '1' }), { scroll: false });
+      requestAnimationFrame(focusHeading);
+    } catch {
+      if (currentLocation.current !== location) return;
+      setConfirmation(null);
+      setFailed(true);
+      setNotice(
+        'The removal could not be confirmed. Some changes may have completed. Refresh your collection before trying again.',
+      );
+    }
+  }
   const filtered = !!(query.q || query.genreId);
   const global = filtered || query.sort === 'title' || query.sort === 'release';
   // Freshness governs revalidation, not the presentation of confirmed data
@@ -315,11 +282,132 @@ function CollectionView({
           {collectionLabels[query.collection]}
           {data && <span className={styles.headingCount}>{data.total}</span>}
         </h2>
+        <div className={styles.headingActions}>
+          {!selecting && !!data?.items.length && (
+            <button
+              ref={selectTrigger}
+              type="button"
+              disabled={!ready}
+              onClick={() => {
+                setSelection({ location, ids: [] });
+                setNotice('');
+                setFailed(false);
+                requestAnimationFrame(() => firstSelection.current?.focus());
+              }}
+            >
+              Select
+            </button>
+          )}
+          {!selecting && (filtered || (data && data.total > 0)) && (
+            <button
+              type="button"
+              disabled={bulk.busy || result.placeholder}
+              onClick={() =>
+                ask({ collection: query.collection, scope: 'all' })
+              }
+            >
+              Clear collection
+            </button>
+          )}
+        </div>
         <p>{descriptions[query.collection]}</p>
       </div>
-      <Controls key={libraryHref(query)} query={query} genres={genres} />
+      {selecting ? (
+        <div
+          className={styles.selectionToolbar}
+          role="group"
+          aria-label="Collection selection"
+        >
+          <span role="status">{selected.length} selected on this page</span>
+          <button
+            type="button"
+            disabled={!ready || !pageIds.length}
+            onClick={() =>
+              setSelection({ location, ids: allSelected ? [] : pageIds })
+            }
+          >
+            {allSelected
+              ? 'Deselect all on this page'
+              : 'Select all on this page'}
+          </button>
+          <button
+            type="button"
+            disabled={!ready || !selected.length}
+            onClick={() =>
+              ask({
+                collection: query.collection,
+                scope: 'selected',
+                movieIds: selected,
+              })
+            }
+          >
+            Remove selected
+          </button>
+          <button
+            type="button"
+            disabled={!ready}
+            onClick={() => ask({ collection: query.collection, scope: 'all' })}
+          >
+            Clear collection
+          </button>
+          <button
+            type="button"
+            disabled={bulk.pending}
+            onClick={() => {
+              setSelection(null);
+              requestAnimationFrame(() => {
+                if (selectTrigger.current?.isConnected)
+                  selectTrigger.current.focus();
+                else focusHeading();
+              });
+            }}
+          >
+            Done
+          </button>
+        </div>
+      ) : (
+        <CollectionControls
+          key={query.collection}
+          query={query}
+          genres={genres}
+          disabled={bulk.busy || !!confirmation}
+        />
+      )}
+      {notice && (
+        <div
+          className={failed ? styles.outage : styles.operationNotice}
+          role={failed ? 'alert' : 'status'}
+        >
+          {notice}
+          {failed && (
+            <button
+              type="button"
+              disabled={bulk.pending || result.fetching}
+              onClick={() =>
+                void result
+                  .retry()
+                  .then(() => {
+                    setFailed(false);
+                    setNotice(
+                      'Collection refreshed. Review your selection before trying again.',
+                    );
+                  })
+                  .catch(() => {})
+              }
+            >
+              Refresh collection
+            </button>
+          )}
+        </div>
+      )}
       <div role="status" className={styles.fetchStatus}>
-        {result.fetching && data ? 'Refreshing your collection…' : ''}
+        {bulk.pending
+          ? 'Removing films and refreshing your collection…'
+          : result.fetching && data
+            ? result.placeholder
+              ? 'Updating your collection… Previous results are shown.'
+              : 'Refreshing your collection…'
+            : ''}
       </div>
       {result.status === 'loading' ? (
         <LibrarySkeleton />
@@ -354,13 +442,16 @@ function CollectionView({
             </p>
           )}
           <div className={styles.grid}>
-            {data.items.map((item) => {
+            {data.items.map((item, index) => {
               const title = item.movie?.title ?? `Movie #${item.tmdbMovieId}`;
               return (
                 <article
                   key={item.tmdbMovieId}
                   className={styles.card}
                   aria-label={title}
+                  data-selected={
+                    selecting ? selected.includes(item.tmdbMovieId) : undefined
+                  }
                 >
                   <div className={styles.posterWrap}>
                     {item.movie ? (
@@ -369,6 +460,9 @@ function CollectionView({
                         prefetch={false}
                         href={`/movies/${item.tmdbMovieId}`}
                         aria-label={`Explore ${title}`}
+                        inert={selecting || undefined}
+                        aria-hidden={selecting || undefined}
+                        tabIndex={selecting ? -1 : undefined}
                       >
                         <MovieArtwork
                           artwork={artwork(
@@ -394,6 +488,9 @@ function CollectionView({
                         className={styles.titleLink}
                         prefetch={false}
                         href={`/movies/${item.tmdbMovieId}`}
+                        inert={selecting || undefined}
+                        aria-hidden={selecting || undefined}
+                        tabIndex={selecting ? -1 : undefined}
                       >
                         {title}
                       </Link>
@@ -416,12 +513,38 @@ function CollectionView({
                           : 'Film details temporarily unavailable'}
                     </p>
                   </div>
-                  <MembershipActions
-                    focusFallbackId="library-heading"
-                    movieId={item.tmdbMovieId}
-                    title={title}
-                    primary={query.collection}
-                  />
+                  {selecting && (
+                    <label
+                      className={styles.selectionTarget}
+                      data-library-selection
+                    >
+                      <input
+                        ref={index === 0 ? firstSelection : undefined}
+                        type="checkbox"
+                        checked={selected.includes(item.tmdbMovieId)}
+                        disabled={!ready}
+                        onChange={() => toggle(item.tmdbMovieId)}
+                        aria-label={`Select ${title}`}
+                      />
+                      <span aria-hidden="true">
+                        {selected.includes(item.tmdbMovieId) && (
+                          <Check size={17} />
+                        )}
+                      </span>
+                    </label>
+                  )}
+                  <div
+                    className={selecting ? styles.selectionHidden : undefined}
+                    inert={selecting || undefined}
+                    aria-hidden={selecting || undefined}
+                  >
+                    <MembershipActions
+                      focusFallbackId="library-heading"
+                      movieId={item.tmdbMovieId}
+                      title={title}
+                      primary={query.collection}
+                    />
+                  </div>
                 </article>
               );
             })}
@@ -478,22 +601,47 @@ function CollectionView({
           </div>
         </div>
       ) : null}
-      {data && result.status !== 'error' && pages > 1 && (
-        <nav className={styles.pagination} aria-label="Collection pages">
-          {data.page > 1 && (
-            <Link href={libraryHref({ ...query, page: String(data.page - 1) })}>
-              Previous
-            </Link>
-          )}
-          <span>
-            Page {data.page} of {pages}
-          </span>
-          {data.page < pages && (
-            <Link href={libraryHref({ ...query, page: String(data.page + 1) })}>
-              Next
-            </Link>
-          )}
-        </nav>
+      {data &&
+        result.status !== 'error' &&
+        !result.placeholder &&
+        !bulk.pending &&
+        pages > 1 && (
+          <nav className={styles.pagination} aria-label="Collection pages">
+            {data.page > 1 && (
+              <Link
+                href={libraryHref({ ...query, page: String(data.page - 1) })}
+              >
+                Previous
+              </Link>
+            )}
+            <span>
+              Page {data.page} of {pages}
+            </span>
+            {data.page < pages && (
+              <Link
+                href={libraryHref({ ...query, page: String(data.page + 1) })}
+              >
+                Next
+              </Link>
+            )}
+          </nav>
+        )}
+      {confirmation && (
+        <RemovalDialog
+          removal={confirmation}
+          total={
+            !filtered && data && !result.placeholder ? data.total : undefined
+          }
+          pending={bulk.pending}
+          disabled={bulk.busy}
+          close={() => setConfirmation(null)}
+          confirm={() => void remove()}
+          restoreFocus={() => {
+            if (confirmationTrigger.current?.isConnected)
+              confirmationTrigger.current.focus();
+            else focusHeading();
+          }}
+        />
       )}
     </>
   );

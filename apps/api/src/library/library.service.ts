@@ -4,7 +4,12 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { libraryPatchSchema, type LibraryPatch } from '@frame/contracts';
+import {
+  libraryPatchSchema,
+  libraryRemovalSchema,
+  type LibraryPatch,
+  type LibraryRemoval,
+} from '@frame/contracts';
 import { DatabaseService } from '../database/database.service';
 
 @Injectable()
@@ -109,6 +114,9 @@ export class LibraryService {
     if (!client) throw new ServiceUnavailableException();
     const patch = parsed.data;
     return client.$transaction(async (tx) => {
+      // Order all Library writes for this owner, including first inserts, with
+      // a transaction-scoped lock independent of the isolated schema search path.
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${userId}, 0))`;
       // The unique index serializes simultaneous first inserts. PostgreSQL waits
       // for the competing insert before proceeding with the conditional update.
       await tx.libraryEntry.createMany({
@@ -150,6 +158,37 @@ export class LibraryService {
       return tx.libraryEntry.findUniqueOrThrow({
         where: { userId_tmdbMovieId: { userId, tmdbMovieId } },
       });
+    });
+  }
+
+  async remove(userId: string, input: LibraryRemoval) {
+    const parsed = libraryRemovalSchema.safeParse(input);
+    if (!parsed.success) throw new BadRequestException();
+    const client = this.db.client;
+    if (!client) throw new ServiceUnavailableException();
+    const removal = parsed.data;
+    const field = {
+      watchlist: 'inWatchlist',
+      favorites: 'isFavorite',
+      watched: 'isWatched',
+    } as const;
+    return client.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${userId}, 0))`;
+      const result = await tx.libraryEntry.updateMany({
+        where: {
+          userId,
+          [field[removal.collection]]: true,
+          ...(removal.scope === 'selected'
+            ? { tmdbMovieId: { in: [...new Set(removal.movieIds)] } }
+            : {}),
+        },
+        data: {
+          [field[removal.collection]]: false,
+          ...(removal.collection === 'watched' ? { viewedOn: null } : {}),
+        },
+      });
+      // Like PATCH, retain all-false rows; collection predicates exclude them.
+      return { removedCount: result.count };
     });
   }
 }

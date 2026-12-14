@@ -6,10 +6,12 @@ import {
   ExecutionContext,
   Get,
   Header,
+  HttpCode,
   Inject,
   Injectable,
   Param,
   Patch,
+  Post,
   Query,
   Req,
   ServiceUnavailableException,
@@ -26,6 +28,9 @@ import {
   libraryMembershipsResponseSchema,
   libraryPatchSchema,
   libraryIdentityHeadersSchema,
+  libraryRemovalSchema,
+  libraryRemovalResponseSchema,
+  type LibraryRemoval,
   movieParamsSchema,
   type LibraryCollectionQuery,
   type LibraryMembershipsQuery,
@@ -185,6 +190,23 @@ export class LibraryController {
           input,
         ),
       ),
+    );
+  }
+
+  @Post('remove')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'library')
+  async remove(
+    @Req() request: AuthenticatedRequest,
+    @Query(new ZodValidationPipe(emptyQuerySchema))
+    _query: Record<string, never>,
+    @Body(new ZodValidationPipe(libraryRemovalSchema)) input: LibraryRemoval,
+  ) {
+    void _query;
+    return libraryRemovalResponseSchema.parse(
+      await this.library.remove(request.frameUser!.id, input),
     );
   }
 }

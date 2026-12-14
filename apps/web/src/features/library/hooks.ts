@@ -7,7 +7,11 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { LibraryCollectionQuery, LibraryPatch } from '@frame/contracts';
+import type {
+  LibraryCollectionQuery,
+  LibraryPatch,
+  LibraryRemoval,
+} from '@frame/contracts';
 import { useAppStore } from '@/state/hooks';
 import { useAuth } from '../auth/provider';
 import { useMembershipBatcher } from './provider';
@@ -16,6 +20,7 @@ import {
   collectionOptions,
   displayedMembership,
   executePatch,
+  executeRemoval,
   isCurrent,
   libraryKeys,
   membershipOptions,
@@ -44,6 +49,8 @@ function useDependencies(): LibraryDependencies {
 
 export function useLibraryMemberships(ids: number[]) {
   const deps = useDependencies();
+  const locked =
+    useIsMutating({ mutationKey: libraryKeys.bulk(deps.scope) }) > 0;
   const available = !!deps.scope.userId;
   const unique = [...new Set(ids)];
   const queries = useQueries({
@@ -99,6 +106,7 @@ export function useLibraryMemberships(ids: number[]) {
   });
   return {
     available,
+    locked,
     items,
     mutate: (id: number, patch: LibraryPatch) => executePatch(deps, id, patch),
     retry: async () => {
@@ -121,6 +129,7 @@ export function useLibraryMembership(id: number) {
   return {
     ...result.items[0],
     available: result.available,
+    locked: result.locked,
     mutate: (patch: LibraryPatch) => result.mutate(id, patch),
     retry: result.retry,
   };
@@ -131,6 +140,13 @@ export function useLibraryCollection(query: LibraryCollectionQuery) {
   const result = useQuery({
     ...collectionOptions(deps, query),
     enabled: available,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === deps.scope.userId &&
+      previousQuery.queryKey[3] === deps.scope.generation &&
+      (previousQuery.queryKey[5] as LibraryCollectionQuery)?.collection ===
+        query.collection
+        ? previous
+        : undefined,
   });
   const memberships = useLibraryMemberships(
     result.data?.items.map((item) => item.tmdbMovieId) ?? [],
@@ -144,15 +160,18 @@ export function useLibraryCollection(query: LibraryCollectionQuery) {
       ? ('unknown' as const)
       : result.isError
         ? ('error' as const)
-        : result.isPending
-          ? ('loading' as const)
-          : ('confirmed' as const),
+        : result.isPlaceholderData
+          ? ('updating' as const)
+          : result.isPending
+            ? ('loading' as const)
+            : ('confirmed' as const),
     fetching: available && result.isFetching,
     error:
       available && result.error instanceof LibraryError
         ? result.error
         : undefined,
     stale: available && (result.isStale || pending > 0),
+    placeholder: result.isPlaceholderData,
     data:
       available && result.data
         ? {
@@ -167,5 +186,17 @@ export function useLibraryCollection(query: LibraryCollectionQuery) {
       if (!isCurrent(deps)) throw new LibraryError('unauthenticated');
       await result.refetch({ throwOnError: true });
     },
+  };
+}
+
+export function useLibraryRemoval() {
+  const deps = useDependencies();
+  const busy = useIsMutating({ mutationKey: libraryKeys.root(deps.scope) }) > 0;
+  const pending =
+    useIsMutating({ mutationKey: libraryKeys.bulk(deps.scope) }) > 0;
+  return {
+    pending,
+    busy,
+    remove: (input: LibraryRemoval) => executeRemoval(deps, input),
   };
 }

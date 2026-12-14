@@ -105,6 +105,9 @@
   border-bottom-color: #d99c67;
 }
 .collectionHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   /* Retain the accepted eyebrow's space above the collection title. */
   padding: 2.295rem 0 0.85rem;
   border-top: 1px solid #ffffff1a;
@@ -124,9 +127,105 @@
   letter-spacing: 0;
 }
 .collectionHeading p {
+  grid-column: 1 / -1;
   font-size: 0.85rem;
   color: #a8a5a2;
   margin-top: 0.3rem;
+}
+.headingActions,
+.selectionToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.headingActions {
+  justify-content: flex-end;
+}
+.headingActions button,
+.selectionToolbar button,
+.operationNotice button,
+.outage > button {
+  min-height: 44px;
+  padding: 0.35rem 0.6rem;
+  border-radius: 4px;
+  color: #d9b393;
+  font-size: 0.75rem;
+}
+.headingActions button:hover,
+.selectionToolbar button:hover {
+  background: #d99c6714;
+}
+.headingActions button:disabled,
+.selectionToolbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.selectionToolbar {
+  min-height: 45px;
+  margin-bottom: 0.95rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #d99c673d;
+  border-radius: 4px;
+  background: #1c1b1dc9;
+}
+.selectionToolbar > span {
+  margin-right: auto;
+  padding: 0.35rem;
+  font-size: 0.8rem;
+  color: #e4d3c5;
+}
+.selectionTarget,
+.selectionTarget input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.selectionHidden {
+  visibility: hidden;
+}
+.selectionTarget input {
+  opacity: 0;
+  margin: 0;
+}
+.selectionTarget > span {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #ffffff80;
+  background: #111114cc;
+  color: #f0c59f;
+  pointer-events: none;
+}
+.card[data-selected='true'] .posterWrap {
+  outline: 2px solid #d6a77f;
+  outline-offset: -2px;
+}
+.card[data-selected='true'] .selectionTarget > span {
+  border-color: #edc49f;
+  background: #392c22;
+}
+.selectionTarget:has(input:focus-visible) {
+  outline: 2px solid #efc29a;
+  outline-offset: 4px;
+}
+.operationNotice {
+  margin-bottom: 0.8rem;
+  color: #d9b393;
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+.removalDialog p {
+  line-height: 1.8;
 }
 .filters {
   display: flex;

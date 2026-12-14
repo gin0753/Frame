@@ -68,6 +68,10 @@ test('HTTP Library identity preconditions precede every private read and write',
             calls.push(['write', owner]);
             return membership;
           },
+          remove: async (owner) => {
+            calls.push(['remove', owner]);
+            return { removedCount: 2 };
+          },
         },
       },
       {
@@ -94,7 +98,7 @@ test('HTTP Library identity preconditions precede every private read and write',
           ...(expected === undefined
             ? {}
             : { 'X-Frame-Expected-User-Id': expected }),
-          ...(method === 'PATCH'
+          ...(['PATCH', 'POST'].includes(method)
             ? {
                 origin: 'http://localhost:3000',
                 'x-frame-client': 'web',
@@ -102,14 +106,21 @@ test('HTTP Library identity preconditions precede every private read and write',
               }
             : {}),
         },
-        ...(method === 'PATCH'
-          ? { body: JSON.stringify({ isFavorite: true }) }
+        ...(['PATCH', 'POST'].includes(method)
+          ? {
+              body: JSON.stringify(
+                method === 'POST'
+                  ? { collection: 'watchlist', scope: 'all' }
+                  : { isFavorite: true },
+              ),
+            }
           : {}),
       });
     for (const [path, method] of [
       ['?collection=favorites', 'GET'],
       ['/memberships?ids=77', 'GET'],
       ['/77', 'PATCH'],
+      ['/remove', 'POST'],
     ]) {
       for (const [cookie, expected, status, code] of [
         ['a', undefined, 400, 'VALIDATION_ERROR'],
