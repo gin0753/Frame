@@ -25,6 +25,7 @@ export function RemovalDialog({
   const cancel = useRef<HTMLButtonElement>(null);
   const label = collectionLabels[removal.collection];
   const all = removal.scope === 'all';
+  const count = all ? total : removal.movieIds.length;
   return (
     <Dialog.Root
       open
@@ -55,14 +56,22 @@ export function RemovalDialog({
           <Dialog.Title>
             {all ? `Clear ${label}?` : `Remove from ${label}?`}
           </Dialog.Title>
-          <Dialog.Description>
-            {all
-              ? `Remove ${total === undefined ? 'every film' : `all ${total} films`} from ${label} across every page, including films outside your current filters.`
-              : `Remove ${removal.movieIds.length} selected ${removal.movieIds.length === 1 ? 'film' : 'films'} on this page from ${label}.`}{' '}
-            {removal.collection === 'watched'
-              ? 'Watchlist and Favorites are kept. Viewing dates for the removed films will be cleared.'
-              : `${removal.collection === 'watchlist' ? 'Favorites' : 'Watchlist'}, Watched and viewing dates are kept.`}{' '}
-            This cannot be undone automatically.
+          <Dialog.Description asChild>
+            <div>
+              <p className={styles.removalScope}>
+                {all
+                  ? `Remove ${total === undefined ? 'every film' : `all ${total} films`} from ${label} across every page, including films outside your current filters.`
+                  : `Remove ${removal.movieIds.length} selected ${removal.movieIds.length === 1 ? 'film' : 'films'} on this page from ${label}.`}
+              </p>
+              <p>
+                {removal.collection === 'watched'
+                  ? 'Watchlist and Favorites are kept. Viewing dates for the removed films will be cleared.'
+                  : `${removal.collection === 'watchlist' ? 'Favorites' : 'Watchlist'}, Watched and viewing dates are kept.`}
+              </p>
+              <p className={styles.removalWarning}>
+                This cannot be undone automatically.
+              </p>
+            </div>
           </Dialog.Description>
           <div className={styles.dateButtons}>
             <button
@@ -73,12 +82,17 @@ export function RemovalDialog({
             >
               Cancel
             </button>
-            <button type="button" disabled={disabled} onClick={confirm}>
+            <button
+              className={styles.destructiveAction}
+              type="button"
+              disabled={disabled}
+              onClick={confirm}
+            >
               {pending
                 ? 'Removing…'
-                : all
-                  ? 'Clear collection'
-                  : 'Remove selected'}
+                : count !== undefined
+                  ? `Remove ${count} ${count === 1 ? 'film' : 'films'}`
+                  : 'Clear collection'}
             </button>
           </div>
         </Dialog.Content>

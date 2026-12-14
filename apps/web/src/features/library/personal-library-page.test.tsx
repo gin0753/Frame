@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useLayoutEffect } from 'react';
@@ -30,8 +37,18 @@ vi.mock('./client', async (original) => ({
   },
 }));
 vi.mock('./library-atmosphere', () => ({
-  LibraryAtmosphere: ({ empty }: { empty: boolean }) => (
-    <div data-testid="atmosphere" data-empty={empty} />
+  LibraryAtmosphere: ({
+    empty,
+    populated,
+  }: {
+    empty: boolean;
+    populated: boolean;
+  }) => (
+    <div
+      data-testid="atmosphere"
+      data-empty={empty}
+      data-populated={populated}
+    />
   ),
 }));
 vi.mock('@/components/layout/header', () => ({ Header: () => <header /> }));
@@ -188,11 +205,11 @@ it('selects individual/current-page films, cancels safely, and restores browsing
   await events.click(screen.getByRole('checkbox', { name: 'Select A story' }));
   expect(screen.getByText('1 selected on this page')).toBeInTheDocument();
   await events.click(
-    screen.getByRole('button', { name: 'Select all on this page' }),
+    screen.getByRole('checkbox', { name: 'Select all on this page' }),
   );
   expect(screen.getByText('2 selected on this page')).toBeInTheDocument();
   await events.click(
-    screen.getByRole('button', { name: 'Deselect all on this page' }),
+    screen.getByRole('checkbox', { name: 'Select all on this page' }),
   );
   expect(screen.getByText('0 selected on this page')).toBeInTheDocument();
   expect(
@@ -251,7 +268,7 @@ it('confirms a selected subset, reconciles its memberships/count and restores th
   );
   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
   await events.click(
-    within(dialog).getByRole('button', { name: 'Remove selected' }),
+    within(dialog).getByRole('button', { name: 'Remove 1 film' }),
   );
   await screen.findByText('Your next story starts here.');
   expect(libraryClient.remove).toHaveBeenCalledWith(
@@ -315,7 +332,7 @@ it('retires selection on page, collection and account changes and leaves failure
   await events.click(screen.getByRole('button', { name: 'Remove selected' }));
   await events.click(
     within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Remove selected',
+      name: 'Remove 1 film',
     }),
   );
   expect(
@@ -486,19 +503,42 @@ it('degrades unavailable genres without dropping a selected genre or disabling o
   expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveValue('18');
   expect(screen.getByRole('option', { name: 'Genre 18' })).toBeInTheDocument();
   expect(
-    screen.getByText(/Genre options are temporarily unavailable/),
+    screen.getByText(/Genre filtering is temporarily unavailable/),
   ).toBeInTheDocument();
   expect(
     screen.getByRole('combobox', { name: 'Genre' }),
-  ).toHaveAccessibleDescription(/Genre options are temporarily unavailable/);
+  ).toHaveAccessibleDescription(/Genre filtering is temporarily unavailable/);
+  expect(screen.getByRole('combobox', { name: 'Genre' })).toBeDisabled();
   expect(screen.getByRole('searchbox')).toBeEnabled();
   expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeEnabled();
   view.rerender(<App />);
   expect(screen.getByRole('option', { name: 'Drama' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveValue('18');
   expect(
-    screen.queryByText(/Genre options are temporarily unavailable/),
+    screen.queryByText(/Genre filtering is temporarily unavailable/),
   ).not.toBeInTheDocument();
+});
+
+it('retries genre options locally and preserves the selected filter through failure and recovery', async () => {
+  navigation.search = 'genreId=18';
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: false })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ items: [{ id: 18, name: 'Drama' }] }),
+    });
+  vi.stubGlobal('fetch', fetcher);
+  render(<App genres={null} />);
+  await screen.findByRole('searchbox');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByText(/Genre options are still unavailable/);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByRole('option', { name: 'Drama' });
+  expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveValue('18');
+  expect(screen.getByRole('combobox', { name: 'Genre' })).toBeEnabled();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  vi.unstubAllGlobals();
 });
 
 it('validates URL controls and preserves their values through pagination', () => {
@@ -620,6 +660,10 @@ it('shows loading, confirmed empty, filtered no-results and stale-page recovery 
   expect(
     await screen.findByText('This page has no films.'),
   ).toBeInTheDocument();
+  expect(screen.getByTestId('atmosphere')).toHaveAttribute(
+    'data-populated',
+    'true',
+  );
 });
 
 it('keeps catalog failures as errors and offers retry and ordinary browsing', async () => {

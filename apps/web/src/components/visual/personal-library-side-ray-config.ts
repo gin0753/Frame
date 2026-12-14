@@ -48,6 +48,12 @@ export const approvedPersonalLibrarySideRay: PersonalLibrarySideRayConfig =
     mouseInfluence: 0.15,
   });
 
+/** Stage 7.3C owner-directed production refinement: ~13% stronger beams.
+ * Preserve the frozen Stage 7.1 study and every other presentation value.
+ */
+export const productionPersonalLibrarySideRay: PersonalLibrarySideRayConfig =
+  Object.freeze({ ...approvedPersonalLibrarySideRay, intensity: 2.6 });
+
 /** Preserve the accepted palette and the pinned renderer's native conversions.
  * Its automatic shader sway remains 0.035 radians (approximately +/-2 degrees).
  * Capability-based rendering policy belongs to integration, not this preset.

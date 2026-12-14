@@ -1,5 +1,5 @@
 'use client';
-import { Search, RotateCcw } from 'lucide-react';
+import { Search, RotateCcw, AlertTriangle } from 'lucide-react';
 import {
   libraryCollectionQuerySchema,
   type Genre,
@@ -12,10 +12,14 @@ import styles from './personal-library.module.css';
 export function CollectionControls({
   query,
   genres,
+  genreRetry = 'idle',
+  retryGenres,
   disabled = false,
 }: {
   query: LibraryCollectionQuery;
   genres: Genre[] | null;
+  genreRetry?: 'idle' | 'pending' | 'failed';
+  retryGenres?: () => Promise<void>;
   disabled?: boolean;
 }) {
   const initial = {
@@ -82,10 +86,12 @@ export function CollectionControls({
         <label className={styles.genre}>
           <span className="sr-only">Genre</span>
           <select
-            disabled={disabled}
+            disabled={disabled || !genres?.length}
             name="genreId"
             value={fields.genreId}
-            aria-describedby={genres ? undefined : 'library-genres-unavailable'}
+            aria-describedby={
+              genres?.length ? undefined : 'library-genres-unavailable'
+            }
             onChange={(event) =>
               form.change({ ...fields, genreId: event.target.value }, true)
             }
@@ -142,11 +148,28 @@ export function CollectionControls({
           {form.error}
         </p>
       )}
-      {!genres && (
-        <p id="library-genres-unavailable" className={styles.help}>
-          Genre options are temporarily unavailable. Title search and sorting
-          still work. Reload this page to retry genre options.
-        </p>
+      {!genres?.length && (
+        <div
+          id="library-genres-unavailable"
+          className={styles.genreWarning}
+          role="status"
+        >
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>
+            Genre filtering is temporarily unavailable. You can still search and
+            sort your films.
+            {genreRetry === 'failed' && ' Genre options are still unavailable.'}
+          </span>
+          {retryGenres && (
+            <button
+              type="button"
+              disabled={genreRetry === 'pending'}
+              onClick={() => void retryGenres()}
+            >
+              {genreRetry === 'pending' ? 'Retrying…' : 'Retry'}
+            </button>
+          )}
+        </div>
       )}
     </>
   );

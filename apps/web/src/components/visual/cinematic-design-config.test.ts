@@ -8,6 +8,7 @@ import {
 } from './cinematic-design-config';
 import {
   approvedPersonalLibrarySideRay,
+  productionPersonalLibrarySideRay,
   personalLibrarySideRayRendererProps,
 } from './personal-library-side-ray-config';
 
@@ -73,4 +74,15 @@ it('preserves exact Side Ray public values and angle mapping', () => {
     speed: 2,
     followMouse: false,
   });
+});
+
+it('applies only the owner-approved production beam intensity increase', () => {
+  expect(productionPersonalLibrarySideRay).toEqual({
+    ...approvedPersonalLibrarySideRay,
+    intensity: 2.6,
+  });
+  expect(
+    productionPersonalLibrarySideRay.intensity /
+      approvedPersonalLibrarySideRay.intensity,
+  ).toBeCloseTo(1.13, 2);
 });

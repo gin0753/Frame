@@ -7,6 +7,7 @@ import {
   type Genre,
   type LibraryCollectionQuery,
   type LibraryRemoval,
+  genresResponseSchema,
 } from '@frame/contracts';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
@@ -40,6 +41,24 @@ const emptyTitles = {
 };
 
 export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
+  const [recoveredGenres, setRecoveredGenres] = useState<Genre[] | null>(null);
+  const availableGenres = genres?.length ? genres : recoveredGenres;
+  const [genreRetry, setGenreRetry] = useState<'idle' | 'pending' | 'failed'>(
+    'idle',
+  );
+  async function retryGenres() {
+    setGenreRetry('pending');
+    try {
+      const response = await fetch('/api/v1/genres', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Genre request failed');
+      const result = genresResponseSchema.parse(await response.json());
+      if (!result.items.length) throw new Error('No genres available');
+      setRecoveredGenres(result.items);
+      setGenreRetry('idle');
+    } catch {
+      setGenreRetry('failed');
+    }
+  }
   const params = useSearchParams();
   const { state, scope, revalidate } = useAuth();
   const { query } = parseLibraryQuery(params);
@@ -127,7 +146,9 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                 <CollectionView
                   key={`${scope.userId}:${scope.generation}`}
                   query={query}
-                  genres={genres}
+                  genres={availableGenres}
+                  genreRetry={genreRetry}
+                  retryGenres={retryGenres}
                 />
               )}
             </div>
@@ -176,9 +197,13 @@ export function LibraryOpening() {
 function CollectionView({
   query,
   genres,
+  genreRetry,
+  retryGenres,
 }: {
   query: LibraryCollectionQuery;
   genres: Genre[] | null;
+  genreRetry: 'idle' | 'pending' | 'failed';
+  retryGenres: () => Promise<void>;
 }) {
   const result = useLibraryCollection(query);
   const router = useRouter();
@@ -276,7 +301,15 @@ function CollectionView({
   const pages = data ? Math.min(500, Math.ceil(data.total / data.pageSize)) : 0;
   return (
     <>
-      <LibraryAtmosphere empty={empty} />
+      <LibraryAtmosphere
+        empty={empty}
+        populated={
+          (result.status === 'confirmed' || result.status === 'updating') &&
+          !!data &&
+          (data.items.length > 0 || data.total > 0 || filtered)
+        }
+        failed={result.status === 'error'}
+      />
       <div className={styles.collectionHeading}>
         <h2 id="library-heading" tabIndex={-1}>
           {collectionLabels[query.collection]}
@@ -300,6 +333,7 @@ function CollectionView({
           )}
           {!selecting && (filtered || (data && data.total > 0)) && (
             <button
+              className={styles.destructiveAction}
               type="button"
               disabled={bulk.busy || result.placeholder}
               onClick={() =>
@@ -319,18 +353,23 @@ function CollectionView({
           aria-label="Collection selection"
         >
           <span role="status">{selected.length} selected on this page</span>
+          <label className={styles.selectAll}>
+            <input
+              type="checkbox"
+              checked={allSelected}
+              ref={(input) => {
+                if (input)
+                  input.indeterminate = selected.length > 0 && !allSelected;
+              }}
+              disabled={!ready || !pageIds.length}
+              onChange={() =>
+                setSelection({ location, ids: allSelected ? [] : pageIds })
+              }
+            />
+            Select all on this page
+          </label>
           <button
-            type="button"
-            disabled={!ready || !pageIds.length}
-            onClick={() =>
-              setSelection({ location, ids: allSelected ? [] : pageIds })
-            }
-          >
-            {allSelected
-              ? 'Deselect all on this page'
-              : 'Select all on this page'}
-          </button>
-          <button
+            className={styles.destructiveAction}
             type="button"
             disabled={!ready || !selected.length}
             onClick={() =>
@@ -344,13 +383,7 @@ function CollectionView({
             Remove selected
           </button>
           <button
-            type="button"
-            disabled={!ready}
-            onClick={() => ask({ collection: query.collection, scope: 'all' })}
-          >
-            Clear collection
-          </button>
-          <button
+            className={styles.doneSelection}
             type="button"
             disabled={bulk.pending}
             onClick={() => {
@@ -370,6 +403,8 @@ function CollectionView({
           key={query.collection}
           query={query}
           genres={genres}
+          genreRetry={genreRetry}
+          retryGenres={retryGenres}
           disabled={bulk.busy || !!confirmation}
         />
       )}

@@ -152,6 +152,12 @@
   color: #d9b393;
   font-size: 0.75rem;
 }
+.headingActions button {
+  border: 1px solid #ffffff30;
+  background: #1c1b1db3;
+  color: #e6ddd5;
+  padding-inline: 0.85rem;
+}
 .headingActions button:hover,
 .selectionToolbar button:hover {
   background: #d99c6714;
@@ -174,6 +180,65 @@
   padding: 0.35rem;
   font-size: 0.8rem;
   color: #e4d3c5;
+}
+.selectAll {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.35rem;
+  font-size: 0.75rem;
+  color: #e4d3c5;
+  cursor: pointer;
+}
+.selectAll input {
+  width: 18px;
+  height: 18px;
+  accent-color: #d6a77f;
+}
+.selectAll:has(input:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+.selectionToolbar .doneSelection {
+  border: 1px solid #d99c674d;
+  background: #d99c6710;
+  padding-inline: 0.9rem;
+}
+.selectionToolbar .destructiveAction {
+  color: #f3b8b2;
+  background: #943e3826;
+  border: 1px solid #ce777166;
+  border-radius: 4px;
+}
+.headingActions .destructiveAction:hover,
+.headingActions .destructiveAction:active {
+  color: #f3b8b2;
+  background: #943e3845;
+  border-color: #ce777166;
+}
+.selectionToolbar .destructiveAction:hover {
+  background: #943e3845;
+}
+.removalDialog .dateButtons .destructiveAction {
+  color: #fff5ed;
+  background: #874f40;
+  border: 1px solid #a76958;
+  border-radius: 4px;
+}
+.removalDialog .dateButtons .destructiveAction:hover:not(:disabled) {
+  background: #9a5c4a;
+}
+.removalDialog p.removalScope {
+  color: #e4d3c5;
+  margin-bottom: 0.75rem;
+}
+.removalDialog p.removalWarning {
+  color: #d4a29c;
+  font-size: 0.8rem;
+}
+.removalDialog p {
+  margin-block: 0.75rem;
 }
 .selectionTarget,
 .selectionTarget input {
@@ -201,18 +266,26 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 1px solid #ffffff80;
-  background: #111114cc;
+  border: 1px solid #ffffffb3;
+  background: #111114ed;
+  box-shadow: 0 1px 6px #0009;
   color: #f0c59f;
   pointer-events: none;
 }
-.card[data-selected='true'] .posterWrap {
-  outline: 2px solid #d6a77f;
-  outline-offset: -2px;
+.card[data-selected='true'] .posterWrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  outline: 1px solid #e4b58c;
+  outline-offset: -1px;
 }
 .card[data-selected='true'] .selectionTarget > span {
   border-color: #edc49f;
-  background: #392c22;
+  background: #e4b58c;
+  color: #211a14;
 }
 .selectionTarget:has(input:focus-visible) {
   outline: 2px solid #efc29a;
@@ -307,6 +380,31 @@
   font-size: 0.75rem;
   color: #b9afa7;
   line-height: 1.6;
+}
+.genreWarning {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.8rem;
+  margin: 0 0 1.2rem;
+  border: 1px solid #bc98704d;
+  border-radius: 4px;
+  background: #34291e80;
+  color: #ddc9b4;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.genreWarning svg {
+  flex: none;
+}
+.genreWarning button {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  color: #efc49f;
+}
+.genreWarning button:disabled {
+  opacity: 0.6;
 }
 .fetchStatus {
   position: fixed;
@@ -576,6 +674,82 @@
     #a15f3420,
     transparent 75%
   );
+}
+.gridAtmosphere {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+}
+.gridShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cinematicBackdrop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(88%, 1150px);
+  height: 42rem;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 38%),
+    linear-gradient(180deg, #000 0%, #000 42%, transparent 100%);
+  mask-composite: intersect;
+}
+.cinematicBackdrop img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+}
+.cinematicSingle img {
+  object-position: center top;
+}
+.cinematicDiptych img {
+  top: 3%;
+  width: 60%;
+  height: 63%;
+  border-radius: 5px;
+  transform: rotate(-8deg);
+}
+.cinematicDiptych img:first-child {
+  right: 39%;
+}
+.cinematicDiptych img:nth-child(2) {
+  right: -6%;
+  top: 14%;
+  width: 61%;
+  mask-image: linear-gradient(90deg, transparent, #000 30%);
+}
+.cinematicShade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #101113e8, #10111380 58%, #10111340),
+    linear-gradient(180deg, #10111350, transparent 25%, #101113 96%);
+}
+@media (max-width: 700px) {
+  .cinematicBackdrop {
+    width: 100%;
+    height: 34rem;
+    mask-image:
+      linear-gradient(90deg, transparent, #000 26%),
+      linear-gradient(180deg, #000, #000 35%, transparent 100%);
+  }
+  .cinematicDiptych img {
+    width: 65%;
+    height: 52%;
+  }
+  .cinematicDiptych img:first-child {
+    right: 38%;
+  }
+  .cinematicDiptych img:nth-child(2) {
+    width: 72%;
+    right: -15%;
+  }
 }
 .emptyAtmosphere {
   position: absolute;
@@ -851,6 +1025,12 @@
   }
 }
 @media (max-width: 380px) {
+  .collectionHeading .headingActions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: flex-start;
+    margin-top: 0.6rem;
+  }
   .dateDialog {
     padding: 1.2rem;
   }
