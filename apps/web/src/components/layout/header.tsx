@@ -16,10 +16,21 @@ const links = [
 
 export function Header({
   context = 'home',
+  signInHref,
 }: {
-  context?: 'home' | 'search' | 'discover' | 'detail' | 'account';
+  context?: 'home' | 'search' | 'discover' | 'detail' | 'account' | 'library';
+  signInHref?: string;
 }) {
   const account = useHeaderAccount();
+  const accountSignInHref =
+    signInHref ?? (context === 'library' ? '/login?next=%2Flibrary' : '/login');
+  const navigationLinks =
+    account.state.status === 'authenticated'
+      ? [...links, { href: '/library', label: 'My library' }]
+      : links;
+  const current = (href: string) =>
+    (context === 'discover' && href === '/discover') ||
+    (context === 'library' && href === '/library');
   const searchPage = context === 'search';
   const secondary = context !== 'home';
   const home = secondary ? '/' : '';
@@ -34,15 +45,11 @@ export function Header({
           FRAME<span>.</span>
         </a>
         <nav aria-label="Main navigation" className="desktop-nav">
-          {links.map((link) => (
+          {navigationLinks.map((link) => (
             <a
-              className={`nav-link ${context === 'discover' && link.href === '/discover' ? 'nav-current' : ''}`}
+              className={`nav-link ${current(link.href) ? 'nav-current' : ''}`}
               key={link.href}
-              aria-current={
-                context === 'discover' && link.href === '/discover'
-                  ? 'page'
-                  : undefined
-              }
+              aria-current={current(link.href) ? 'page' : undefined}
               href={destination(link.href)}
             >
               {link.label}
@@ -66,7 +73,7 @@ export function Header({
               <Search aria-hidden="true" />
             </a>
           </Button>
-          <DesktopAccount account={account} />
+          <DesktopAccount account={account} signInHref={accountSignInHref} />
           <Dialog.Root>
             <Dialog.Trigger asChild>
               <Button
@@ -99,16 +106,12 @@ export function Header({
                   aria-label="Mobile navigation"
                   className="mt-12 flex flex-col gap-6"
                 >
-                  {links.map((link) => (
+                  {navigationLinks.map((link) => (
                     <Dialog.Close key={link.href} asChild>
                       <a
                         className="py-2 text-xl"
                         href={destination(link.href)}
-                        aria-current={
-                          context === 'discover' && link.href === '/discover'
-                            ? 'page'
-                            : undefined
-                        }
+                        aria-current={current(link.href) ? 'page' : undefined}
                       >
                         {link.label}
                       </a>
@@ -124,7 +127,10 @@ export function Header({
                     </a>
                   </Dialog.Close>
                 </nav>
-                <MobileAccount account={account} />
+                <MobileAccount
+                  account={account}
+                  signInHref={accountSignInHref}
+                />
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>

@@ -51,6 +51,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   cleanup();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
@@ -63,6 +64,25 @@ function activeForm() {
 }
 
 describe('authentication forms', () => {
+  it('returns an authenticated Library visitor to the validated collection and preserves it across auth modes', async () => {
+    const events = userEvent.setup();
+    const destination = '/library?collection=favorites';
+    window.history.replaceState(
+      null,
+      '',
+      `/login?next=${encodeURIComponent(destination)}`,
+    );
+    const view = render(<AuthShell />);
+    await events.click(
+      screen.getAllByRole('button', { name: 'Create an account' })[0],
+    );
+    expect(context.router.push).toHaveBeenCalledWith(
+      `/register?next=${encodeURIComponent(destination)}`,
+    );
+    context.state = { status: 'authenticated' };
+    view.rerender(<AuthShell />);
+    expect(context.router.replace).toHaveBeenCalledWith(destination);
+  });
   it('groups recovery navigation with the login password label and preserves its accessible name', () => {
     render(<AuthShell />);
     const password = within(activeForm()).getByLabelText(

@@ -20,6 +20,36 @@ beforeEach(() => {
   auth.state = { status: 'unauthenticated' };
 });
 afterEach(() => vi.resetAllMocks());
+it('preserves the Library return destination from both anonymous account entry points', async () => {
+  const events = userEvent.setup();
+  const destination = '/login?next=%2Flibrary%3Fcollection%3Dfavorites';
+  render(<Header context="library" signInHref={destination} />);
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    destination,
+  );
+  await events.click(screen.getByRole('button', { name: 'Open navigation' }));
+  expect(
+    within(screen.getByRole('dialog')).getByRole('link', { name: 'Sign in' }),
+  ).toHaveAttribute('href', destination);
+});
+it('exposes the authenticated Library in desktop and mobile navigation', async () => {
+  auth.state = { status: 'authenticated', user: accountUser };
+  const user = userEvent.setup();
+  render(<Header context="library" />);
+  expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+  expect(
+    within(screen.getByRole('dialog')).getByRole('link', {
+      name: 'My library',
+    }),
+  ).toHaveAttribute('href', '/library');
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveFocus();
+});
 it('opens an accessible mobile navigation and dismisses it with Escape', async () => {
   const user = userEvent.setup();
   render(<Header />);

@@ -84,13 +84,19 @@ export function useHeaderAccount() {
 }
 type Account = ReturnType<typeof useHeaderAccount>;
 
-export function DesktopAccount({ account }: { account: Account }) {
+export function DesktopAccount({
+  account,
+  signInHref = '/login',
+}: {
+  account: Account;
+  signInHref?: string;
+}) {
   const { state, pending, error, desktopSignInRef, recoveryRef } = account;
   return (
     <div className={styles.desktop}>
       {state.status === 'unauthenticated' ? (
         <Button variant="header" size="icon" asChild>
-          <Link href="/login" aria-label="Sign in" ref={desktopSignInRef}>
+          <Link href={signInHref} aria-label="Sign in" ref={desktopSignInRef}>
             <UserRound aria-hidden="true" />
           </Link>
         </Button>
@@ -191,14 +197,20 @@ export function DesktopAccount({ account }: { account: Account }) {
   );
 }
 
-export function MobileAccount({ account }: { account: Account }) {
+export function MobileAccount({
+  account,
+  signInHref = '/login',
+}: {
+  account: Account;
+  signInHref?: string;
+}) {
   const { state, pending, error, mobileSignInRef } = account;
   return (
     <div className={styles.mobile}>
       {state.status === 'unauthenticated' ? (
         <Dialog.Close asChild>
           <Link
-            href="/login"
+            href={signInHref}
             className={styles.mobileAction}
             ref={mobileSignInRef}
           >

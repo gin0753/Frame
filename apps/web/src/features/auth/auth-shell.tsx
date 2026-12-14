@@ -23,6 +23,7 @@ import { AuthError, authClient } from './client';
 import { GoogleAuthentication } from './google-authentication';
 import { AuthAmbient } from './auth-ambient';
 import { useAuth } from './provider';
+import { libraryReturnDestination } from './return-destination';
 import styles from './auth-shell.module.css';
 const advanced = styles;
 
@@ -171,7 +172,7 @@ export function AuthShell({
   }, []);
   useEffect(() => {
     if (!comparison && authState.status === 'authenticated')
-      router.replace('/');
+      router.replace(libraryReturnDestination(window.location.search));
   }, [authState.status, router, comparison]);
   const onField = (scene: Mode, field: Field, value: string) => {
     setFeedback((previous) => ({
@@ -286,7 +287,10 @@ export function AuthShell({
     }
     startTransition(() => {
       requestMode(scene);
-      router.push(scene === 'register' ? '/register' : '/login');
+      const destination = libraryReturnDestination(window.location.search);
+      const suffix =
+        destination === '/' ? '' : `?next=${encodeURIComponent(destination)}`;
+      router.push(`${scene === 'register' ? '/register' : '/login'}${suffix}`);
     });
   };
   const desktop = useSyncExternalStore(
