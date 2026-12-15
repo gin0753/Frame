@@ -2,6 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('./detail-data', () => ({ readDetail: vi.fn() }));
+vi.mock('./detail-backdrop', () => ({
+  DetailBackdrop: () => <div data-testid="detail-backdrop" />,
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');

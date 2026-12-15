@@ -18,6 +18,7 @@ import { formatRuntime } from '@/features/movies/presentation';
 import { readDetail } from './detail-data';
 import { MembershipActions } from '@/features/library/membership-actions';
 import { DetailLibraryLink } from '@/features/library/detail-library-link';
+import { DetailBackdrop } from './detail-backdrop';
 import styles from './detail.module.css';
 
 type Props = { params: Promise<{ id: string }> };
@@ -124,7 +125,10 @@ export default async function MovieDetailPage({ params }: Props) {
       <main id="main" className={styles.main}>
         <section className={styles.hero} aria-labelledby="film-title">
           <div className={styles.backdrop}>
-            <MovieArtwork artwork={backdrop} sizes="100vw" preload />
+            <DetailBackdrop
+              key={`${m.id}:${backdrop.src}`}
+              artwork={backdrop}
+            />
           </div>
           <div className={styles.shade} />
           <div className={styles.heroContent}>
