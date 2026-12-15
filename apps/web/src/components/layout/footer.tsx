@@ -71,7 +71,10 @@ export function Footer({
           </details>
         )}
       </div>
-      <p className="footer-bottom">© 2026 FRAME</p>
+      <p className="footer-bottom">
+        © 2026 FRAME ·{' '}
+        <a href="/third-party-notices.txt">Third-party notices</a>
+      </p>
     </footer>
   );
 }

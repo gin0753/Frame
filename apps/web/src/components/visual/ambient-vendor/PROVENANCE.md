@@ -1,5 +1,7 @@
 # React Bits ambient candidates
 
+Stage 7.4D.2 production note: Aurora is used by production catalog and account atmospheres. Its 2D `snoise` routine closely resembles the [Ashima Arts / Stefan Gustavson webgl-noise implementation](https://github.com/ashima/webgl-noise/blob/master/src/noise2D.glsl), with differences including the permutation expression. This comparison identifies a material similarity, not a verified direct copying chain. The upstream MIT copyright and license are included in the public `/third-party-notices.txt` alongside the pinned React Bits notice. Other unproven ancestry is not represented as a confirmed third-party infringement.
+
 Upstream author: David Haz / React Bits contributors. These shaders are not authored by FRAME.
 
 Pinned repository: https://github.com/DavidHDev/react-bits/tree/b0422bb475ac9ec1fe1680290970494ceff5d4eb

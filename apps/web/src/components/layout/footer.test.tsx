@@ -28,7 +28,10 @@ it('groups one wordmark and tagline, offers real destinations and keeps a quiet 
       .getAllByRole('link')
       .map((link) => link.getAttribute('href')),
   ).toEqual(['/discover', '/search', '/library']);
-  expect(screen.getByText('\u00a9 2026 FRAME')).toBeVisible();
+  expect(screen.getByText(/\u00a9 2026 FRAME/)).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Third-party notices' }),
+  ).toHaveAttribute('href', '/third-party-notices.txt');
   expect(screen.queryByText('An independent eye on cinema.')).toBeNull();
   expect(screen.queryByText('CURATED WITH INTENTION')).toBeNull();
   rerender(<Footer homeHref="/#discover" />);
