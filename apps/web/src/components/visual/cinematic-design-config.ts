@@ -20,7 +20,7 @@ export type MovieBackdropDistortionConfig = {
 export const approvedMovieBackdropDistortion: Readonly<MovieBackdropDistortionConfig> =
   Object.freeze({
     grid: 32,
-    strength: 0.025,
+    strength: 0.01,
     radius: 0.18,
     recoveryMs: 140,
     response: 'drag',

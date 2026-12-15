@@ -185,7 +185,7 @@ export function DetailBackdrop({ artwork }: { artwork: MovieImage }) {
               imageSrc={`${artwork.src}?frame_webgl=1`}
               grid={config.grid}
               radius={config.radius}
-              strength={0.02}
+              strength={config.strength}
               mode="drag"
               relaxation={Math.exp(
                 Math.log(0.5) / (config.recoveryMs * 0.001 * 60),
