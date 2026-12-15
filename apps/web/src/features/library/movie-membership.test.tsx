@@ -81,6 +81,70 @@ beforeEach(() => {
   });
 });
 
+it('shows one gallery recovery action for failed reads and restores card actions in one batch', async () => {
+  vi.mocked(libraryClient.memberships).mockRejectedValueOnce(
+    new LibraryError('unavailable'),
+  );
+  render(
+    <App>
+      <MovieResultsGrid movies={[movie(), movie(8), movie(9)]} />
+    </App>,
+  );
+  expect(
+    await screen.findByText(
+      'Some collection memberships could not be confirmed.',
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getAllByRole('button', { name: 'Retry memberships' }),
+  ).toHaveLength(1);
+  expect(screen.queryByText('Memberships could not be confirmed.')).toBeNull();
+  const button = screen.getByRole('button', {
+    name: 'Checking Watchlist: Film 7',
+  });
+  expect(button).toBeDisabled();
+  expect(button).not.toHaveAttribute('aria-pressed');
+  expect(screen.getByRole('link', { name: /Explore Film 7/ })).toHaveAttribute(
+    'href',
+    '/movies/7',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Retry memberships' }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Retry memberships' }),
+    ).toBeNull(),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Add to Watchlist: Film 7' }),
+  ).toBeEnabled();
+  expect(libraryClient.memberships).toHaveBeenCalledTimes(2);
+});
+it('keeps one recovery notice when a gallery retry also fails', async () => {
+  vi.mocked(libraryClient.memberships)
+    .mockRejectedValueOnce(new LibraryError('unavailable'))
+    .mockRejectedValueOnce(new LibraryError('unavailable'));
+  render(
+    <App>
+      <MovieResultsGrid movies={[movie(), movie(8)]} />
+    </App>,
+  );
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Retry memberships' }),
+  );
+  await waitFor(() =>
+    expect(libraryClient.memberships).toHaveBeenCalledTimes(2),
+  );
+  expect(
+    screen.getAllByText('Some collection memberships could not be confirmed.'),
+  ).toHaveLength(1);
+  expect(
+    screen.getByRole('button', { name: 'Retry memberships' }),
+  ).toBeEnabled();
+  expect(screen.queryByText('Memberships could not be confirmed.')).toBeNull();
+});
+
 it('batches and deduplicates IDs across real result cards and duplicate surfaces, reusing fresh cache on navigation', async () => {
   const view = render(
     <App>
@@ -148,6 +212,24 @@ it('keeps unknown values unresolved, then shares optimistic and confirmed update
   expect(
     screen.getByRole('button', { name: 'Remove from Watchlist: Film 7' }),
   ).toBeDisabled();
+  const pendingCard = screen.getByRole('button', {
+    name: 'Remove from Watchlist: Film 7',
+  });
+  const pendingDetail = screen.getByRole('button', {
+    name: 'Remove from Watchlist: Detail',
+  });
+  expect(
+    pendingCard.querySelector('.lucide-loader-circle'),
+  ).toBeInTheDocument();
+  expect(
+    pendingDetail.querySelector('.lucide-loader-circle'),
+  ).toBeInTheDocument();
+  expect(
+    within(pendingDetail.parentElement!.parentElement!).getByRole('status'),
+  ).toHaveClass('sr-only');
+  expect(
+    within(pendingCard.closest('[data-membership]')!).getByRole('status'),
+  ).toHaveClass('sr-only');
   await act(async () => {
     member.inWatchlist = true;
     save({ ...member });

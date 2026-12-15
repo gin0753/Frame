@@ -27,16 +27,28 @@
   background: #141416ed;
   color: #f2e9e1;
   box-shadow: 0 3px 12px #0003;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
 }
 .buttons button[aria-pressed='true'] {
   color: #efc29a;
   border-color: #d7a579b0;
   background: #352b24f2;
 }
-.buttons button[aria-pressed='true'][data-collection='watchlist'] svg,
-.buttons button[aria-pressed='true'][data-collection='favorites'] svg,
-.overlayButtons button[aria-pressed='true'][data-collection='watchlist'] svg,
-.overlayButtons button[aria-pressed='true'][data-collection='favorites'] svg {
+.buttons
+  button[aria-pressed='true'][data-collection='watchlist']
+  svg:not(.spinner),
+.buttons
+  button[aria-pressed='true'][data-collection='favorites']
+  svg:not(.spinner),
+.overlayButtons
+  button[aria-pressed='true'][data-collection='watchlist']
+  svg:not(.spinner),
+.overlayButtons
+  button[aria-pressed='true'][data-collection='favorites']
+  svg:not(.spinner) {
   fill: currentColor;
 }
 .overlayButtons {
@@ -126,12 +138,25 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.compact[data-membership='pending'] .feedback > [role='status'] {
-  position: static;
-  width: auto;
-  height: auto;
-  padding: 0.25rem 0.5rem;
-  clip-path: none;
+.buttons button .spinner,
+.overlayButtons button .spinner {
+  color: #efc29a;
+  fill: none;
+  animation: membership-spin 0.8s linear infinite;
+}
+@keyframes membership-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .buttons button {
+    transition: none;
+  }
+  .buttons button .spinner,
+  .overlayButtons button .spinner {
+    animation: none;
+  }
 }
 .compact[data-membership='loading'] .buttons button::before,
 .compact[data-membership='unknown'] .buttons button::before {

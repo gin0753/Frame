@@ -1,4 +1,7 @@
 // Membership UI is covered with the real providers in movie-membership.test.tsx.
+vi.mock('@/features/library/gallery-memberships', () => ({
+  GalleryMemberships: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('@/features/library/membership-actions', () => ({
   MembershipActions: () => null,
 }));

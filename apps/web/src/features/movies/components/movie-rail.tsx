@@ -1,6 +1,7 @@
 import { Carousel } from '@/components/ui/carousel';
 import type { MoviePreview } from '../model';
 import { MovieCard } from './movie-card';
+import { GalleryMemberships } from '@/features/library/gallery-memberships';
 export function MovieRail({
   id,
   title,
@@ -32,23 +33,29 @@ export function MovieRail({
       aria-labelledby={`${id}-heading`}
     >
       {movies.length ? (
-        <Carousel label={title} variant={variant} heading={heading}>
-          {movies.map((movie, index) => (
-            <div
-              className="rail-slide"
-              key={movie.id}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${index + 1} of ${movies.length}`}
-            >
-              <MovieCard
-                movie={movie}
-                variant={variant}
-                recognition={recognition}
-              />
-            </div>
-          ))}
-        </Carousel>
+        <GalleryMemberships
+          ids={movies.flatMap((movie) =>
+            movie.tmdbMovieId ? [movie.tmdbMovieId] : [],
+          )}
+        >
+          <Carousel label={title} variant={variant} heading={heading}>
+            {movies.map((movie, index) => (
+              <div
+                className="rail-slide"
+                key={movie.id}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${index + 1} of ${movies.length}`}
+              >
+                <MovieCard
+                  movie={movie}
+                  variant={variant}
+                  recognition={recognition}
+                />
+              </div>
+            ))}
+          </Carousel>
+        </GalleryMemberships>
       ) : (
         <>
           {heading}

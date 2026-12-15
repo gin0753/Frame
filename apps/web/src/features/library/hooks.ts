@@ -34,6 +34,8 @@ export type MembershipState = {
   status: 'unknown' | 'loading' | 'confirmed' | 'pending' | 'error';
   value?: Membership;
   error?: LibraryError;
+  readError?: LibraryError;
+  pendingFields?: (keyof LibraryPatch)[];
 };
 function useDependencies(): LibraryDependencies {
   const { scope, invalidate } = useAuth();
@@ -102,6 +104,15 @@ export function useLibraryMemberships(ids: number[]) {
           )
         : undefined,
       error: available ? error : undefined,
+      readError:
+        available && query.error instanceof LibraryError
+          ? query.error
+          : undefined,
+      pendingFields: available
+        ? pending.flatMap(
+            ({ intent }) => Object.keys(intent.patch) as (keyof LibraryPatch)[],
+          )
+        : [],
     };
   });
   return {
@@ -109,6 +120,16 @@ export function useLibraryMemberships(ids: number[]) {
     locked,
     items,
     mutate: (id: number, patch: LibraryPatch) => executePatch(deps, id, patch),
+    retryReads: async () => {
+      if (!isCurrent(deps)) throw new LibraryError('unauthenticated');
+      await Promise.all(
+        queries
+          .filter((query) => query.isError)
+          .map((query) =>
+            query.refetch({ throwOnError: true, cancelRefetch: false }),
+          ),
+      );
+    },
     retry: async () => {
       if (!isCurrent(deps)) throw new LibraryError('unauthenticated');
       for (const id of unique)

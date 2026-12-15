@@ -5,6 +5,7 @@ import type { MoviePreview } from '../model';
 import { moviesByGenre } from '../presentation';
 import { MovieCard } from './movie-card';
 import { cn } from '@/lib/utils';
+import { GalleryMemberships } from '@/features/library/gallery-memberships';
 
 export function GenreBrowser({
   movies,
@@ -92,24 +93,32 @@ export function GenreBrowser({
           View selected films{' '}
           <ChevronDown className="size-4" aria-hidden="true" />
         </summary>
-        <div
-          id="genre-results"
-          ref={resultsViewport}
-          className="genre-results"
-          role="region"
-          aria-label="Genre film results"
-          tabIndex={filtered.length ? 0 : undefined}
-        >
-          {filtered.length ? (
-            filtered.map((movie) => <MovieCard key={movie.id} movie={movie} />)
-          ) : (
-            <p className="rail-empty">
-              {movies.length === 0
-                ? 'No film previews are available yet.'
-                : 'No films in this genre yet. Try another genre.'}
-            </p>
+        <GalleryMemberships
+          ids={filtered.flatMap((movie) =>
+            movie.tmdbMovieId ? [movie.tmdbMovieId] : [],
           )}
-        </div>
+        >
+          <div
+            id="genre-results"
+            ref={resultsViewport}
+            className="genre-results"
+            role="region"
+            aria-label="Genre film results"
+            tabIndex={filtered.length ? 0 : undefined}
+          >
+            {filtered.length ? (
+              filtered.map((movie) => (
+                <MovieCard key={movie.id} movie={movie} />
+              ))
+            ) : (
+              <p className="rail-empty">
+                {movies.length === 0
+                  ? 'No film previews are available yet.'
+                  : 'No films in this genre yet. Try another genre.'}
+              </p>
+            )}
+          </div>
+        </GalleryMemberships>
       </details>
     </section>
   );

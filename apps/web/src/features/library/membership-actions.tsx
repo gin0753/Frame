@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Check,
   CircleCheck,
+  LoaderCircle,
 } from 'lucide-react';
 import type { LibraryPatch } from '@frame/contracts';
 import { useAuth } from '../auth/provider';
@@ -20,6 +21,7 @@ import { useLibraryMembership } from './hooks';
 import { collectionLabels, type Collection } from './navigation';
 import { ViewingDateDialog, formatViewingDate } from './viewing-date-dialog';
 import styles from './personal-library.module.css';
+import { useGalleryMembershipBoundary } from './gallery-memberships';
 
 const fields = {
   watchlist: 'inWatchlist',
@@ -54,6 +56,7 @@ function Actions({
   focusFallbackId,
 }: Props) {
   const membership = useLibraryMembership(movieId);
+  const galleryBoundary = useGalleryMembershipBoundary();
   const { state, revalidate } = useAuth();
   const anonymous = state.status === 'unauthenticated';
   const unavailable = state.status === 'unavailable';
@@ -67,9 +70,16 @@ function Actions({
   const guidanceTrigger = useRef<HTMLElement | null>(null);
   const value = membership.value;
   const pending = membership.status === 'pending';
+  const pendingField = (field: keyof LibraryPatch) =>
+    pending && membership.pendingFields?.includes(field);
+  const morePending =
+    pending &&
+    !pendingField(fields[primary]) &&
+    membership.pendingFields?.some((field) => field !== 'viewedOn');
   const disabled =
     pending ||
     membership.locked ||
+    !!membership.readError ||
     (!anonymous && !unavailable && (!membership.available || !value));
   const Icon =
     primary === 'watched' && value?.isWatched ? CircleCheck : icons[primary];
@@ -137,7 +147,11 @@ function Actions({
             attempt({ [fields[primary]]: !value?.[fields[primary]] })
           }
         >
-          <Icon size={17} aria-hidden="true" />
+          {pendingField(fields[primary]) && presentation !== 'gallery' ? (
+            <LoaderCircle className={ui.spinner} size={17} aria-hidden="true" />
+          ) : (
+            <Icon size={17} aria-hidden="true" />
+          )}
           {presentation === 'detail' && <span>Watchlist</span>}
         </button>
         {presentation === 'detail' &&
@@ -157,7 +171,15 @@ function Actions({
                   })
                 }
               >
-                <DirectIcon size={17} aria-hidden="true" />
+                {pendingField(fields[collection]) ? (
+                  <LoaderCircle
+                    className={ui.spinner}
+                    size={17}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <DirectIcon size={17} aria-hidden="true" />
+                )}
                 <span>
                   {collection === 'favorites' ? 'Favorite' : 'Watched'}
                 </span>
@@ -194,7 +216,15 @@ function Actions({
                 }}
                 aria-label={`More collection actions: ${title}`}
               >
-                <MoreHorizontal size={18} aria-hidden="true" />
+                {morePending && presentation === 'compact' ? (
+                  <LoaderCircle
+                    className={ui.spinner}
+                    size={18}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <MoreHorizontal size={18} aria-hidden="true" />
+                )}
               </button>
             </Menu.Trigger>
             <Menu.Portal>
@@ -267,10 +297,17 @@ function Actions({
                 : 'Add viewing date'}
             </button>
           )}
-        <span role="status" className={pending ? styles.saving : 'sr-only'}>
+        <span
+          role="status"
+          className={
+            pending && presentation === 'gallery' ? styles.saving : 'sr-only'
+          }
+        >
           {pending ? 'Saving…' : message}
         </span>
-        {(membership.error || message.startsWith('Your change')) && (
+        {((membership.error &&
+          (!galleryBoundary || membership.error !== membership.readError)) ||
+          message.startsWith('Your change')) && (
           <div role="alert" className={styles.itemError}>
             <p>
               {message.startsWith('Your change')
