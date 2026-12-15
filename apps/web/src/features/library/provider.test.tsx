@@ -142,6 +142,25 @@ it('keeps authentication initialization private and shares normalized optimistic
   );
 });
 
+it('hides private membership during an unverified outage and reloads it after recovery', async () => {
+  mount();
+  await waitFor(() => expect(single.status).toBe('confirmed'));
+  const old = single;
+  vi.mocked(authClient.me).mockRejectedValueOnce(new AuthError('unavailable'));
+  await act(async () => auth.revalidate());
+  expect(auth.state.status).toBe('unavailable');
+  expect(auth.scope.userId).toBeNull();
+  expect(single.value).toBeUndefined();
+  expect(single.available).toBe(false);
+  await expect(old.mutate({ isFavorite: true })).rejects.toMatchObject({
+    kind: 'unauthenticated',
+  });
+  expect(libraryClient.patch).not.toHaveBeenCalled();
+  await act(async () => auth.revalidate());
+  await waitFor(() => expect(single.status).toBe('confirmed'));
+  expect(auth.scope.userId).toBe(user.id);
+});
+
 it('retires queued intents synchronously on switching accounts and rejects stale consumer callbacks', async () => {
   mount();
   await waitFor(() => expect(single.status).toBe('confirmed'));

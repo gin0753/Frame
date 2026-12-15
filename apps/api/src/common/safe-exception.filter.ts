@@ -13,6 +13,7 @@ import {
   MovieNotFoundException,
 } from './catalog-unavailable.exception';
 import { PasswordChangeException } from '../auth/password-change.exception';
+import { AuthUnavailableException } from '../auth/auth-unavailable.exception';
 import {
   EmailActionException,
   EmailVerificationRequiredException,
@@ -35,6 +36,17 @@ export class SafeExceptionFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const body = safeError(error);
     const requestId = `req_${randomUUID()}`;
+    if (error instanceof AuthUnavailableException) {
+      console.warn(
+        JSON.stringify({
+          event: 'auth_unavailable_request',
+          requestId,
+          operation: error.operation,
+          reason: error.reason,
+          ...(error.databaseCode ? { code: error.databaseCode } : {}),
+        }),
+      );
+    }
     const request = host.switchToHttp().getRequest<Request>();
     // Express accepts case and trailing-slash aliases; use the registered route.
     const path =

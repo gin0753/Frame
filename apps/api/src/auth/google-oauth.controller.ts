@@ -17,6 +17,7 @@ import { OAuthTransactionService } from './oauth-transaction.service';
 import { sessionCookie } from './session.guard';
 import { setSessionCookie } from './session-cookie';
 import { googleOAuthAvailabilitySchema } from '@frame/contracts';
+import { randomUUID } from 'node:crypto';
 
 @Controller('auth/google')
 export class GoogleOAuthController {
@@ -154,6 +155,19 @@ export class GoogleOAuthController {
         sessionCookie(request, this.transactions.cookieName),
       );
     } catch (failure) {
+      const requestId = `req_${randomUUID()}`;
+      response.set('X-Request-Id', requestId);
+      console.warn(
+        JSON.stringify({
+          event: 'oauth_transaction_failure',
+          requestId,
+          operation: 'callback_consume',
+          reason:
+            failure instanceof UnauthorizedException
+              ? 'invalid_or_expired'
+              : 'unavailable',
+        }),
+      );
       return this.fail(
         response,
         'login',

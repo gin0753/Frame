@@ -23,6 +23,7 @@ import { PasswordChangeException } from './password-change.exception';
 import { Prisma } from '../generated/prisma/client';
 
 import { EmailVerificationRequiredException } from './email-action.exception';
+import { AuthUnavailableException } from './auth-unavailable.exception';
 const options = {
   type: argon2.argon2id,
   memoryCost: 19456,
@@ -87,7 +88,7 @@ export class AuthService {
         ...(code ? { code } : {}),
       }),
     );
-    return new ServiceUnavailableException();
+    return new AuthUnavailableException(operation, reason, code);
   }
   private async password<T>(
     work: () => Promise<T>,

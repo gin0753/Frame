@@ -183,6 +183,42 @@ it('starts loading, distinguishes 401 from outage, and revalidates on focus', as
   expect(await screen.findByText('unavailable')).toBeInTheDocument();
   expect(authClient.me).toHaveBeenCalledTimes(2);
 });
+it.each(['503', 'network failure'])(
+  'keeps last verified identity unverified after %s, then restores the scope',
+  async () => {
+    vi.mocked(authClient.me)
+      .mockResolvedValueOnce({ user })
+      .mockRejectedValueOnce(new AuthError('unavailable'))
+      .mockResolvedValueOnce({ user });
+    function Snapshot() {
+      const { state, scope } = useAuth();
+      return <output>{JSON.stringify({ state, scope })}</output>;
+    }
+    render(
+      <AuthProvider>
+        <Snapshot />
+      </AuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/"status":"authenticated"/)).toBeInTheDocument(),
+    );
+    act(() => window.dispatchEvent(new Event('focus')));
+    await waitFor(() =>
+      expect(screen.getByText(/"status":"unavailable"/)).toHaveTextContent(
+        'lastVerifiedUser',
+      ),
+    );
+    expect(screen.getByText(/"status":"unavailable"/)).toHaveTextContent(
+      '"userId":null',
+    );
+    act(() => window.dispatchEvent(new Event('focus')));
+    await waitFor(() =>
+      expect(screen.getByText(/"status":"authenticated"/)).toHaveTextContent(
+        user.id,
+      ),
+    );
+  },
+);
 it('updates on login and registration, retains state on failed logout, then logs out', async () => {
   vi.mocked(authClient.me).mockRejectedValue(new AuthError('unauthenticated'));
   vi.mocked(authClient.login).mockResolvedValue({ user });

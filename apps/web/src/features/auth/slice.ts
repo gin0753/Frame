@@ -4,7 +4,7 @@ import type { AuthResponse } from '@frame/contracts';
 export type AuthState =
   | { status: 'loading' }
   | { status: 'unauthenticated' }
-  | { status: 'unavailable' }
+  | { status: 'unavailable'; lastVerifiedUser?: AuthResponse['user'] }
   | { status: 'authenticated'; user: AuthResponse['user'] };
 export type AuthScope = { userId: string | null; generation: number };
 type AuthSliceState = { current: AuthState; scope: AuthScope };
@@ -17,7 +17,20 @@ const slice = createSlice({
   initialState,
   reducers: {
     authPublished(state, action: PayloadAction<AuthState>) {
-      state.current = action.payload;
+      const previous = state.current;
+      const lastVerifiedUser =
+        action.payload.status === 'unavailable'
+          ? previous.status === 'authenticated' &&
+            state.scope.userId === previous.user.id
+            ? previous.user
+            : previous.status === 'unavailable'
+              ? previous.lastVerifiedUser
+              : undefined
+          : undefined;
+      state.current =
+        action.payload.status === 'unavailable' && lastVerifiedUser
+          ? { status: 'unavailable', lastVerifiedUser }
+          : action.payload;
       const userId =
         action.payload.status === 'authenticated'
           ? action.payload.user.id
@@ -28,6 +41,8 @@ const slice = createSlice({
     },
     authRetired(state) {
       state.scope = { userId: null, generation: state.scope.generation + 1 };
+      if (state.current.status === 'unavailable')
+        state.current = { status: 'unavailable' };
     },
     authResumed(state) {
       if (state.current.status === 'authenticated' && !state.scope.userId)

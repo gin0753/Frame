@@ -50,6 +50,19 @@ it('exposes the authenticated Library in desktop and mobile navigation', async (
   await user.keyboard('{Escape}');
   expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveFocus();
 });
+it('shows recovery and Library navigation for an unverified last account without exposing its account menu', async () => {
+  auth.state = { status: 'unavailable', lastVerifiedUser: accountUser };
+  render(<Header />);
+  expect(screen.getByRole('link', { name: 'My library' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Open account menu' }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Retry account connection' }),
+  );
+  expect(auth.revalidate).toHaveBeenCalledTimes(1);
+});
 it('opens an accessible mobile navigation and dismisses it with Escape', async () => {
   const user = userEvent.setup();
   render(<Header />);

@@ -184,7 +184,15 @@ export function DesktopAccount({
             }
             onClick={() => void account.retry()}
           >
-            <UserRound aria-hidden="true" />
+            {state.status === 'unavailable' && state.lastVerifiedUser ? (
+              <Avatar
+                name={state.lastVerifiedUser.displayName}
+                avatarUrl={state.lastVerifiedUser.avatarUrl}
+                small
+              />
+            ) : (
+              <UserRound aria-hidden="true" />
+            )}
           </Button>
           {state.status === 'unavailable' && (
             <span className="sr-only" role="status">
@@ -265,6 +273,11 @@ export function MobileAccount({
         </p>
       ) : (
         <>
+          {state.lastVerifiedUser && (
+            <p className={styles.feedback}>
+              Last verified account: {state.lastVerifiedUser.displayName}
+            </p>
+          )}
           <p className={styles.feedback} role="status">
             Account connection unavailable.
           </p>

@@ -24,7 +24,8 @@ export function Header({
   const accountSignInHref =
     signInHref ?? (context === 'library' ? '/login?next=%2Flibrary' : '/login');
   const navigationLinks =
-    account.state.status === 'authenticated'
+    account.state.status === 'authenticated' ||
+    (account.state.status === 'unavailable' && account.state.lastVerifiedUser)
       ? [...links, { href: '/library', label: 'My library' }]
       : links;
   const current = (href: string) =>
