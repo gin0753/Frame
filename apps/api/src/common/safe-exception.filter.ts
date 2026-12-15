@@ -47,6 +47,21 @@ export class SafeExceptionFilter implements ExceptionFilter {
         }),
       );
     }
+    if (
+      error instanceof CatalogUnavailableException &&
+      error.reason &&
+      error.reason !== 'cancelled' &&
+      error.reason !== 'coordination_cancelled'
+    ) {
+      console.warn(
+        JSON.stringify({
+          event: 'catalog_unavailable_request',
+          requestId,
+          status: body.statusCode,
+          reason: error.reason,
+        }),
+      );
+    }
     const request = host.switchToHttp().getRequest<Request>();
     // Express accepts case and trailing-slash aliases; use the registered route.
     const path =

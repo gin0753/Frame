@@ -108,12 +108,12 @@ export class LibraryCollectionService {
     }
     const candidates = await this.library.candidates(userId, query.collection);
     if (candidates.length > MAX_CANDIDATES)
-      throw new CatalogUnavailableException(503);
+      throw new CatalogUnavailableException(503, 'candidate_limit');
     const metadata = await this.enrich(
       candidates.map((entry) => entry.tmdbMovieId),
     );
     if (metadata.some((item) => item.catalogStatus === 'unavailable'))
-      throw new CatalogUnavailableException(503);
+      throw new CatalogUnavailableException(503, 'metadata_unavailable');
     const needle = query.q?.toLowerCase();
     const entries = candidates
       .map((entry, index) => ({ entry, ...metadata[index] }))

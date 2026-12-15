@@ -138,10 +138,12 @@ test('global queries reject outages and budget overflow; removed movies sort las
   };
   await assert.rejects(service.collection('owner', query({ sort: 'title' })), {
     status: 503,
+    reason: 'metadata_unavailable',
   });
   candidates = Array.from({ length: 101 }, (_, i) => entry(i + 1));
   await assert.rejects(service.collection('owner', query({ sort: 'title' })), {
     status: 503,
+    reason: 'candidate_limit',
   });
 });
 

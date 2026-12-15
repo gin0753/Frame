@@ -79,10 +79,21 @@ export class CatalogService {
     } catch (error) {
       this.#metrics.failed++;
       if (timedOut || callerSignal?.aborted)
-        throw new CatalogUnavailableException(503);
-      if (error instanceof ZodError) throw new CatalogUnavailableException(502);
-      if (error instanceof CatalogCoordinationError)
-        throw new CatalogUnavailableException(503);
+        throw new CatalogUnavailableException(
+          503,
+          timedOut ? 'deadline' : 'cancelled',
+        );
+      if (error instanceof ZodError)
+        throw new CatalogUnavailableException(502, 'invalid_response');
+      if (error instanceof CatalogCoordinationError) {
+        const reasons = {
+          CAPACITY: 'coordination_capacity',
+          TIMEOUT: 'coordination_timeout',
+          CANCELLED: 'coordination_cancelled',
+          SHUTDOWN: 'coordination_shutdown',
+        } as const;
+        throw new CatalogUnavailableException(503, reasons[error.category]);
+      }
       if (!(error instanceof TmdbError)) throw error;
       const status =
         error.category === 'INVALID_REQUEST'
@@ -97,8 +108,20 @@ export class CatalogService {
                 ].includes(error.category)
               ? 503
               : 502;
-      if (status === 502 || status === 503)
-        throw new CatalogUnavailableException(status);
+      if (status === 502 || status === 503) {
+        const reasons = {
+          CONFIGURATION: 'provider_configuration',
+          AUTHENTICATION: 'provider_authentication',
+          TIMEOUT: 'provider_timeout',
+          CANCELLED: 'provider_cancelled',
+          NETWORK: 'provider_network',
+          UPSTREAM: 'provider_upstream',
+          NOT_FOUND: 'provider_not_found',
+          UNEXPECTED_RESPONSE: 'provider_unexpected_response',
+        } as const;
+        const category = error.category as keyof typeof reasons;
+        throw new CatalogUnavailableException(status, reasons[category]);
+      }
       throw new HttpException('Catalog unavailable', status);
     } finally {
       clearTimeout(timer);
