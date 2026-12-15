@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
@@ -29,6 +29,9 @@ const fields = {
   watched: 'isWatched',
 } as const;
 const icons = { watchlist: Bookmark, favorites: Heart, watched: Eye };
+const subscribeHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 type Props = {
   movieId: number;
   title: string;
@@ -55,11 +58,18 @@ function Actions({
   presentation = 'gallery',
   focusFallbackId,
 }: Props) {
+  // Streamed cards can hydrate after the account check has already settled.
+  // Match the server's unknown state for hydration, then publish live state.
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    clientSnapshot,
+    serverSnapshot,
+  );
   const membership = useLibraryMembership(movieId);
   const galleryBoundary = useGalleryMembershipBoundary();
   const { state, revalidate } = useAuth();
-  const anonymous = state.status === 'unauthenticated';
-  const unavailable = state.status === 'unavailable';
+  const anonymous = hydrated && state.status === 'unauthenticated';
+  const unavailable = hydrated && state.status === 'unavailable';
   const [guidance, setGuidance] = useState(false);
   const primaryButton = useRef<HTMLButtonElement>(null);
   const dateButton = useRef<HTMLButtonElement>(null);
@@ -68,8 +78,8 @@ function Actions({
   const [message, setMessage] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   const guidanceTrigger = useRef<HTMLElement | null>(null);
-  const value = membership.value;
-  const pending = membership.status === 'pending';
+  const value = hydrated ? membership.value : undefined;
+  const pending = hydrated && membership.status === 'pending';
   const pendingField = (field: keyof LibraryPatch) =>
     pending && membership.pendingFields?.includes(field);
   const morePending =
@@ -77,6 +87,7 @@ function Actions({
     !pendingField(fields[primary]) &&
     membership.pendingFields?.some((field) => field !== 'viewedOn');
   const disabled =
+    !hydrated ||
     pending ||
     membership.locked ||
     !!membership.readError ||
@@ -124,7 +135,7 @@ function Actions({
   return (
     <div
       className={presentation === 'gallery' ? undefined : ui[presentation]}
-      data-membership={membership.status}
+      data-membership={hydrated ? membership.status : 'unknown'}
     >
       <div
         className={
@@ -305,7 +316,8 @@ function Actions({
         >
           {pending ? 'Saving…' : message}
         </span>
-        {((membership.error &&
+        {((hydrated &&
+          membership.error &&
           (!galleryBoundary || membership.error !== membership.readError)) ||
           message.startsWith('Your change')) && (
           <div role="alert" className={styles.itemError}>
