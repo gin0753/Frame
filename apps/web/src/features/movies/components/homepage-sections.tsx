@@ -4,6 +4,7 @@ import { GenreBrowser } from './genre-browser';
 import type { HomepageData } from '../data/homepage';
 import { UnavailableHeroAmbient } from './unavailable-hero-ambient';
 import styles from './homepage-unavailable.module.css';
+import { CatalogRetry } from './catalog-retry';
 
 /** Static skeletons avoid motion and interactive loading controls. */
 export function SectionState({
@@ -13,6 +14,7 @@ export function SectionState({
   hero = false,
   message,
   unavailable = false,
+  retry = false,
 }: {
   id: string;
   title: string;
@@ -20,6 +22,7 @@ export function SectionState({
   hero?: boolean;
   message?: string;
   unavailable?: boolean;
+  retry?: boolean;
 }) {
   return (
     <section
@@ -45,6 +48,7 @@ export function SectionState({
                 'This film selection is temporarily unavailable. Explore the other collections below.')}
           </p>
         )}
+        {retry && <CatalogRetry action="/" values={{}} />}
         {loading && hero && (
           <div className="hero-placeholder" aria-hidden="true">
             <div className="skeleton skeleton-title" />
@@ -58,6 +62,7 @@ export function SectionState({
         <div className={styles.collectionState}>
           <span className={styles.marker} aria-hidden="true" />
           <p>This collection is temporarily unavailable.</p>
+          <CatalogRetry action="/" values={{}} />
         </div>
       )}
       {loading && !hero && (
@@ -101,18 +106,21 @@ export async function HomepageHero({ data }: { data: HomepageData }) {
     return (
       <section
         id="discover"
-        className="cinema-hero"
+        className={`cinema-hero ${styles.refinedHero}`}
         aria-labelledby="discover-state-heading"
       >
         <UnavailableHeroAmbient />
         <div className={styles.shade} aria-hidden="true" />
         <div className="hero-content container-shell">
           <p className="hero-kicker">THE FRAME EDIT</p>
-          <h1 id="discover-state-heading">A moment between stories.</h1>
+          <h1 id="discover-state-heading">
+            A moment <em>between stories.</em>
+          </h1>
           <p className="hero-overview">
             The featured film is temporarily unavailable. Please check back
             soon.
           </p>
+          <CatalogRetry action="/" values={{}} />
         </div>
       </section>
     );
@@ -166,6 +174,7 @@ export async function HomepageGenres({ data }: { data: HomepageData }) {
         id="genres"
         title="Browse by Genre"
         message="Genre browsing is temporarily unavailable. Explore the other collections above."
+        retry
       />
     );
   return (

@@ -8,8 +8,40 @@
 .ambient {
   z-index: -2;
   background:
-    radial-gradient(ellipse at 75% 40%, #26304a, transparent 55%),
-    linear-gradient(135deg, #10141f, #171824 65%, #101113);
+    radial-gradient(ellipse at 75% 40%, #37283e, transparent 65%),
+    linear-gradient(135deg, #14121c, #21182c 65%, #101113);
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  filter: saturate(0.75);
+}
+.layer > * {
+  width: 100%;
+  height: 100%;
+}
+.refinedHero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(0deg, var(--canvas), #10111300 38%);
+}
+.refinedHero h1 {
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+.refinedHero h1 em {
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: #d0b6d2;
+}
+.refinedHero form {
+  margin-top: 1.25rem;
+}
+.collectionState form {
+  margin-left: auto;
 }
 
 .shade {

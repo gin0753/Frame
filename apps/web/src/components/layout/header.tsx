@@ -11,7 +11,6 @@ import {
 const links = [
   { href: '/discover', label: 'Discover' },
   { href: '#films', label: 'Films' },
-  { href: '#collections', label: 'Collections' },
 ];
 
 export function Header({

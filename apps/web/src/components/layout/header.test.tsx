@@ -64,7 +64,7 @@ it('opens an accessible mobile navigation and dismisses it with Escape', async (
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
 });
-it.each(['Films', 'Collections'])(
+it.each(['Films'])(
   'closes the mobile menu and restores focus after choosing %s',
   async (section) => {
     const user = userEvent.setup();
@@ -80,6 +80,22 @@ it.each(['Films', 'Collections'])(
     expect(trigger).toHaveFocus();
   },
 );
+it('omits Collections from both navigation menus', async () => {
+  render(<Header />);
+  expect(
+    within(
+      screen.getByRole('navigation', { name: 'Main navigation' }),
+    ).queryByRole('link', { name: 'Collections' }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open navigation' }),
+  );
+  expect(
+    within(
+      screen.getByRole('navigation', { name: 'Mobile navigation' }),
+    ).queryByRole('link', { name: 'Collections' }),
+  ).toBeNull();
+});
 it('enables Search and client-side Sign in without visible SOON labels', () => {
   render(<Header />);
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
