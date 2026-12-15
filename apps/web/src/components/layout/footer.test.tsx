@@ -27,7 +27,7 @@ it('groups one wordmark and tagline, offers real destinations and keeps a quiet 
     within(nav)
       .getAllByRole('link')
       .map((link) => link.getAttribute('href')),
-  ).toEqual(['/discover', '/search']);
+  ).toEqual(['/discover', '/search', '/library']);
   expect(screen.getByText('\u00a9 2026 FRAME')).toBeVisible();
   expect(screen.queryByText('An independent eye on cinema.')).toBeNull();
   expect(screen.queryByText('CURATED WITH INTENTION')).toBeNull();
