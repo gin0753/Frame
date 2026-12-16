@@ -13,6 +13,7 @@ import { LibraryCollectionService } from './library-collection.service';
 @Module({
   imports: [AuthModule, DatabaseModule, CatalogModule],
   controllers: [LibraryController],
+  exports: [LibraryCollectionService],
   providers: [
     LibraryService,
     LibraryIdentityGuard,

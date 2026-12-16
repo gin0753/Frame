@@ -16,6 +16,7 @@ const {
   emailContracts,
   userContracts,
   libraryContracts,
+  journalContracts,
   googleOAuthContracts,
   googleOAuthSourceSchema,
 } = require('@frame/contracts');
@@ -96,11 +97,11 @@ function generateOpenApi() {
         contract === catalogContracts.discover
           ? 'Genre/year/sort discovery, en-US, adult/video excluded. Empty optional controls mean unset. Genre membership requires the current dictionary; lookup failure is availability. Years 1800-2100; From <= To is runtime validated. popular maps to popularity.desc; newest to primary_release_date.desc including upcoming; rated to vote_average.desc with vote_count.gte=100 only. Pages 1-500; pageSize 20; totals capped to 500 pages/10000 results, not exhaustive catalogue size. Duplicate/unknown parameters rejected.'
           : contract === catalogContracts.search
-            ? 'Title search, en-US, adult results excluded. Query is trimmed, 1–200 characters. Duplicate/unknown parameters are rejected. Pages 1-500; pageSize 20; totals capped to 500 pages/10000 results, not exhaustive catalogue size.'
+            ? 'Title search, en-US, adult results excluded. Query is trimmed, 1â€“200 characters. Duplicate/unknown parameters are rejected. Pages 1-500; pageSize 20; totals capped to 500 pages/10000 results, not exhaustive catalogue size.'
             : contract === catalogContracts.trending
               ? 'Weekly by default. Only page 1 is accepted provisionally; multi-page support is UNVERIFIED. Totals are provider-reported and do not imply additional pages are requestable.'
               : contract === catalogContracts.popular
-                ? 'Pages 1–500; totals capped to 500 pages / 10000 results.'
+                ? 'Pages 1â€“500; totals capped to 500 pages / 10000 results.'
                 : undefined,
       request: {
         query: contract.query,
@@ -150,7 +151,7 @@ function generateOpenApi() {
       security: [{ SessionCookie: [] }],
       description:
         contract === libraryContracts.remove
-          ? 'Production disabled under the same Library isolation and expected-account gates. Exact Origin, JSON and X-Frame-Client required. Atomically remove one independent collection membership for 1–100 selected movie IDs, or clear that entire collection across every page without filters or catalog resolution. Whole clearing has no catalog candidate limit. Removing Watched also clears viewing dates; other collection flags and dates are preserved. Returns the number of memberships actually removed. All-false records remain, matching PATCH. Concurrent single and bulk writes serialize per owner. No automatic retry.'
+          ? 'Production disabled under the same Library isolation and expected-account gates. Exact Origin, JSON and X-Frame-Client required. Atomically remove one independent collection membership for 1â€“100 selected movie IDs, or clear that entire collection across every page without filters or catalog resolution. Whole clearing has no catalog candidate limit. Removing Watched also clears viewing dates; other collection flags and dates are preserved. Returns the number of memberships actually removed. All-false records remain, matching PATCH. Concurrent single and bulk writes serialize per owner. No automatic retry.'
           : 'Production disabled pending historical ownership review. Local access requires an isolated test database or a freshly initialized and attested development schema. Ordinary browsing enriches only the page. Explicit title or genre filters and title or release sorting resolve at most 100 owned candidates globally; unavailable metadata or a larger collection returns 503 without partial totals. Confirmed removed movies are excluded by metadata filters and sorted last; dates sort descending, titles case-insensitively ascending, missing values last, ties by entry ID descending. Viewed sort is available for watched. Metadata uses at most four concurrent catalog calls and a 2.2 second budget. PATCH requires exact Origin, JSON and X-Frame-Client; memberships are independent and viewing dates cannot be future UTC dates.',
       request: {
         headers: contract.headers,
@@ -173,6 +174,42 @@ function generateOpenApi() {
         },
         ...Object.fromEntries(
           [400, 401, 403, 429, 500, 503].map((status) => [
+            status,
+            { ...errorResponse('Sanitized error.'), headers: privateHeaders },
+          ]),
+        ),
+      },
+    });
+  }
+  for (const contract of Object.values(journalContracts)) {
+    registry.registerPath({
+      method: contract.method,
+      path: contract.path,
+      operationId: contract.operationId,
+      security: [{ SessionCookie: [] }],
+      description:
+        'Private owner-scoped Journal. Access uses Library isolation and expected-account gates. New records require catalog validation; existing records can be edited and deleted during provider failure. History pages are enriched within the existing bounded catalog budget; unavailable metadata never removes personal records. Mutations require Origin, JSON and X-Frame-Client. Review text is trimmed and limited to 1â€“5,000 Unicode code points.',
+      request: {
+        headers: contract.headers,
+        ...('query' in contract ? { query: contract.query } : {}),
+        ...('params' in contract ? { params: contract.params } : {}),
+        ...('request' in contract
+          ? {
+              body: {
+                required: true,
+                content: { 'application/json': { schema: contract.request } },
+              },
+            }
+          : {}),
+      },
+      responses: {
+        200: {
+          description: 'Private journal data.',
+          headers: privateHeaders,
+          content: { 'application/json': { schema: contract.response } },
+        },
+        ...Object.fromEntries(
+          [400, 401, 403, 404, 429, 500, 502, 503].map((status) => [
             status,
             { ...errorResponse('Sanitized error.'), headers: privateHeaders },
           ]),
@@ -442,7 +479,7 @@ function generateOpenApi() {
     operationId: userContracts.deletionChallenge.operationId,
     security: [{ SessionCookie: [] }],
     description:
-      'Send a short-lived deletion code to the authenticated Google-only account’s verified email. Requires matching session, exact Origin, JSON, X-Frame-Client and X-Frame-User.',
+      'Send a short-lived deletion code to the authenticated Google-only accountâ€™s verified email. Requires matching session, exact Origin, JSON, X-Frame-Client and X-Frame-User.',
     request: {
       headers: z.object({
         'X-Frame-User': authContracts.me.response.shape.user.shape.id,

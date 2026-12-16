@@ -8,7 +8,7 @@ datasource db {
   provider = "postgresql"
 }
 
-// Settled Stage 1 rating/watched foundation; Review policies are deferred.
+// Ratings, reviews and library memberships remain separate personal records.
 model User {
   id                        String             @id @default(uuid()) @db.Uuid
   email                     String             @unique
@@ -22,6 +22,7 @@ model User {
   deletedAt                 DateTime?          @db.Timestamptz(3)
   libraryEntries            LibraryEntry[]
   ratings                   Rating[]
+  reviews                   Review[]
   sessions                  Session[]
   identities                OAuthIdentity[]
 }
@@ -94,6 +95,18 @@ model Rating {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tmdbMovieId Int
   score       Int
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, tmdbMovieId])
+}
+
+model Review {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tmdbMovieId Int
+  body        String
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
