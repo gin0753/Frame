@@ -2,6 +2,12 @@
 
 **Baseline:** 2026-10-23 · **Status:** Stage 0.3 documentation-frozen; approved 2026-10-23 · **Release:** One bounded V1, then freeze
 
+## Stage 7 closure and revised delivery sequence — 16 December 2026
+
+The owner closed working Stage 7 as **CLOSED — PASS WITH CONDITIONS**, accepting the application-level implementation and local functional, visual and integration evidence. This is not public production readiness. Accepted visuals and functionality remain frozen, production Library remains disabled by default, and historical reliability, provider rights, licensing and production security/data-protection gates remain recorded.
+
+Previously planned working Stage 7.4D.4 and Stage 7.4D.5 delivery work transfers to **Stage 8 — CI/CD & Production Deployment**: 8.1 CI Pipeline; 8.2 Production Infrastructure & Configuration; 8.3 Continuous Deployment; 8.4 Production Acceptance; 8.5 Portfolio Delivery & V1 Freeze. This explicitly revises the working delivery sequence, distinct from the original frozen roadmap numbering below. Historical plans are preserved; no Stage 8 implementation begins with closure. The [release register](production-release-gates.md#revised-delivery-boundary--stage-8) defines the remaining sequence and approval boundaries.
+
 ## 1. Governance
 
 Each stage must have a defined scope, substage exit criteria, named dependencies and recorded review. Codex receives only the current stage brief and relevant architecture/contracts; it must not implement later stages opportunistically. Implementation is finished only after human UI review, automated checks, regression check and documentation updates. Do not silently redesign the approved architecture.

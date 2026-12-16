@@ -1,6 +1,24 @@
 # Engineering debt and integration gates
 
-Updated 14 December 2026. This is the maintained current-status companion to the frozen product, architecture, API and roadmap documents. Conditional progression is not performance certification or a release waiver.
+Updated 16 December 2026. This is the maintained current-status companion to the frozen product, architecture, API and roadmap documents. Conditional progression is not performance certification or a release waiver.
+
+### Stage 7 closure — CLOSED — PASS WITH CONDITIONS
+
+The owner accepted final local closure on 16 December 2026. All reported owner functional and visual acceptance remains passed, including final registration, Mailpit verification, password establishment, automatic sign-in and Homepage artwork after the document-navigation CSP correction. Accepted application work is frozen. Historical pending statements below preserve chronology and are superseded only by explicitly recorded subsequent evidence; incomplete automated/browser scenarios remain incomplete.
+
+The approved isolated development migration and seven-migration status, deletion/rollback/account-isolation checks, bounded cleanup schema-selection fix and production-like isolated Library tests retain their existing evidence. No production data or configuration was changed. Registration-specific verified-email disclosure is an explicit owner-approved UX trade-off, not complete enumeration protection. Historical session/database 503, catalog and OAuth causes remain unconfirmed; the CSP correction resolves browser policy inheritance only.
+
+Previously planned Stage 7.4D.4 and Stage 7.4D.5 delivery work moves to Stage 8 — CI/CD & Production Deployment, as recorded in the [release register](production-release-gates.md#revised-delivery-boundary--stage-8). Provider agreement/retention/artwork rights, deployment-artifact licensing, production email, migrations/recovery, ingress, single-instance enforcement/abuse protection and representative deployed verification remain gates. Production Library remains default-disabled. Stage 7 closure does not certify public production readiness or start Stage 8 implementation.
+
+### Stage 7 final navigation reliability follow-up — 16 December 2026
+
+**Final owner result:** the complete email registration, Mailpit verification, password establishment, automatic sign-in and Start exploring journey passed. The authenticated Homepage and real TMDB artwork appeared without manual refresh. The CSP navigation correction is accepted, superseding the pending owner rerun below. All prior functional and visual acceptance remains passed. Separate session/catalog reliability debt and production gates are unchanged; Stage 7 closure preparation does not authorize public release or begin Stage 8.
+
+All previously requested owner functional and visual checks passed; accepted authentication, deletion, Library and cinematic UX is frozen. The narrow investigation confirmed that Next client navigation out of an email document retained its restrictive CSP and blocked provider images on Homepage. Full-document public exits correct that boundary without relaxing CSP. Real Chrome verification of check-email → FRAME home recorded a new document request, TMDB backdrop HTTP 200 and visible artwork without a manual refresh. Fresh registration/Mailpit/password/automatic-session/Start exploring verification of the correction remains pending owner password entry; do not count the analogous exit check as that complete journey.
+
+Separate current-session and catalog unavailability remains open. Browser evidence includes /api/v1/me HTTP 503; available sanitized logs include current/query_timeout, current/database_or_operation, catalog/deadline and catalog/coordination_timeout. Historical request IDs req_f374f2fe-1a58-4733-9ec0-56948ef72ffb (catalog deadline) and req_3d0bd03c-0502-410a-b036-5092e1a30516 (catalog coordination timeout) were not correlated to the original image incident. A later current/query_timeout event carried req_2df594e6-673a-4e99-b991-f1bf888ae52a; its underlying database cause is unconfirmed. CSP blocks occur in the browser before an external image response, whereas public catalog reads occur on the server independently of authentication state. No evidence establishes a shared cause. Provider or local resource contention remains a hypothesis, not a finding.
+
+Disposition: preserve the existing bounded catalog requests, user recovery, safe auth-unavailable state and image fallback. Do not add blanket retries, forced reloads, caching or infrastructure. In representative Stage 8 deployed verification, compare first authenticated document navigation with refresh, record sanitized session/catalog status, request ID and duration, and independently check real artwork and effective CSP. Escalate a repeatable material availability defect; historical incidents and unresolved production gates remain intact. This local correction and owner UX acceptance do not certify deployment reliability or grant public-release permission.
 
 ### Stage 7.4C business integration — completed with conditions
 
