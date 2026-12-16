@@ -31,18 +31,16 @@ test(
         'x-frame-client': 'web',
         'content-type': 'application/json',
       };
-      const register = await fetch(`${origin}/api/v1/auth/register`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          email: `${randomUUID()}@example.invalid`,
-          displayName: 'Library test',
-          password: 'safe-test-password-123',
-        }),
-      });
-      assert.equal(register.status, 201);
-      id = (await register.json()).user.id;
-      const cookie = register.headers.get('set-cookie').split(';')[0];
+      const credentials = {
+        email: randomUUID() + '@example.invalid',
+        displayName: 'Library test',
+        password: 'safe-test-password-123',
+      };
+      const fixture = await app
+        .get(require('../dist/auth/auth.service').AuthService)
+        .register(credentials);
+      id = fixture.user.id;
+      const cookie = 'frame_session=' + fixture.token;
       const patch = await fetch(`${origin}/api/v1/me/library/550`, {
         method: 'PATCH',
         headers: { ...headers, cookie, 'X-Frame-Expected-User-Id': id },

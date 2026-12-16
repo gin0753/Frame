@@ -56,14 +56,34 @@ export class LibraryIdentityGuard implements CanActivate {
   }
 }
 
-// Until historical entitlement is resolved, allow only explicitly enabled,
-// isolated local test or attested development schemas, never production.
+// Production needs an explicit fresh-population declaration. This is not
+// proof of provider rights or authorization to activate the feature.
 @Injectable()
 export class LibraryIsolationGuard implements CanActivate {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
   async canActivate() {
     try {
       const url = new URL(process.env.DATABASE_URL ?? '');
+      if (process.env.NODE_ENV === 'production') {
+        const schema = url.searchParams.get('schema') ?? 'public';
+        if (
+          process.env.FRAME_LIBRARY_PRODUCTION_ENABLED === 'true' &&
+          process.env.FRAME_LIBRARY_PRODUCTION_DATASET === 'fresh' &&
+          process.env.FRAME_LIBRARY_DEV_ENABLED === undefined &&
+          process.env.FRAME_LIBRARY_DEV_ATTESTATION === undefined &&
+          process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE === undefined &&
+          ['postgres:', 'postgresql:'].includes(url.protocol) &&
+          !!url.hostname &&
+          url.pathname.length > 1 &&
+          !url.hash &&
+          !['frame_dev', 'frame_test'].includes(url.username) &&
+          !schema.startsWith('frame_library_dev_') &&
+          !!this.db.client &&
+          this.db.schema === schema
+        )
+          return true;
+        throw new ServiceUnavailableException();
+      }
       if (
         process.env.NODE_ENV === 'test' &&
         process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE === 'true' &&
