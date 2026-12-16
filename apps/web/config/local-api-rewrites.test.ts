@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -166,4 +166,44 @@ describe('local API transport configuration', () => {
       'must be true or false',
     );
   });
+});
+
+it('allows React eval only in development email-page CSP and preserves every production directive', async () => {
+  const dev = await nextConfig(PHASE_DEVELOPMENT_SERVER).headers!();
+  const prod = await nextConfig(PHASE_PRODUCTION_BUILD).headers!();
+  const { PHASE_PRODUCTION_SERVER } = await import('next/constants');
+  const server = await nextConfig(PHASE_PRODUCTION_SERVER).headers!();
+  expect(server).toEqual(prod);
+  const productionEmail = prod.find((rule) =>
+    rule.source.includes('forgot-password'),
+  )!;
+  const developmentEmail = dev.find(
+    (rule) => rule.source === productionEmail.source,
+  )!;
+  const productionCsp = productionEmail.headers.find(
+    (h) => h.key === 'Content-Security-Policy',
+  )!.value;
+  const developmentCsp = developmentEmail.headers.find(
+    (h) => h.key === 'Content-Security-Policy',
+  )!.value;
+  expect(productionCsp).not.toContain('unsafe-eval');
+  expect(developmentCsp).toContain(
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  );
+  expect(developmentCsp.replace(" 'unsafe-eval'", '')).toBe(productionCsp);
+  expect(
+    dev.map((rule) => ({
+      ...rule,
+      headers: rule.headers.map((h) => ({
+        ...h,
+        value: h.value.replace(" 'unsafe-eval'", ''),
+      })),
+    })),
+  ).toEqual(prod);
+  vi.stubEnv('NODE_ENV', 'production');
+  try {
+    expect(await nextConfig(PHASE_DEVELOPMENT_SERVER).headers!()).toEqual(prod);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
