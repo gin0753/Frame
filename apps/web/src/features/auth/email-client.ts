@@ -1,4 +1,8 @@
-import { emailContracts, emailStatusSchema } from '@frame/contracts';
+import {
+  emailContracts,
+  emailStatusSchema,
+  emailVerificationResponseSchema,
+} from '@frame/contracts';
 import { AuthError } from './client';
 
 async function request(
@@ -53,13 +57,14 @@ export const emailClient = {
   send(name: 'forgot' | 'resend', email: string, signal?: AbortSignal) {
     return request(name, { email }, signal);
   },
-  consume(
+  async consume(
     name: 'verify' | 'reset',
     token: string,
     password: string,
     signal?: AbortSignal,
   ) {
-    return request(name, { token, password }, signal);
+    const result = await request(name, { token, password }, signal);
+    if (name === 'verify') return emailVerificationResponseSchema.parse(result);
   },
   async status(signal?: AbortSignal) {
     return emailStatusSchema.parse(await request('status', undefined, signal));

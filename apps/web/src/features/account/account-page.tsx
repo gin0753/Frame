@@ -12,6 +12,7 @@ import { useAuth } from '@/features/auth/provider';
 import { DisplayNameEditor } from './display-name-editor';
 import { EmailStatus } from './email-status';
 import { PasswordDialog } from './password-dialog';
+import { DeleteAccountDialog } from './delete-account-dialog';
 import { AccountAtmosphere } from './account-atmosphere';
 import styles from './account.module.css';
 
@@ -19,18 +20,20 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
   const { state, revalidate } = useAuth();
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deletionOpen, setDeletionOpen] = useState(false);
   const { disabled: motionDisabled, toggle: toggleMotion } =
     useMotionPreference();
   useEffect(() => {
-    if (state.status === 'unauthenticated') router.replace('/login');
-  }, [state.status, router]);
+    if (state.status === 'unauthenticated')
+      router.replace(deletionOpen ? '/' : '/login');
+  }, [state.status, router, deletionOpen]);
   const account = view === 'account';
   return (
     <div className={styles.page}>
       <Header context="account" />
       <div className={styles.stage}>
         <AccountAtmosphere
-          paused={dialogOpen}
+          paused={dialogOpen || deletionOpen}
           motionDisabled={motionDisabled}
         />
         <main id="main" className={styles.main}>
@@ -207,6 +210,24 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
                       <PasswordDialog
                         open={dialogOpen}
                         onOpenChange={setDialogOpen}
+                      />
+                    </div>
+                  )}
+                  {account && (
+                    <div className={styles.passwordIntro}>
+                      <div>
+                        <h3>Delete account</h3>
+                        <p>
+                          Permanently remove your account and personal
+                          collection.
+                        </p>
+                      </div>
+                      <DeleteAccountDialog
+                        userId={state.user.id}
+                        passwordAccount={
+                          state.user.authentication.canChangePassword
+                        }
+                        onOpenChange={setDeletionOpen}
                       />
                     </div>
                   )}

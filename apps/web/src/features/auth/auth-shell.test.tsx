@@ -1,9 +1,12 @@
-﻿import {
+import { Provider } from 'react-redux';
+import { makeAppStore, makeQueryClient } from '@/state/store';
+import { StateProvider } from '@/state/provider';
+import {
   act,
   cleanup,
   within,
   fireEvent,
-  render,
+  render as renderBase,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -93,12 +96,15 @@ describe('authentication forms', () => {
     expect(password.labels?.[0].parentElement).toContainElement(recovery);
     expect(screen.queryByText('Forgot your password?')).not.toBeInTheDocument();
   });
-  it.each(['/login', '/register'])('preserves the visual caption without a scene counter at %s', (path) => {
-    context.path = path;
-    render(<AuthShell />);
-    expect(screen.getByText('CURATED FOR THE CURIOUS')).toBeInTheDocument();
-    expect(screen.queryByText('01 / 02')).not.toBeInTheDocument();
-  });
+  it.each(['/login', '/register'])(
+    'preserves the visual caption without a scene counter at %s',
+    (path) => {
+      context.path = path;
+      render(<AuthShell />);
+      expect(screen.getByText('CURATED FOR THE CURIOUS')).toBeInTheDocument();
+      expect(screen.queryByText('01 / 02')).not.toBeInTheDocument();
+    },
+  );
   it.each(['/login', '/register'])(
     'uses the approved full viewport layout at %s',
     (path) => {
@@ -256,27 +262,85 @@ describe('authentication forms', () => {
       within(activeForm()).getByLabelText('Email address'),
       'a@example.com',
     );
-    await userEvent.type(
-      within(activeForm()).getByLabelText('Password'),
-      'twelve chars!',
-    );
+    expect(
+      within(activeForm()).queryByLabelText('Password'),
+    ).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('button', { name: 'Create account' }),
+      screen.getByRole('button', { name: /Continue with email/ }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'already exists',
+      'signing in or resetting your password',
     );
     expect(context.register).toHaveBeenCalledWith({
       displayName: 'Film Fan',
       email: 'a@example.com',
-      password: 'twelve chars!',
     });
+  });
+  it('keeps verified registration conflicts inline without redundant contextual actions', async () => {
+    context.path = '/register';
+    context.register.mockRejectedValueOnce(
+      new AuthError('conflict', undefined, 'EMAIL_ALREADY_REGISTERED'),
+    );
+    render(<AuthShell />);
+    const form = within(activeForm());
+    await userEvent.type(form.getByLabelText('Display name'), 'Film Fan');
+    const email = form.getByLabelText('Email address');
+    await userEvent.type(email, 'a@example.com');
+    await userEvent.click(
+      form.getByRole('button', { name: /Continue with email/ }),
+    );
+    expect(await form.findByRole('alert')).toHaveTextContent(
+      'This email is already registered.',
+    );
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAccessibleDescription(
+      'This email is already registered.',
+    );
+    expect(email).toHaveFocus();
+    expect(
+      form.queryByRole('button', { name: 'Sign in' }),
+    ).not.toBeInTheDocument();
+    expect(
+      form.queryByRole('link', { name: 'Reset password' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Sign in' })).toHaveLength(2);
+    expect(screen.getByText('Already have an account?')).toBeInTheDocument();
+    expect(context.router.push).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Sign in' })[1],
+    );
+    expect(context.router.push).toHaveBeenCalledWith('/login');
+  });
+  it('clears the verified-account error when its email is edited', async () => {
+    context.path = '/register';
+    context.register.mockRejectedValueOnce(
+      new AuthError('conflict', undefined, 'EMAIL_ALREADY_REGISTERED'),
+    );
+    render(<AuthShell />);
+    const form = within(activeForm());
+    await userEvent.type(form.getByLabelText('Display name'), 'Film Fan');
+    const email = form.getByLabelText('Email address');
+    await userEvent.type(email, 'a@example.com');
+    await userEvent.click(
+      form.getByRole('button', { name: /Continue with email/ }),
+    );
+    await form.findByRole('alert');
+    await userEvent.type(email, 'b');
+    expect(form.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      form.queryByRole('group', { name: 'Existing account actions' }),
+    ).not.toBeInTheDocument();
+    expect(email).toHaveAttribute('aria-invalid', 'false');
   });
   it('does not redirect while loading or unavailable and offers recovery', () => {
     context.state = { status: 'loading' };
     const { rerender } = render(<AuthShell />);
-    expect(screen.getByRole('status')).toHaveTextContent('Checking your account');
-    expect(screen.getByRole('button', { name: /Checking your account/ })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Checking your account',
+    );
+    expect(
+      screen.getByRole('button', { name: /Checking your account/ }),
+    ).toBeDisabled();
     expect(context.router.replace).not.toHaveBeenCalled();
     context.state = { status: 'unavailable' };
     rerender(<AuthShell />);
@@ -319,4 +383,39 @@ describe('authentication forms', () => {
       ),
     );
   });
+});
+
+function render(ui: React.ReactNode) {
+  return renderBase(ui, { wrapper: StateProvider });
+}
+
+it('hands off the normalized registration email only in memory after generic pending acknowledgement', async () => {
+  context.path = '/register';
+  context.register.mockRejectedValueOnce(new AuthError('verification-pending'));
+  const client = makeQueryClient();
+  const store = makeAppStore(client);
+  renderBase(
+    <Provider store={store}>
+      <AuthShell />
+    </Provider>,
+  );
+  await userEvent.type(
+    within(activeForm()).getByLabelText('Display name'),
+    'Reader',
+  );
+  await userEvent.type(
+    within(activeForm()).getByLabelText('Email address'),
+    'READER@example.test',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: /Continue with email/ }),
+  );
+  await waitFor(() =>
+    expect(context.router.push).toHaveBeenCalledWith('/check-email'),
+  );
+  expect(store.getState().feedback.registrationEmail).toBe(
+    'reader@example.test',
+  );
+  expect(location.href).not.toContain('READER');
+  client.clear();
 });

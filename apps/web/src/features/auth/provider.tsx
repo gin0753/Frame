@@ -14,9 +14,11 @@ import type {
   RegisterRequest,
   UpdateProfileRequest,
   ChangePasswordRequest,
+  DeleteAccountRequest,
 } from '@frame/contracts';
 import { authClient, AuthError } from './client';
 import { emailClient } from './email-client';
+import { accountDeletionConfirmed, logoutConfirmed } from '@/state/feedback';
 import { StateProvider } from '@/state/provider';
 import { useAppDispatch, useAppSelector, useAppStore } from '@/state/hooks';
 import {
@@ -38,11 +40,12 @@ type AuthContextValue = {
   revalidate: () => Promise<void>;
   updateProfile: (input: UpdateProfileRequest) => Promise<void>;
   changePassword: (input: ChangePasswordRequest) => Promise<void>;
+  deleteAccount: (input: DeleteAccountRequest) => Promise<void>;
   confirmEmailAction: (
     purpose: 'verify' | 'reset',
     token: string,
     password: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -245,9 +248,19 @@ function AuthController({ children }: { children: React.ReactNode }) {
         void revalidate();
       },
       confirmEmailAction: async (purpose, token, password) => {
+        let registered = false;
         try {
           await mutate(async (signal) => {
-            await emailClient.consume(purpose, token, password, signal);
+            const result = await emailClient.consume(
+              purpose,
+              token,
+              password,
+              signal,
+            );
+            if (result?.status === 'registered') {
+              registered = true;
+              return { status: 'authenticated', user: result.user };
+            }
             // Mailbox proof can concern a different account than the current cookie.
             // Re-read the cookie rather than inventing a session or signing out another user.
             try {
@@ -264,6 +277,7 @@ function AuthController({ children }: { children: React.ReactNode }) {
               };
             }
           }, 'password');
+          return registered;
         } catch (error) {
           // Public mail forms can submit while the initial identity read is pending.
           // A recoverable action failure must not leave that aborted read loading forever.
@@ -291,6 +305,15 @@ function AuthController({ children }: { children: React.ReactNode }) {
           return { status: 'unauthenticated' };
         }, 'password');
       },
+      deleteAccount: (input) => {
+        if (state.status !== 'authenticated')
+          return Promise.reject(new AuthError('unauthenticated'));
+        return mutate(async (signal) => {
+          await authClient.deleteAccount(input, signal, state.user.id);
+          dispatch(accountDeletionConfirmed());
+          return { status: 'unauthenticated' };
+        }, 'password');
+      },
       login: (input) =>
         mutate(async (signal) => ({
           status: 'authenticated',
@@ -304,11 +327,12 @@ function AuthController({ children }: { children: React.ReactNode }) {
       logout: () =>
         mutate(async (signal) => {
           await authClient.logout(signal);
+          dispatch(logoutConfirmed());
           return { status: 'unauthenticated' };
         }),
       revalidate,
     }),
-    [state, scope, store, retire, mutate, revalidate],
+    [state, scope, store, retire, mutate, revalidate, dispatch],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

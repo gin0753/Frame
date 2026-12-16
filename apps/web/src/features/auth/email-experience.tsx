@@ -20,6 +20,8 @@ import { AuthAmbient } from './auth-ambient';
 import { AuthError } from './client';
 import { emailClient } from './email-client';
 import { useAuth } from './provider';
+import { useAppDispatch, useAppSelector } from '@/state/hooks';
+import { registrationEmailCleared } from '@/state/feedback';
 import styles from './email-experience.module.css';
 import shell from './auth-shell.module.css';
 
@@ -27,16 +29,23 @@ type Mode = 'forgot' | 'check' | 'verify' | 'reset';
 export function EmailExperience({ mode }: { mode: Mode }) {
   const progress = useMotionValue(0);
   const { confirmEmailAction } = useAuth();
+  const dispatch = useAppDispatch();
+  const pendingEmail = useAppSelector(
+    (state) => state.feedback.registrationEmail,
+  );
   const [available, setAvailable] = useState<boolean | null | 'unavailable'>(
     null,
   );
   const [availabilityAttempt, retryAvailability] = useState(0);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() =>
+    mode === 'check' ? pendingEmail : '',
+  );
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [registered, setRegistered] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const token = useRef('');
@@ -46,6 +55,14 @@ export function EmailExperience({ mode }: { mode: Mode }) {
   const request = useRef<AbortController | null>(null);
   const active = useRef(false);
   const action = mode === 'verify' || mode === 'reset';
+  // CSP belongs to the document, not the client route. Public/auth exits must
+  // load a new document; same-policy email navigation can keep its local state.
+  const CompletionLink = action ? 'a' : Link;
+  useEffect(() => {
+    if (mode === 'check' && pendingEmail) {
+      dispatch(registrationEmailCleared());
+    }
+  }, [dispatch, mode, pendingEmail]);
   useEffect(() => {
     active.current = true;
     if (action) {
@@ -100,7 +117,13 @@ export function EmailExperience({ mode }: { mode: Mode }) {
     const controller = new AbortController();
     request.current = controller;
     try {
-      if (action) await confirmEmailAction(mode, token.current, password);
+      let completedRegistration = false;
+      if (action)
+        completedRegistration = await confirmEmailAction(
+          mode,
+          token.current,
+          password,
+        );
       else
         await emailClient.send(
           mode === 'forgot' ? 'forgot' : 'resend',
@@ -108,6 +131,7 @@ export function EmailExperience({ mode }: { mode: Mode }) {
           controller.signal,
         );
       if (!active.current) return;
+      setRegistered(completedRegistration);
       if (action) {
         token.current = '';
         setPassword('');
@@ -132,7 +156,9 @@ export function EmailExperience({ mode }: { mode: Mode }) {
   const title = done
     ? action
       ? mode === 'verify'
-        ? 'Your email. Confirmed.'
+        ? registered
+          ? 'Welcome to FRAME.'
+          : 'Your email. Confirmed.'
         : 'A fresh start.'
       : 'Check your inbox.'
     : available === false
@@ -140,19 +166,22 @@ export function EmailExperience({ mode }: { mode: Mode }) {
       : mode === 'forgot'
         ? 'Find your way back.'
         : mode === 'check'
-          ? 'Your next chapter awaits.'
+          ? 'Check your inbox.'
           : mode === 'verify'
             ? 'Make this space yours.'
             : 'A new way in.';
   return (
     <main id="main" className={shell.page} data-layout="full">
       <header className={shell.top}>
-        <Link href="/#top" aria-label="FRAME home" className={shell.brand}>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Cross the document CSP boundary. */}
+        <a href="/#top" aria-label="FRAME home" className={shell.brand}>
           FRAME<span>.</span>
-        </Link>
-        <Link href="/login" className={styles.back}>
-          <ArrowLeft size={15} aria-hidden="true" /> Back to sign in
-        </Link>
+        </a>
+        {!(done && registered) && (
+          <a href="/login" className={styles.back}>
+            <ArrowLeft size={15} aria-hidden="true" /> Back to sign in
+          </a>
+        )}
       </header>
       <div className={shell.stage} data-mode="login">
         <aside className={`${shell.panel} ${shell.visual}`} aria-hidden="true">
@@ -195,11 +224,13 @@ export function EmailExperience({ mode }: { mode: Mode }) {
               )}
             </div>
             <p className={shell.eyebrow}>
-              {mode === 'verify'
-                ? 'EMAIL VERIFICATION'
-                : mode === 'check'
-                  ? 'ONE MORE THING'
-                  : 'ACCOUNT RECOVERY'}
+              {done && registered
+                ? 'ACCOUNT CREATED'
+                : mode === 'verify'
+                  ? 'EMAIL VERIFICATION'
+                  : mode === 'check'
+                    ? 'ONE MORE THING'
+                    : 'ACCOUNT RECOVERY'}
             </p>
             <h1 id="email-heading" tabIndex={-1} ref={heading}>
               {title}
@@ -228,33 +259,47 @@ export function EmailExperience({ mode }: { mode: Mode }) {
                   Email delivery and recovery aren’t enabled here. No email has
                   been sent. Existing sign-in methods remain available.
                 </p>
-                <Link className={styles.textLink} href="/login">
+                <a className={styles.textLink} href="/login">
                   Return to sign in <ArrowRight size={16} />
-                </Link>
+                </a>
               </>
             ) : done ? (
               <>
                 <p role="status">
-                  {action
-                    ? 'Your password is saved and existing sessions have been signed out. Sign in with your chosen password.'
-                    : 'Request received. If this address has an eligible password account and delivery succeeds, a secure link will arrive. Delivery is not confirmed here. Google accounts should continue with Google. Check your spam folder, too.'}
+                  {registered
+                    ? 'Your email is verified and your account is ready. Your next favourite film awaits.'
+                    : action
+                      ? 'Your password is saved and existing sessions have been signed out. Sign in with your chosen password.'
+                      : mode === 'check'
+                        ? 'If this address is eligible and delivery succeeds, a verification link will arrive. Open it to choose your password and complete registration. Check your spam folder, too.'
+                        : 'Request received. If this address has an eligible password account and delivery succeeds, a secure link will arrive. Delivery is not confirmed here. Google accounts should continue with Google. Check your spam folder, too.'}
                 </p>
-                <Link
-                  className={styles.textLink}
-                  href={
-                    action
-                      ? '/login'
-                      : mode === 'forgot'
-                        ? '/forgot-password'
-                        : '/check-email'
-                  }
-                  onClick={() => {
-                    if (!action) setDone(false);
-                  }}
-                >
-                  {action ? 'Continue to sign in' : 'Request another link'}{' '}
-                  <ArrowRight size={16} />
-                </Link>
+                {registered ? (
+                  <Button asChild className={styles.submit}>
+                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Cross the document CSP boundary. */}
+                    <a href="/">
+                      Start exploring{' '}
+                      <ArrowRight size={17} aria-hidden="true" />
+                    </a>
+                  </Button>
+                ) : (
+                  <CompletionLink
+                    className={styles.textLink}
+                    href={
+                      action
+                        ? '/login'
+                        : mode === 'forgot'
+                          ? '/forgot-password'
+                          : '/check-email'
+                    }
+                    onClick={() => {
+                      if (!action) setDone(false);
+                    }}
+                  >
+                    {action ? 'Continue to sign in' : 'Request another link'}{' '}
+                    <ArrowRight size={16} />
+                  </CompletionLink>
+                )}
               </>
             ) : action && !hasToken ? (
               <>
@@ -274,17 +319,13 @@ export function EmailExperience({ mode }: { mode: Mode }) {
                 <p>
                   {action
                     ? mode === 'verify'
-                      ? 'Confirm mailbox ownership by choosing your password. This replaces any earlier password and signs out all existing sessions.'
+                      ? 'Choose and confirm your password to verify your email and complete registration. Any earlier password and sessions are replaced.'
                       : 'Choose a new password. Confirming signs you out on every device. You’ll sign in again when you’re ready.'
                     : mode === 'check'
-                      ? 'Open your verification email to continue. Need a fresh link? Enter your email below.'
+                      ? "If your email is eligible for registration, you'll receive a verification link shortly."
                       : 'Enter your email and we’ll help you return to your personal space.'}
                 </p>
-                <form
-                  onSubmit={submit}
-                  noValidate
-                  aria-busy={busy}
-                >
+                <form onSubmit={submit} noValidate aria-busy={busy}>
                   {action ? (
                     <>
                       {(['password', 'confirm'] as const).map(
@@ -398,6 +439,19 @@ export function EmailExperience({ mode }: { mode: Mode }) {
                   No changes are made simply by opening an email link.
                 </p>
               </>
+            )}
+            {mode === 'check' && (
+              <p className={styles.note}>
+                Already have an account?{' '}
+                <a href="/login" className={styles.inlineLink}>
+                  Sign in
+                </a>{' '}
+                or{' '}
+                <Link href="/forgot-password" className={styles.inlineLink}>
+                  reset your password
+                </Link>
+                .
+              </p>
             )}
           </div>
         </section>

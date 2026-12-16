@@ -56,6 +56,14 @@
 .formActions button:active:not(:disabled) {
   transform: translateY(1px);
 }
+.formActions .deleteConfirm {
+  color: #fff5ed;
+  background: #874f40;
+  border: 1px solid #a76958;
+}
+.formActions .deleteConfirm:hover:not(:disabled) {
+  background: #9a5c4a;
+}
 .error {
   margin-top: 0.8rem;
   color: #efb4a3;

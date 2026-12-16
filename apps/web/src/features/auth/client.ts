@@ -6,10 +6,12 @@ import {
   registerRequestSchema,
   updateProfileRequestSchema,
   changePasswordRequestSchema,
+  deleteAccountRequestSchema,
   userContracts,
   apiErrorSchema,
   type UpdateProfileRequest,
   type ChangePasswordRequest,
+  type DeleteAccountRequest,
   type ApiError,
   type AuthResponse,
   type LoginRequest,
@@ -51,6 +53,7 @@ async function request(
     | RegisterRequest
     | UpdateProfileRequest
     | ChangePasswordRequest
+    | DeleteAccountRequest
     | Record<string, never>,
   signal?: AbortSignal,
   method = body === undefined ? 'GET' : 'POST',
@@ -103,7 +106,8 @@ async function request(
   }
   if (
     path === authContracts.logout.path ||
-    path === userContracts.changePassword.path
+    path === userContracts.changePassword.path ||
+    (path === userContracts.deleteAccount.path && method === 'DELETE')
   ) {
     if (response.status !== authContracts.logout.successStatus)
       throw new AuthError('server');
@@ -117,9 +121,8 @@ async function request(
   try {
     const body: unknown = await response.json();
     if (path === authContracts.register.path) {
-      const parsed = registrationResponseSchema.parse(body);
-      if ('status' in parsed) throw new AuthError('verification-pending');
-      return parsed;
+      registrationResponseSchema.parse(body);
+      throw new AuthError('verification-pending');
     }
     return authContracts.me.response.parse(body);
   } catch (error) {
@@ -129,6 +132,21 @@ async function request(
 }
 
 export const authClient = {
+  async deleteAccount(
+    input: DeleteAccountRequest,
+    signal?: AbortSignal,
+    expectedUserId?: string,
+  ) {
+    const parsed = deleteAccountRequestSchema.safeParse(input);
+    if (!parsed.success) throw new AuthError('validation', parsed.error);
+    await request(
+      userContracts.deleteAccount.path,
+      parsed.data,
+      signal,
+      'DELETE',
+      expectedUserId,
+    );
+  },
   async updateProfile(
     input: UpdateProfileRequest,
     signal?: AbortSignal,

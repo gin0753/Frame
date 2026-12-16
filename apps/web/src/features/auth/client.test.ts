@@ -31,24 +31,45 @@ it('binds profile/password intent to the displayed user without using that heade
 });
 
 describe('browser auth transport', () => {
+  it('preserves the typed verified-email conflict without treating it as pending registration', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            error: {
+              code: 'EMAIL_ALREADY_REGISTERED',
+              message: 'Conflict',
+              requestId: 'req_11111111-1111-4111-8111-111111111111',
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    await expect(
+      authClient.register({ email: 'a@example.com', displayName: 'A' }),
+    ).rejects.toMatchObject({
+      kind: 'conflict',
+      code: 'EMAIL_ALREADY_REGISTERED',
+    });
+  });
   it('uses relative same-origin requests, normalized contracts, and no token storage', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(Response.json({ user }))
-      .mockResolvedValueOnce(Response.json({ user }, { status: 201 }))
+      .mockResolvedValueOnce(
+        Response.json({ status: 'verification_pending' }, { status: 201 }),
+      )
       .mockResolvedValueOnce(Response.json({ user }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
     expect(
       await authClient.login({ email: ' A@EXAMPLE.COM ', password: ' pass ' }),
     ).toEqual({ user });
-    expect(
-      await authClient.register({
-        email: 'a@example.com',
-        password: 'twelve chars!',
-        displayName: ' A ',
-      }),
-    ).toEqual({ user });
+    await expect(
+      authClient.register({ email: 'a@example.com', displayName: ' A ' }),
+    ).rejects.toMatchObject({ kind: 'verification-pending' });
     expect(await authClient.me()).toEqual({ user });
     await authClient.logout();
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([

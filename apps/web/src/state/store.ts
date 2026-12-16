@@ -6,6 +6,7 @@ import {
 } from '@reduxjs/toolkit';
 import { QueryClient } from '@tanstack/react-query';
 import { authReducer } from '@/features/auth/slice';
+import { feedbackReducer } from './feedback';
 
 const preferences = createSlice({
   name: 'preferences',
@@ -26,6 +27,7 @@ export const { motionLoaded, motionChanged } = preferences.actions;
 type State = {
   auth: ReturnType<typeof authReducer>;
   preferences: ReturnType<typeof preferences.reducer>;
+  feedback: ReturnType<typeof feedbackReducer>;
 };
 
 export function makeQueryClient() {
@@ -55,7 +57,11 @@ export function makeAppStore(queryClient: QueryClient) {
     },
   });
   return configureStore({
-    reducer: { auth: authReducer, preferences: preferences.reducer },
+    reducer: {
+      auth: authReducer,
+      preferences: preferences.reducer,
+      feedback: feedbackReducer,
+    },
     middleware: (getDefault) => getDefault().prepend(privacy.middleware),
     devTools: false,
   });

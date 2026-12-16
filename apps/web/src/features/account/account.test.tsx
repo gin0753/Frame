@@ -22,6 +22,7 @@ const context = vi.hoisted(() => ({
   state: { status: 'loading' } as AuthState,
   updateProfile: vi.fn(),
   changePassword: vi.fn(),
+  deleteAccount: vi.fn(),
   revalidate: vi.fn(),
   replace: vi.fn(),
 }));
@@ -74,6 +75,82 @@ it('renders canonical Google-only identity without a password setup control', ()
   expect(
     screen.queryByRole('button', { name: 'Change password' }),
   ).not.toBeInTheDocument();
+});
+it('opens only the deletion dialog and submits the current password', async () => {
+  context.state = {
+    status: 'authenticated',
+    user: {
+      id: '11111111-1111-4111-8111-111111111111',
+      email: 'a@example.com',
+      displayName: 'A Person',
+      avatarUrl: null,
+      authentication: { providers: ['password'], canChangePassword: true },
+    },
+  };
+  context.deleteAccount.mockResolvedValue(undefined);
+  render(<AccountPage view="account" />);
+  await userEvent.click(
+    screen.getByRole('button', { name: /^Delete account$/ }),
+  );
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(screen.getByRole('dialog')).toHaveTextContent('Delete your account?');
+  expect(
+    screen.queryByText('Change password', { selector: 'h2' }),
+  ).not.toBeInTheDocument();
+  await userEvent.type(
+    screen.getByLabelText('Current password'),
+    'a secure password',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Delete my account' }),
+  );
+  expect(context.deleteAccount).toHaveBeenCalledWith({
+    method: 'password',
+    password: 'a secure password',
+  });
+  expect(context.replace).toHaveBeenCalledWith('/');
+});
+it('requests a verified-email code and requires explicit final deletion', async () => {
+  context.state = {
+    status: 'authenticated',
+    user: {
+      id: '11111111-1111-4111-8111-111111111111',
+      email: 'a@example.com',
+      displayName: 'A Person',
+      avatarUrl: null,
+      authentication: { providers: ['google'], canChangePassword: false },
+    },
+  };
+  context.deleteAccount.mockResolvedValue(undefined);
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 204 }));
+  try {
+    render(<AccountPage view="account" />);
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Delete account$/ }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Delete my account' }),
+    ).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Send verification code' }),
+    );
+    await userEvent.type(
+      await screen.findByLabelText('Email verification code'),
+      'abcdefghijkl',
+    );
+    expect(context.deleteAccount).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete my account' }),
+    );
+    expect(context.deleteAccount).toHaveBeenCalledWith({
+      method: 'email',
+      code: 'abcdefghijkl',
+    });
+  } finally {
+    fetchMock.mockRestore();
+  }
 });
 it('edits Unicode names using code points, preserves the draft on failure and restores focus on cancel', async () => {
   context.updateProfile.mockRejectedValue(new AuthError('unavailable'));
