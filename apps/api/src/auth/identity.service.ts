@@ -15,6 +15,7 @@ import { projectPublicUser, publicUserSelect } from '../common/public-user';
 import { lockActiveUser } from './user-lock';
 import { createSession, sessionToken } from './session';
 import type { Prisma } from '../generated/prisma/client';
+import { deletionIdentityHash, lockDeletionIdentity } from './deletion-lock';
 
 // Claims must already have been verified by a trusted server-side provider boundary.
 export type VerifiedGoogleIdentity = {
@@ -29,7 +30,7 @@ export type VerifiedGoogleIdentity = {
 export class IdentityService {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
 
-  async authenticateGoogle(input: VerifiedGoogleIdentity) {
+  async authenticateGoogle(input: VerifiedGoogleIdentity, startedAt?: Date) {
     const email = loginRequestSchema.shape.email.safeParse(input.email);
     if (
       typeof input.subject !== 'string' ||
@@ -54,6 +55,33 @@ export class IdentityService {
         select: publicUserSelect,
       },
     } as const;
+    const guardDeletion = async (tx: Prisma.TransactionClient) => {
+      await lockDeletionIdentity(tx);
+      const clock = await tx.$queryRaw<
+        Array<{ now: Date }>
+      >`SELECT clock_timestamp() AS now`;
+      if (startedAt) {
+        const age = clock[0].now.getTime() - startedAt.getTime();
+        if (age < -30000 || age > 10 * 60 * 1000)
+          throw new UnauthorizedException();
+      }
+      const barriers = await tx.deletedIdentityBarrier.findMany({
+        where: {
+          identityHash: {
+            in: [
+              deletionIdentityHash('google', subject),
+              deletionIdentityHash('email', email.data),
+            ],
+          },
+          expiresAt: { gt: clock[0].now },
+        },
+        select: { deletedAt: true },
+      });
+      if (
+        barriers.some((barrier) => !startedAt || startedAt <= barrier.deletedAt)
+      )
+        throw new UnauthorizedException();
+    };
     class IdentityRace extends Error {}
     const identityWrite = async <T>(work: () => Promise<T>) => {
       try {
@@ -72,6 +100,10 @@ export class IdentityService {
     const issue = async (tx: Prisma.TransactionClient, id: string) => {
       await lockActiveUser(tx, id, this.db.schema ?? 'public');
       await tx.oAuthIdentity.update({ where, data: { avatarUrl } });
+      await tx.user.updateMany({
+        where: { id, email: email.data, emailVerifiedAt: null },
+        data: { emailVerifiedAt: new Date() },
+      });
       const user = await tx.user.findUniqueOrThrow({
         where: { id },
         select: publicUserSelect,
@@ -81,11 +113,17 @@ export class IdentityService {
     };
     try {
       const user = await client.$transaction(async (tx) => {
+        await guardDeletion(tx);
         const existing = await tx.oAuthIdentity.findUnique({ where, select });
         if (existing) return issue(tx, existing.user.id);
         const created = await identityWrite(() =>
           tx.user.create({
-            data: { email: email.data, displayName, passwordHash: null },
+            data: {
+              email: email.data,
+              displayName,
+              passwordHash: null,
+              emailVerifiedAt: new Date(),
+            },
             select: { id: true },
           }),
         );
@@ -101,6 +139,7 @@ export class IdentityService {
       if (error instanceof IdentityRace) {
         try {
           const user = await client.$transaction(async (tx) => {
+            await guardDeletion(tx);
             const existing = await tx.oAuthIdentity.findUnique({
               where,
               select,

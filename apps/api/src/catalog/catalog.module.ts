@@ -7,6 +7,7 @@ import { CATALOG_COORDINATOR_OPTIONS, catalogPolicy } from './catalog.policy';
 @Module({
   imports: [TmdbModule],
   controllers: [CatalogController],
+  exports: [CatalogService],
   providers: [
     CatalogService,
     CatalogCoordinator,

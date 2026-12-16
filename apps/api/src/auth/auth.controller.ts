@@ -46,14 +46,8 @@ export class AuthController {
   @Header('Cache-Control', 'private, no-store')
   async register(
     @Body(new ZodValidationPipe(registerRequestSchema)) input: RegisterRequest,
-    @Res({ passthrough: true }) response: Response,
   ) {
-    if (this.email.delivery.available)
-      return registrationResponseSchema.parse(await this.email.register(input));
-    const result = await this.auth.register(input);
-    const body = authResponseSchema.parse({ user: result.user });
-    setSessionCookie(response, this.config, result.token);
-    return body;
+    return registrationResponseSchema.parse(await this.email.register(input));
   }
   @Post('auth/login')
   @SetMetadata(AUTH_THROTTLE, 'login')

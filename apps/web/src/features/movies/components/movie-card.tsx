@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import type { MoviePreview } from '../model';
 import { cn } from '@/lib/utils';
+import { MembershipActions } from '@/features/library/membership-actions';
 export function MovieCard({
   movie,
   variant = 'landscape',
@@ -68,6 +69,13 @@ export function MovieCard({
           </span>
         )}
       </CardLink>
+      {movie.tmdbMovieId && (
+        <MembershipActions
+          movieId={movie.tmdbMovieId}
+          title={movie.title}
+          presentation="compact"
+        />
+      )}
       {recognition && movie.recognition && (
         <a href={movie.recognition.sourceUrl} className="recognition-link">
           {movie.recognition.label}

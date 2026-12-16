@@ -1,8 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { GenreBrowser } from './genre-browser';
 import { movieFixtures } from '../data/fixtures';
+
+vi.mock('@/features/library/gallery-memberships', () => ({
+  GalleryMemberships: ({ children }: { children: ReactNode }) => children,
+}));
 
 it('uses supplied dictionary names and communicates loaded preview scope', async () => {
   const user = userEvent.setup();
@@ -53,14 +58,41 @@ it('resets the actual row only after the selected films have been committed', as
 
   expect(filmsAtReset).toEqual([
     ['Charge', 'Tears of Steel'],
-    ['Sintel', 'Spring', 'Cosmos Laundromat'],
-    ['Sintel', 'Spring'],
-    ['Cosmos Laundromat', 'Sprite Fright'],
+    ['Charge', 'Sintel', 'Spring', 'Tears of Steel', 'Cosmos Laundromat'],
+    ['Charge', 'Sintel', 'Spring', 'Tears of Steel', 'Cosmos Laundromat'],
+    movieFixtures.map((movie) => movie.title),
     movieFixtures.map((movie) => movie.title),
   ]);
   expect(viewport.scrollLeft).toBe(0);
   expect(screen.getByRole('status')).toHaveTextContent('All films / 6 films');
   await waitFor(() => expect(viewport.style.scrollSnapType).toBe(''));
+});
+
+it('combines selected genres with OR, preserves order, and removes a selection independently', async () => {
+  const user = userEvent.setup();
+  render(<GenreBrowser movies={movieFixtures} />);
+  const fantasy = screen.getByRole('button', { name: 'Fantasy' });
+  const adventure = screen.getByRole('button', { name: 'Adventure' });
+  await user.click(fantasy);
+  await user.click(adventure);
+  expect(fantasy).toHaveAttribute('aria-pressed', 'true');
+  expect(adventure).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Fantasy, Adventure / 3 films',
+  );
+  const viewport = screen.getByRole('region', { name: 'Genre film results' });
+  expect(
+    within(viewport)
+      .getAllByRole('heading')
+      .map((h) => h.textContent),
+  ).toEqual(['Sintel', 'Spring', 'Cosmos Laundromat']);
+  await user.click(fantasy);
+  expect(fantasy).toHaveAttribute('aria-pressed', 'false');
+  expect(adventure).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('status')).toHaveTextContent('Adventure / 2 films');
+  await user.click(screen.getByRole('button', { name: 'Show all films' }));
+  expect(adventure).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('status')).toHaveTextContent('All films / 6 films');
 });
 
 it('restarts the film row for a new selection and retains filtering through collapse and reopen', async () => {

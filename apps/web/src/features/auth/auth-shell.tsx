@@ -23,14 +23,20 @@ import { AuthError, authClient } from './client';
 import { GoogleAuthentication } from './google-authentication';
 import { AuthAmbient } from './auth-ambient';
 import { useAuth } from './provider';
+import { authReturnDestination } from './return-destination';
 import styles from './auth-shell.module.css';
+import { useAppDispatch } from '@/state/hooks';
+import { registrationEmailRemembered } from '@/state/feedback';
 const advanced = styles;
 
 type Mode = 'login' | 'register';
 type Field = 'displayName' | 'email' | 'password';
 type Draft = Record<Field, string>;
 type FieldErrors = Partial<Record<Field, string>>;
-type Feedback = { fields: FieldErrors; message?: string };
+type Feedback = {
+  fields: FieldErrors;
+  message?: string;
+};
 const query = '(min-width: 1024px)';
 const subscribe = (notify: () => void) => {
   const media = window.matchMedia(query);
@@ -100,6 +106,7 @@ export function AuthShell({
 }: { comparison?: 'framed' | 'full' } = {}) {
   const pathname = usePathname();
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const { state: authState, login, register, revalidate } = useAuth();
   const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(null);
   const [oauthError, setOauthError] = useState<OAuthError>();
@@ -171,7 +178,7 @@ export function AuthShell({
   }, []);
   useEffect(() => {
     if (!comparison && authState.status === 'authenticated')
-      router.replace('/');
+      router.replace(authReturnDestination(window.location.search));
   }, [authState.status, router, comparison]);
   const onField = (scene: Mode, field: Field, value: string) => {
     setFeedback((previous) => ({
@@ -192,6 +199,7 @@ export function AuthShell({
     event: React.FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
+    const form = event.currentTarget;
     setOauthError(undefined);
     if (
       pendingRef.current ||
@@ -201,7 +209,10 @@ export function AuthShell({
     const draft = drafts[scene];
     const parsed =
       scene === 'register'
-        ? registerRequestSchema.safeParse(draft)
+        ? registerRequestSchema.safeParse({
+            email: draft.email,
+            displayName: draft.displayName,
+          })
         : loginRequestSchema.safeParse({
             email: draft.email,
             password: draft.password,
@@ -216,9 +227,7 @@ export function AuthShell({
               ? 'Enter a valid email address.'
               : field === 'displayName'
                 ? 'Enter a display name of at most 100 characters.'
-                : scene === 'register'
-                  ? 'Enter a valid password of 12–128 characters (up to 512 UTF-8 bytes).'
-                  : 'Enter a valid password of 1–128 characters (up to 512 UTF-8 bytes).';
+                : 'Enter a valid password of 1–128 characters (up to 512 UTF-8 bytes).';
       }
       setFeedback((previous) => ({ ...previous, [scene]: { fields } }));
       const first = (['displayName', 'email', 'password'] as Field[]).find(
@@ -237,7 +246,12 @@ export function AuthShell({
     const revision = sceneRevision.current;
     try {
       if (scene === 'register')
-        await register(registerRequestSchema.parse(draft));
+        await register(
+          registerRequestSchema.parse({
+            email: draft.email,
+            displayName: draft.displayName,
+          }),
+        );
       else
         await login(
           loginRequestSchema.parse({
@@ -252,7 +266,23 @@ export function AuthShell({
         sceneRevision.current === revision
       ) {
         const kind = error instanceof AuthError ? error.kind : 'server';
+        if (
+          scene === 'register' &&
+          kind === 'conflict' &&
+          error instanceof AuthError &&
+          error.code === 'EMAIL_ALREADY_REGISTERED'
+        ) {
+          setFeedback((previous) => ({
+            ...previous,
+            register: {
+              fields: { email: 'This email is already registered.' },
+            },
+          }));
+          form.querySelector<HTMLInputElement>('input[name="email"]')?.focus();
+          return;
+        }
         if (kind === 'verification-pending') {
+          dispatch(registrationEmailRemembered(parsed.data.email));
           router.push('/check-email');
           return;
         }
@@ -260,7 +290,7 @@ export function AuthShell({
           kind === 'unauthenticated'
             ? 'Email or password is incorrect.'
             : kind === 'conflict'
-              ? 'An account with this email already exists.'
+              ? 'We could not complete this request. Try signing in or resetting your password.'
               : kind === 'validation'
                 ? 'We could not validate these details. Please check them and try again.'
                 : kind === 'rate-limited'
@@ -286,7 +316,10 @@ export function AuthShell({
     }
     startTransition(() => {
       requestMode(scene);
-      router.push(scene === 'register' ? '/register' : '/login');
+      const destination = authReturnDestination(window.location.search);
+      const suffix =
+        destination === '/' ? '' : `?next=${encodeURIComponent(destination)}`;
+      router.push(`${scene === 'register' ? '/register' : '/login'}${suffix}`);
     });
   };
   const desktop = useSyncExternalStore(
@@ -513,7 +546,7 @@ export function AuthShell({
                   <h1>{register ? 'Create your account' : 'Welcome back'}</h1>
                   <p className={styles.formLead}>
                     {register
-                      ? 'Your next favourite film is waiting.'
+                      ? 'Verify your email, then choose your password.'
                       : 'Sign in and pick up where you left off.'}
                   </p>
                   {mode === scene && oauthError && (
@@ -597,52 +630,51 @@ export function AuthShell({
                         <span
                           className={styles.fieldError}
                           id={`${scene}-email-error`}
+                          role="alert"
                         >
                           {feedback[scene].fields.email}
                         </span>
                       )}
                     </div>
-                    <div className={styles.field}>
-                      <div className={styles.passwordLabel}>
-                        <label htmlFor={`${scene}-password`}>Password</label>
-                        {!register && (
+                    {!register && (
+                      <div className={styles.field}>
+                        <div className={styles.passwordLabel}>
+                          <label htmlFor={`${scene}-password`}>Password</label>
                           <Link
                             href="/forgot-password"
                             className={styles.forgot}
                           >
                             Forgot password?
                           </Link>
+                        </div>
+                        <input
+                          id={`${scene}-password`}
+                          name="password"
+                          type="password"
+                          required
+                          aria-invalid={!!feedback[scene].fields.password}
+                          aria-describedby={
+                            feedback[scene].fields.password
+                              ? `${scene}-password-error`
+                              : undefined
+                          }
+                          autoComplete="current-password"
+                          value={drafts[scene].password}
+                          onChange={(e) =>
+                            onField(scene, 'password', e.target.value)
+                          }
+                          placeholder="Enter your password"
+                        />
+                        {feedback[scene].fields.password && (
+                          <span
+                            className={styles.fieldError}
+                            id={`${scene}-password-error`}
+                          >
+                            {feedback[scene].fields.password}
+                          </span>
                         )}
                       </div>
-                      <input
-                        id={`${scene}-password`}
-                        name="password"
-                        type="password"
-                        required
-                        aria-invalid={!!feedback[scene].fields.password}
-                        aria-describedby={
-                          feedback[scene].fields.password
-                            ? `${scene}-password-error`
-                            : undefined
-                        }
-                        autoComplete={
-                          register ? 'new-password' : 'current-password'
-                        }
-                        value={drafts[scene].password}
-                        onChange={(e) =>
-                          onField(scene, 'password', e.target.value)
-                        }
-                        placeholder="Enter your password"
-                      />
-                      {feedback[scene].fields.password && (
-                        <span
-                          className={styles.fieldError}
-                          id={`${scene}-password-error`}
-                        >
-                          {feedback[scene].fields.password}
-                        </span>
-                      )}
-                    </div>
+                    )}
                     <Button
                       type="submit"
                       disabled={
@@ -653,12 +685,12 @@ export function AuthShell({
                     >
                       {pending === scene
                         ? register
-                          ? 'Creating account…'
+                          ? 'Sending verification link…'
                           : 'Signing in…'
                         : !comparison && authState.status === 'loading'
                           ? 'Checking your account…'
                           : register
-                            ? 'Create account'
+                            ? 'Continue with email'
                             : 'Sign in'}{' '}
                       <span aria-hidden="true">→</span>
                     </Button>

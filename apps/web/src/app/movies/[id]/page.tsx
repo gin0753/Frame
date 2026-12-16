@@ -5,8 +5,6 @@ import {
   Home,
   Search,
   Compass,
-  Bookmark,
-  CheckCircle2,
   Play,
   ArrowUpRight,
   UserRound,
@@ -18,6 +16,9 @@ import { artwork } from '@/features/movies/data/catalog-adapter';
 import { movieImageFallbacks } from '@/features/movies/data/image-fallbacks';
 import { formatRuntime } from '@/features/movies/presentation';
 import { readDetail } from './detail-data';
+import { MembershipActions } from '@/features/library/membership-actions';
+import { DetailLibraryLink } from '@/features/library/detail-library-link';
+import { DetailBackdrop } from './detail-backdrop';
 import styles from './detail.module.css';
 
 type Props = { params: Promise<{ id: string }> };
@@ -49,23 +50,7 @@ function Rail() {
       <a href="/discover" aria-label="Discover">
         <Compass aria-hidden="true" />
       </a>
-      <span className={styles.railGap} />
-      <button
-        type="button"
-        disabled
-        aria-label="Watchlist — coming soon"
-        title="Watchlist — coming soon"
-      >
-        <Bookmark aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        disabled
-        aria-label="Watched — coming soon"
-        title="Watched — coming soon"
-      >
-        <CheckCircle2 aria-hidden="true" />
-      </button>
+      <DetailLibraryLink />
     </nav>
   );
 }
@@ -140,10 +125,9 @@ export default async function MovieDetailPage({ params }: Props) {
       <main id="main" className={styles.main}>
         <section className={styles.hero} aria-labelledby="film-title">
           <div className={styles.backdrop}>
-            <MovieArtwork
+            <DetailBackdrop
+              key={`${m.id}:${backdrop.src}`}
               artwork={backdrop}
-              sizes="100vw"
-              preload
             />
           </div>
           <div className={styles.shade} />
@@ -176,6 +160,11 @@ export default async function MovieDetailPage({ params }: Props) {
                 <ArrowUpRight size={16} aria-hidden="true" />
               </a>
             )}
+            <MembershipActions
+              movieId={m.id}
+              title={m.title}
+              presentation="detail"
+            />
           </div>
         </section>
         <div className={styles.content}>

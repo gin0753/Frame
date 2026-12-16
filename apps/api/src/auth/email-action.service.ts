@@ -12,11 +12,33 @@ import { DatabaseService } from '../database/database.service';
 import { AuthService } from './auth.service';
 import { EmailDelivery } from './email-delivery.service';
 import { lockActiveUser } from './user-lock';
-import { EmailActionException } from './email-action.exception';
+import {
+  EmailActionException,
+  RegistrationConflictException,
+} from './email-action.exception';
+import { createSession, sessionToken } from './session';
+import { projectPublicUser, publicUserSelect } from '../common/public-user';
 
 const digest = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 type Purpose = 'verify' | 'reset';
+// Legacy pending credentials remain supported, but Google-only and verified
+// accounts cannot acquire or replace a password through registration.
+function credentialSnapshot(
+  user: {
+    id: string;
+    passwordHash: string | null;
+    emailVerificationRequired: boolean;
+    emailVerifiedAt: Date | null;
+  },
+  purpose: Purpose,
+) {
+  if (purpose === 'verify' && user.emailVerifiedAt) return null;
+  if (user.passwordHash) return digest(user.passwordHash);
+  return purpose === 'verify' && user.emailVerificationRequired
+    ? digest(`pending-registration:${user.id}`)
+    : null;
+}
 @Injectable()
 export class EmailActionService {
   // Bootstrap disables Nest logging. Emit only these fixed, sanitized events,
@@ -114,18 +136,16 @@ export class EmailActionService {
   private async registerAccount(input: RegisterRequest) {
     const started = performance.now();
     if (!this.delivery.available) throw new ServiceUnavailableException();
-    const hash = await this.auth.hashPassword(input.password);
     // A conflict never changes an existing credential, display name or ownership.
     await this.client()
       .user.create({
         data: {
           email: input.email,
           displayName: input.displayName,
-          passwordHash: hash,
           emailVerificationRequired: true,
         },
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         if (
           !error ||
           typeof error !== 'object' ||
@@ -133,6 +153,14 @@ export class EmailActionService {
           error.code !== 'P2002'
         )
           throw error;
+        // Resolve the database-enforced duplicate, never overwrite its owner.
+        // Pending registrations still use the existing verification/resend path.
+        const existing = await this.client().user.findUnique({
+          where: { email: input.email },
+          select: { emailVerifiedAt: true },
+        });
+        if (existing?.emailVerifiedAt)
+          throw new RegistrationConflictException();
       });
     await this.requestEmail(input.email, 'verify', started);
     return { status: 'verification_pending' as const };
@@ -140,25 +168,82 @@ export class EmailActionService {
   request(email: string, purpose: Purpose) {
     return this.requestEmail(email, purpose, performance.now());
   }
+  async requestDeletion(userId: string, sessionId: string) {
+    if (!this.delivery.available) throw new ServiceUnavailableException();
+    this.reserveDelivery();
+    const client = this.client();
+    const snapshot = await client.user.findFirst({
+      where: {
+        id: userId,
+        deletedAt: null,
+        passwordHash: null,
+        emailVerifiedAt: { not: null },
+        identities: { some: { provider: 'google' } },
+        sessions: { some: { id: sessionId, expiresAt: { gt: new Date() } } },
+      },
+      select: { email: true, emailVerifiedAt: true, updatedAt: true },
+    });
+    if (!snapshot || !snapshot.emailVerifiedAt)
+      throw new HttpException('Not available', 403);
+    const code = randomBytes(9).toString('base64url');
+    await this.delivery.send(snapshot.email, 'delete', code);
+    await client.$transaction(async (tx) => {
+      await lockActiveUser(tx, userId, this.db.schema);
+      const session = await tx.$queryRaw<
+        Array<{ id: string }>
+      >`SELECT id FROM "Session" WHERE id = ${sessionId}::uuid AND "userId" = ${userId}::uuid FOR UPDATE`;
+      const activeSession = await tx.$queryRaw<
+        Array<{ id: string }>
+      >`SELECT id FROM "Session" WHERE id = ${sessionId}::uuid AND "userId" = ${userId}::uuid AND "expiresAt" > clock_timestamp()`;
+      const user = await tx.user.findFirst({
+        where: {
+          id: userId,
+          deletedAt: null,
+          passwordHash: null,
+          email: snapshot.email,
+          emailVerifiedAt: snapshot.emailVerifiedAt,
+          updatedAt: snapshot.updatedAt,
+          identities: { some: { provider: 'google' } },
+        },
+      });
+      if (!user || session.length !== 1 || activeSession.length !== 1)
+        throw new HttpException('Session changed', 401);
+      const data = {
+        tokenHash: digest(code),
+        credentialDigest: digest(
+          `${user.email}:${user.emailVerifiedAt!.toISOString()}:${user.updatedAt.toISOString()}`,
+        ),
+        sessionId,
+        attempts: 0,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      };
+      await tx.emailActionToken.upsert({
+        where: { userId_purpose: { userId, purpose: 'delete' } },
+        create: { userId, purpose: 'delete', ...data },
+        update: data,
+      });
+    });
+  }
+  private reserveDelivery() {
+    if (this.delivery.mode !== 'resend') return;
+    const now = Date.now();
+    if (this.budget.until <= now) {
+      const date = new Date(now);
+      this.budget = {
+        count: 0,
+        until: Date.UTC(
+          date.getUTCFullYear(),
+          date.getUTCMonth(),
+          date.getUTCDate() + 1,
+        ),
+      };
+    }
+    if (++this.budget.count > 90) throw new HttpException('Rate limited', 429);
+  }
   private async requestEmail(email: string, purpose: Purpose, started: number) {
     if (!this.delivery.available) throw new ServiceUnavailableException();
     // Reserve equally before lookup; leave headroom below the free daily quota.
-    if (this.delivery.mode === 'resend') {
-      const now = Date.now();
-      if (this.budget.until <= now) {
-        const date = new Date(now);
-        this.budget = {
-          count: 0,
-          until: Date.UTC(
-            date.getUTCFullYear(),
-            date.getUTCMonth(),
-            date.getUTCDate() + 1,
-          ),
-        };
-      }
-      if (++this.budget.count > 90)
-        throw new HttpException('Rate limited', 429);
-    }
+    this.reserveDelivery();
     try {
       await this.database('request', async () => {
         const client = this.client();
@@ -178,10 +263,8 @@ export class EmailActionService {
           const user = await tx.user.findUniqueOrThrow({
             where: { id: account.id },
           });
-          return !user.passwordHash ||
-            (purpose === 'verify' && user.emailVerifiedAt)
-            ? null
-            : { id: user.id, credentialDigest: digest(user.passwordHash) };
+          const credentialDigest = credentialSnapshot(user, purpose);
+          return credentialDigest ? { id: user.id, credentialDigest } : null;
         });
         if (!snapshot) return;
         const token = randomBytes(32).toString('base64url');
@@ -208,11 +291,7 @@ export class EmailActionService {
           const user = await tx.user.findUniqueOrThrow({
             where: { id: snapshot.id },
           });
-          if (
-            !user.passwordHash ||
-            digest(user.passwordHash) !== snapshot.credentialDigest ||
-            (purpose === 'verify' && user.emailVerifiedAt)
-          )
+          if (credentialSnapshot(user, purpose) !== snapshot.credentialDigest)
             return;
           const data = {
             tokenHash: digest(token),
@@ -251,7 +330,7 @@ export class EmailActionService {
     if (!snapshot || snapshot.purpose !== purpose)
       throw new EmailActionException();
     const hash = await this.auth.hashPassword(password); // shared admission, outside locks
-    await client.$transaction(async (tx) => {
+    return client.$transaction(async (tx) => {
       await lockActiveUser(tx, snapshot.userId, this.db.schema);
       // All writers lock User first. Check clock only after token lock acquisition.
       await tx.$queryRaw`SELECT id FROM "EmailActionToken" WHERE "tokenHash" = ${tokenHash} FOR UPDATE`;
@@ -263,8 +342,7 @@ export class EmailActionService {
       });
       if (
         eligible.length !== 1 ||
-        !user.passwordHash ||
-        digest(user.passwordHash) !== snapshot.credentialDigest
+        credentialSnapshot(user, purpose) !== snapshot.credentialDigest
       )
         throw new EmailActionException();
       await tx.user.update({
@@ -277,6 +355,19 @@ export class EmailActionService {
       });
       await tx.emailActionToken.deleteMany({ where: { userId: user.id } });
       await tx.session.deleteMany({ where: { userId: user.id } });
+      if (
+        purpose === 'verify' &&
+        user.emailVerificationRequired &&
+        !user.emailVerifiedAt
+      ) {
+        const token = sessionToken();
+        await createSession(tx, user.id, token);
+        const current = await tx.user.findUniqueOrThrow({
+          where: { id: user.id },
+          select: publicUserSelect,
+        });
+        return { token, user: projectPublicUser(current) };
+      }
     });
   }
   private async accountStatus(id: string) {

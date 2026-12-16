@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('embla-carousel-react', () => ({ default: () => [null, undefined] }));
 vi.mock('./unavailable-hero-ambient', () => ({
   UnavailableHeroAmbient: () => <div data-testid="unavailable-ambient" />,

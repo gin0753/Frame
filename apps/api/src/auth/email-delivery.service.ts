@@ -48,16 +48,35 @@ export class EmailDelivery {
   get available() {
     return this.mode !== 'disabled';
   }
-  async send(to: string, purpose: 'verify' | 'reset', token: string) {
+  async send(
+    to: string,
+    purpose: 'verify' | 'reset' | 'delete',
+    token: string,
+  ) {
     if (!this.available) throw new ServiceUnavailableException();
     const action =
-      purpose === 'verify' ? 'Verify your email' : 'Reset your password';
-    const expiry = purpose === 'verify' ? '24 hours' : '30 minutes';
+      purpose === 'delete'
+        ? 'Confirm account deletion'
+        : purpose === 'verify'
+          ? 'Verify your email'
+          : 'Reset your password';
+    const expiry =
+      purpose === 'delete'
+        ? '10 minutes'
+        : purpose === 'verify'
+          ? '24 hours'
+          : '30 minutes';
     // Fragment is never transmitted in the HTTP request, Referer or server logs.
     const link = `${this.auth.origin}/${purpose === 'verify' ? 'verify-email' : 'reset-password'}#token=${token}`;
-    const instruction = `${action} and choose your password. This link expires in ${expiry}.\n${link}`;
-    const text = `FRAME\n\n${instruction}\n\nIf you did not request this, you can ignore this email. No password changes occur until you explicitly confirm.`;
-    const html = `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"></head><body style="margin:0;background:#101113;color:#f4f2ee;font-family:Arial,sans-serif"><main style="max-width:520px;margin:auto;padding:48px 24px"><p style="color:#d99c67;letter-spacing:4px">FRAME</p><h1 style="font-family:Georgia,serif;font-weight:400;font-size:36px">${action}.</h1><p style="line-height:1.7">${`Choose a password to securely confirm this request. Your link expires in ${expiry}.`}</p>${`<a href="${link}" style="display:inline-block;background:#d99c67;color:#101113;padding:16px 24px;border-radius:6px;font-weight:bold;text-decoration:none">${action}</a>`}<p style="color:#a7a8ac;line-height:1.7;margin-top:32px">If you did not request this, you can ignore this email. Opening a link alone does not change your account.</p></main></body></html>`;
+    const instruction =
+      purpose === 'delete'
+        ? `Enter this code in your open FRAME account settings: ${token}\nThis code expires in ${expiry}.`
+        : `${action} and choose your password. This link expires in ${expiry}.\n${link}`;
+    const text = `FRAME\n\n${instruction}\n\nIf you did not request this, you can ignore this email. ${purpose === 'delete' ? 'Your account is not deleted until you explicitly confirm.' : 'No password changes occur until you explicitly confirm.'}`;
+    const html =
+      purpose === 'delete'
+        ? `<p>FRAME account deletion</p><p>Enter this code in your open account settings: <strong>${token}</strong></p><p>Expires in ${expiry}. If you did not request this, ignore this message.</p>`
+        : `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"></head><body style="margin:0;background:#101113;color:#f4f2ee;font-family:Arial,sans-serif"><main style="max-width:520px;margin:auto;padding:48px 24px"><p style="color:#d99c67;letter-spacing:4px">FRAME</p><h1 style="font-family:Georgia,serif;font-weight:400;font-size:36px">${action}.</h1><p style="line-height:1.7">${`Choose a password to securely confirm this request. Your link expires in ${expiry}.`}</p>${`<a href="${link}" style="display:inline-block;background:#d99c67;color:#101113;padding:16px 24px;border-radius:6px;font-weight:bold;text-decoration:none">${action}</a>`}<p style="color:#a7a8ac;line-height:1.7;margin-top:32px">If you did not request this, you can ignore this email. Opening a link alone does not change your account.</p></main></body></html>`;
     const payload =
       this.mode === 'mailpit'
         ? {

@@ -7,46 +7,76 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react';
+import { isCancelledError, useQueryClient } from '@tanstack/react-query';
 import type {
-  AuthResponse,
   LoginRequest,
   RegisterRequest,
   UpdateProfileRequest,
   ChangePasswordRequest,
+  DeleteAccountRequest,
 } from '@frame/contracts';
 import { authClient, AuthError } from './client';
 import { emailClient } from './email-client';
-
-type User = AuthResponse['user'];
-export type AuthState =
-  | { status: 'loading' }
-  | { status: 'unauthenticated' }
-  | { status: 'unavailable' }
-  | { status: 'authenticated'; user: User };
+import { accountDeletionConfirmed, logoutConfirmed } from '@/state/feedback';
+import { StateProvider } from '@/state/provider';
+import { useAppDispatch, useAppSelector, useAppStore } from '@/state/hooks';
+import {
+  authPublished,
+  authRetired,
+  authResumed,
+  type AuthScope,
+  type AuthState,
+} from './slice';
+export type { AuthState } from './slice';
 
 type AuthContextValue = {
   state: AuthState;
+  scope: AuthScope;
+  invalidate: (scope: AuthScope) => void;
   login: (input: LoginRequest) => Promise<void>;
   register: (input: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   revalidate: () => Promise<void>;
   updateProfile: (input: UpdateProfileRequest) => Promise<void>;
   changePassword: (input: ChangePasswordRequest) => Promise<void>;
+  deleteAccount: (input: DeleteAccountRequest) => Promise<void>;
   confirmEmailAction: (
     purpose: 'verify' | 'reset',
     token: string,
     password: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AuthState>({ status: 'loading' });
+  return (
+    <StateProvider>
+      <AuthController>{children}</AuthController>
+    </StateProvider>
+  );
+}
+
+function AuthController({ children }: { children: React.ReactNode }) {
+  const state = useAppSelector((root) => root.auth.current);
+  const scope = useAppSelector((root) => root.auth.scope);
+  const store = useAppStore();
+  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
+  const retire = useCallback(() => {
+    dispatch(authRetired());
+  }, [dispatch]);
+  const cancelRead = useCallback(() => {
+    void queryClient.cancelQueries({ queryKey: ['auth', 'check'] });
+  }, [queryClient]);
+  const publish = useCallback(
+    (next: AuthState) => {
+      dispatch(authPublished(next));
+    },
+    [dispatch],
+  );
   const revision = useRef(0);
-  const currentRequest = useRef<AbortController | null>(null);
   const mutations = useRef(0);
   const mutationRequests = useRef(new Set<AbortController>());
   const mounted = useRef(false);
@@ -56,21 +86,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const revalidate = useCallback(async () => {
     if (mutations.current) return;
-    currentRequest.current?.abort();
-    const controller = new AbortController();
-    currentRequest.current = controller;
+    cancelRead();
     const version = ++revision.current;
+    const queryKey = ['auth', 'check', version];
     try {
-      const result = await authClient.me(controller.signal);
+      const result = await queryClient.fetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => authClient.me(signal),
+        retry: false,
+        gcTime: 0,
+        staleTime: 0,
+      });
       if (mounted.current && revision.current === version)
-        setState({ status: 'authenticated', user: result.user });
+        publish({ status: 'authenticated', user: result.user });
     } catch (error) {
       if (
         mounted.current &&
-        !controller.signal.aborted &&
+        !isCancelledError(error) &&
         revision.current === version
       )
-        setState({
+        publish({
           status:
             error instanceof AuthError && error.kind === 'unauthenticated'
               ? 'unauthenticated'
@@ -78,14 +113,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
     } finally {
       if (revision.current === version) restoring.current = false;
-      if (currentRequest.current === controller) currentRequest.current = null;
+      // Redux owns the auth snapshot; this is a transport-only session check.
+      queryClient.removeQueries({ queryKey, exact: true });
     }
-  }, []);
+  }, [publish, cancelRead, queryClient]);
 
   useEffect(() => {
     mounted.current = true;
-    // This starts an asynchronous identity request; it does not synchronously set state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // TanStack owns cancellation of this asynchronous session check.
     void revalidate();
     const onVisible = () => {
       if (document.visibilityState === 'visible') void revalidate();
@@ -95,9 +130,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // A BFCache restore need not emit focus/visibility events. Retire the
       // cached identity immediately and recheck the actual cookie/session.
       restoring.current = true;
+      retire();
       revision.current++;
-      currentRequest.current?.abort();
-      setState({ status: 'loading' });
+      cancelRead();
+      publish({ status: 'loading' });
       void revalidate();
     };
     window.addEventListener('focus', onVisible);
@@ -105,10 +141,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       mounted.current = false;
+      retire();
       // Invalidate the current generation, including requests started after mount.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       revision.current++;
-      currentRequest.current?.abort();
+      cancelRead();
       // Abort every mutation still active at cleanup time.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       for (const controller of mutationRequests.current) controller.abort();
@@ -116,7 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [revalidate]);
+  }, [revalidate, retire, cancelRead, publish]);
 
   const mutate = useCallback(
     async (
@@ -131,7 +168,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new AuthError('unavailable');
       if (kind === 'profile') profilePending.current = true;
       else securityMutations.current++;
-      currentRequest.current?.abort();
+      // Retire private state before a security operation can replace the cookie.
+      if (kind !== 'profile') retire();
+      cancelRead();
       const controller = new AbortController();
       mutationRequests.current.add(controller);
       const version = ++revision.current;
@@ -143,12 +182,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // A confirmed revocation is authoritative even if another request
           // started while it was pending. Retire every earlier identity operation.
           revision.current++;
-          currentRequest.current?.abort();
+          cancelRead();
           for (const pending of mutationRequests.current)
             if (pending !== controller) pending.abort();
-          setState(next);
+          publish(next);
         } else if (mounted.current && revision.current === version)
-          setState(next);
+          publish(next);
         else if (kind !== 'auth') throw new AuthError('unavailable');
       } catch (error) {
         failed = true;
@@ -160,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           error.kind === 'unauthenticated'
         ) {
           revision.current++;
-          setState({ status: 'unauthenticated' });
+          publish({ status: 'unauthenticated' });
         }
         throw error;
       } finally {
@@ -168,6 +207,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (kind === 'profile') profilePending.current = false;
         else securityMutations.current--;
         mutationRequests.current.delete(controller);
+        // A rejected password check does not revoke the known session. Restore
+        // access with a fresh generation without adding a background auth read.
+        if (
+          failed &&
+          kind === 'password' &&
+          mounted.current &&
+          revision.current === version
+        ) {
+          dispatch(authResumed());
+        }
         if (restoring.current && mounted.current && !mutations.current)
           void revalidate();
         if (
@@ -180,16 +229,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           void revalidate();
       }
     },
-    [revalidate],
+    [revalidate, retire, cancelRead, publish, dispatch],
   );
 
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
+      scope,
+      invalidate: (expected) => {
+        const active = store.getState().auth.scope;
+        if (
+          active.userId !== expected.userId ||
+          active.generation !== expected.generation ||
+          !active.userId
+        )
+          return;
+        retire();
+        void revalidate();
+      },
       confirmEmailAction: async (purpose, token, password) => {
+        let registered = false;
         try {
           await mutate(async (signal) => {
-            await emailClient.consume(purpose, token, password, signal);
+            const result = await emailClient.consume(
+              purpose,
+              token,
+              password,
+              signal,
+            );
+            if (result?.status === 'registered') {
+              registered = true;
+              return { status: 'authenticated', user: result.user };
+            }
             // Mailbox proof can concern a different account than the current cookie.
             // Re-read the cookie rather than inventing a session or signing out another user.
             try {
@@ -206,6 +277,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               };
             }
           }, 'password');
+          return registered;
         } catch (error) {
           // Public mail forms can submit while the initial identity read is pending.
           // A recoverable action failure must not leave that aborted read loading forever.
@@ -233,6 +305,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return { status: 'unauthenticated' };
         }, 'password');
       },
+      deleteAccount: (input) => {
+        if (state.status !== 'authenticated')
+          return Promise.reject(new AuthError('unauthenticated'));
+        return mutate(async (signal) => {
+          await authClient.deleteAccount(input, signal, state.user.id);
+          dispatch(accountDeletionConfirmed());
+          return { status: 'unauthenticated' };
+        }, 'password');
+      },
       login: (input) =>
         mutate(async (signal) => ({
           status: 'authenticated',
@@ -246,11 +327,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout: () =>
         mutate(async (signal) => {
           await authClient.logout(signal);
+          dispatch(logoutConfirmed());
           return { status: 'unauthenticated' };
         }),
       revalidate,
     }),
-    [state, mutate, revalidate],
+    [state, scope, store, retire, mutate, revalidate, dispatch],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

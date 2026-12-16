@@ -52,6 +52,15 @@ model OAuthTransaction {
   @@index([expiresAt])
 }
 
+// Retains only identity digests briefly to reject pre-deletion OAuth callbacks.
+model DeletedIdentityBarrier {
+  identityHash String   @id @db.Char(64)
+  deletedAt   DateTime @db.Timestamptz(3)
+  expiresAt   DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
 model Session {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid
@@ -98,6 +107,8 @@ model EmailActionToken {
   purpose          String
   tokenHash        String   @unique @db.Char(64)
   credentialDigest String   @db.Char(64)
+  sessionId        String?  @db.Uuid
+  attempts         Int      @default(0)
   expiresAt        DateTime @db.Timestamptz(3)
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
 

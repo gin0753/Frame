@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { CatalogRetry } from '@/features/movies/components/catalog-retry';
 import { MovieResultsGrid } from '@/features/movies/components/movie-results-grid';
 import { toMoviePreview } from '@/features/movies/data/catalog-adapter';
 import { movieImageFallbacks } from '@/features/movies/data/image-fallbacks';
@@ -36,14 +36,7 @@ export async function SearchResults({
             ? 'Please try again shortly.'
             : 'Please try your search again.'}
         </p>
-        {/* A native GET submission bypasses the client router cache, including same-URL retries. */}
-        <form action="/search" method="get">
-          <input type="hidden" name="q" value={q} />
-          <input type="hidden" name="page" value={requestedPage} />
-          <Button variant="secondary" type="submit">
-            Try again
-          </Button>
-        </form>
+        <CatalogRetry action="/search" values={{ q, page: requestedPage }} />
       </section>
     );
   }

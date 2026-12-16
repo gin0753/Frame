@@ -20,6 +20,7 @@ export const apiErrorSchema = z.strictObject({
       'INVALID_CURRENT_PASSWORD',
       'INVALID_EMAIL_ACTION',
       'EMAIL_VERIFICATION_REQUIRED',
+      'EMAIL_ALREADY_REGISTERED',
       'PASSWORD_UNCHANGED',
       'UNAUTHENTICATED',
       'FORBIDDEN',
@@ -95,16 +96,28 @@ const registrationPassword = loginPassword
   );
 export const registerRequestSchema = z.strictObject({
   email: authEmail,
-  password: registrationPassword,
   displayName: displayNameSchema,
 });
 export const loginRequestSchema = z.strictObject({
   email: authEmail,
   password: loginPassword,
 });
-export const changePasswordRequestSchema = z.strictObject({ currentPassword: loginPassword, newPassword: registrationPassword });
+export const changePasswordRequestSchema = z.strictObject({
+  currentPassword: loginPassword,
+  newPassword: registrationPassword,
+});
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
-export const updateProfileRequestSchema = z.strictObject({ displayName: displayNameSchema });
+export const deleteAccountRequestSchema = z.discriminatedUnion('method', [
+  z.strictObject({ method: z.literal('password'), password: loginPassword }),
+  z.strictObject({
+    method: z.literal('email'),
+    code: z.string().regex(/^[A-Za-z0-9_-]{12}$/),
+  }),
+]);
+export type DeleteAccountRequest = z.infer<typeof deleteAccountRequestSchema>;
+export const updateProfileRequestSchema = z.strictObject({
+  displayName: displayNameSchema,
+});
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 export const logoutRequestSchema = z.strictObject({});
 // Canonical ordering is password, then google; reject duplicate/reordered wire data.
@@ -131,13 +144,21 @@ const googleAvatarAddress = z.url({
   protocol: /^https$/,
   hostname: /^(lh3|lh4)\.googleusercontent\.com$/,
 });
-export const googleAvatarUrlSchema = z.string().max(2048).refine((value) =>
-  googleAvatarAddress.safeParse(value).success &&
-  // z.url performs real URL parsing. Reject URL-parser repairs and authority extras.
-  /^https:\/\/lh[34]\.googleusercontent\.com(?::443)?\//i.test(value) &&
-  !/[\s\\\u0000-\u001f\u007f]/u.test(value) &&
-  !value.includes('#') && !/%(?![0-9a-f]{2})/i.test(value)
-).describe('Optional provider picture: HTTPS, exact lh3/lh4.googleusercontent.com hosts, default port, no credentials, fragment, whitespace or backslash; maximum 2048 characters. Opaque path/query preserved.');
+export const googleAvatarUrlSchema = z
+  .string()
+  .max(2048)
+  .refine(
+    (value) =>
+      googleAvatarAddress.safeParse(value).success &&
+      // z.url performs real URL parsing. Reject URL-parser repairs and authority extras.
+      /^https:\/\/lh[34]\.googleusercontent\.com(?::443)?\//i.test(value) &&
+      !/[\s\\\u0000-\u001f\u007f]/u.test(value) &&
+      !value.includes('#') &&
+      !/%(?![0-9a-f]{2})/i.test(value),
+  )
+  .describe(
+    'Optional provider picture: HTTPS, exact lh3/lh4.googleusercontent.com hosts, default port, no credentials, fragment, whitespace or backslash; maximum 2048 characters. Opaque path/query preserved.',
+  );
 export const publicUserSchema = z.strictObject({
   id: z.uuid(),
   email: z.email().max(254),
@@ -150,29 +171,107 @@ export const authResponseSchema = z.strictObject({ user: publicUserSchema });
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type AuthResponse = z.infer<typeof authResponseSchema>;
-export const googleOAuthAvailabilitySchema = z.strictObject({ available: z.boolean() });
-export const googleOAuthErrorSchema = z.enum(['oauth_cancelled', 'oauth_expired', 'oauth_conflict', 'oauth_unavailable', 'oauth_failed']);
+export const googleOAuthAvailabilitySchema = z.strictObject({
+  available: z.boolean(),
+});
+export const googleOAuthErrorSchema = z.enum([
+  'oauth_cancelled',
+  'oauth_expired',
+  'oauth_conflict',
+  'oauth_unavailable',
+  'oauth_failed',
+]);
 export const googleOAuthSourceSchema = z.enum(['login', 'register']);
 export const googleOAuthContracts = {
-  start: { method: 'get', path: '/api/v1/auth/google', operationId: 'startGoogleOAuth' },
-  callback: { method: 'get', path: '/api/v1/auth/google/callback', operationId: 'googleOAuthCallback' },
-  availability: { method: 'get', path: '/api/v1/auth/google/availability', operationId: 'googleOAuthAvailability', response: googleOAuthAvailabilitySchema },
+  start: {
+    method: 'get',
+    path: '/api/v1/auth/google',
+    operationId: 'startGoogleOAuth',
+  },
+  callback: {
+    method: 'get',
+    path: '/api/v1/auth/google/callback',
+    operationId: 'googleOAuthCallback',
+  },
+  availability: {
+    method: 'get',
+    path: '/api/v1/auth/google/availability',
+    operationId: 'googleOAuthAvailability',
+    response: googleOAuthAvailabilitySchema,
+  },
 } as const;
 export const emailAddressRequestSchema = z.strictObject({ email: authEmail });
-export const emailActionRequestSchema = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: registrationPassword });
+export const emailActionRequestSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  password: registrationPassword,
+});
 export type EmailAddressRequest = z.infer<typeof emailAddressRequestSchema>;
 export type EmailActionRequest = z.infer<typeof emailActionRequestSchema>;
-export const registrationPendingSchema = z.strictObject({ status: z.literal('verification_pending') });
-export const registrationResponseSchema = z.union([authResponseSchema, registrationPendingSchema]);
-export const emailAcceptedSchema = z.strictObject({ status: z.literal('accepted') });
-export const emailStatusSchema = z.strictObject({ available: z.boolean(), verified: z.boolean(), passwordAccount: z.boolean() });
+export const registrationPendingSchema = z.strictObject({
+  status: z.literal('verification_pending'),
+});
+export const registrationResponseSchema = registrationPendingSchema;
+export const emailVerificationResponseSchema = z.discriminatedUnion('status', [
+  z.strictObject({
+    status: z.literal('registered'),
+    user: authResponseSchema.shape.user,
+  }),
+  z.strictObject({ status: z.literal('verified') }),
+]);
+export const emailAcceptedSchema = z.strictObject({
+  status: z.literal('accepted'),
+});
+export const emailStatusSchema = z.strictObject({
+  available: z.boolean(),
+  verified: z.boolean(),
+  passwordAccount: z.boolean(),
+});
 export const emailContracts = {
- availability: { method: 'get', path: '/api/v1/auth/email/availability', operationId: 'emailAvailability', response: googleOAuthAvailabilitySchema, successStatus: 200 },
- status: { method: 'get', path: '/api/v1/me/email', operationId: 'currentEmailStatus', response: emailStatusSchema, successStatus: 200 },
- resend: { method: 'post', path: '/api/v1/auth/email/resend', operationId: 'resendVerification', request: emailAddressRequestSchema, response: emailAcceptedSchema, successStatus: 202 },
- forgot: { method: 'post', path: '/api/v1/auth/password/forgot', operationId: 'forgotPassword', request: emailAddressRequestSchema, response: emailAcceptedSchema, successStatus: 202 },
- verify: { method: 'post', path: '/api/v1/auth/email/verify', operationId: 'verifyEmail', request: emailActionRequestSchema, successStatus: 204 },
- reset: { method: 'post', path: '/api/v1/auth/password/reset', operationId: 'resetPassword', request: emailActionRequestSchema, successStatus: 204 },
+  availability: {
+    method: 'get',
+    path: '/api/v1/auth/email/availability',
+    operationId: 'emailAvailability',
+    response: googleOAuthAvailabilitySchema,
+    successStatus: 200,
+  },
+  status: {
+    method: 'get',
+    path: '/api/v1/me/email',
+    operationId: 'currentEmailStatus',
+    response: emailStatusSchema,
+    successStatus: 200,
+  },
+  resend: {
+    method: 'post',
+    path: '/api/v1/auth/email/resend',
+    operationId: 'resendVerification',
+    request: emailAddressRequestSchema,
+    response: emailAcceptedSchema,
+    successStatus: 202,
+  },
+  forgot: {
+    method: 'post',
+    path: '/api/v1/auth/password/forgot',
+    operationId: 'forgotPassword',
+    request: emailAddressRequestSchema,
+    response: emailAcceptedSchema,
+    successStatus: 202,
+  },
+  verify: {
+    method: 'post',
+    path: '/api/v1/auth/email/verify',
+    operationId: 'verifyEmail',
+    request: emailActionRequestSchema,
+    response: emailVerificationResponseSchema,
+    successStatus: 200,
+  },
+  reset: {
+    method: 'post',
+    path: '/api/v1/auth/password/reset',
+    operationId: 'resetPassword',
+    request: emailActionRequestSchema,
+    successStatus: 204,
+  },
 } as const;
 // Authentication route descriptors shared by API and clients.
 export const authContracts = {
@@ -209,10 +308,34 @@ export const authContracts = {
 } as const;
 
 export const userContracts = {
-  changePassword: { method: 'post', path: '/api/v1/me/password', operationId: 'changeCurrentUserPassword', request: changePasswordRequestSchema, successStatus: 204 },
+  deletionChallenge: {
+    method: 'post',
+    path: '/api/v1/me/deletion-challenge',
+    operationId: 'requestDeletionChallenge',
+    request: z.strictObject({}),
+    successStatus: 204,
+  },
+  deleteAccount: {
+    method: 'delete',
+    path: '/api/v1/me',
+    operationId: 'deleteCurrentUser',
+    request: deleteAccountRequestSchema,
+    successStatus: 204,
+  },
+  changePassword: {
+    method: 'post',
+    path: '/api/v1/me/password',
+    operationId: 'changeCurrentUserPassword',
+    request: changePasswordRequestSchema,
+    successStatus: 204,
+  },
   updateProfile: {
-    method: 'patch', path: '/api/v1/me', operationId: 'updateCurrentUserProfile',
-    request: updateProfileRequestSchema, response: authResponseSchema, successStatus: 200,
+    method: 'patch',
+    path: '/api/v1/me',
+    operationId: 'updateCurrentUserProfile',
+    request: updateProfileRequestSchema,
+    response: authResponseSchema,
+    successStatus: 200,
   },
 } as const;
 
@@ -326,6 +449,149 @@ export const movieParamsSchema = z.strictObject({
     .regex(movieIdPattern)
     .describe('Positive TMDB int32 movie ID (1–2147483647).'),
 });
+// Library mutation input is intentionally independent of catalog availability.
+// State-dependent validation is also required atomically at the database write.
+export const libraryPatchSchema = z
+  .strictObject({
+    inWatchlist: z.boolean().optional(),
+    isFavorite: z.boolean().optional(),
+    isWatched: z.boolean().optional(),
+    viewedOn: z.iso.date().nullable().optional(),
+  })
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    {
+      message: 'At least one field is required.',
+    },
+  )
+  .refine((value) => !(value.isWatched === false && value.viewedOn != null), {
+    message: 'A viewing date requires watched membership.',
+  })
+  .refine(
+    (value) =>
+      value.viewedOn == null ||
+      value.viewedOn <= new Date().toISOString().slice(0, 10),
+    { message: 'Viewing date cannot be in the future.' },
+  );
+export type LibraryPatch = z.infer<typeof libraryPatchSchema>;
+
+export const libraryRemovalSchema = z.discriminatedUnion('scope', [
+  z.strictObject({
+    collection: z.enum(['watchlist', 'favorites', 'watched']),
+    scope: z.literal('selected'),
+    movieIds: z.array(identity).min(1).max(100),
+  }),
+  z.strictObject({
+    collection: z.enum(['watchlist', 'favorites', 'watched']),
+    scope: z.literal('all'),
+  }),
+]);
+export type LibraryRemoval = z.infer<typeof libraryRemovalSchema>;
+export const libraryRemovalResponseSchema = z.strictObject({
+  removedCount: z.number().int().nonnegative(),
+});
+
+export const libraryMembershipSchema = z.strictObject({
+  tmdbMovieId: identity,
+  inWatchlist: z.boolean(),
+  isFavorite: z.boolean(),
+  isWatched: z.boolean(),
+  viewedOn: z.iso.date().nullable(),
+});
+export const libraryMembershipsQuerySchema = z.strictObject({
+  ids: z
+    .string()
+    .max(1099)
+    .refine((value) => {
+      const ids = value.split(',');
+      return (
+        ids.length > 0 &&
+        ids.length <= 100 &&
+        ids.every((id) => movieIdPattern.test(id))
+      );
+    }, 'Supply 1 to 100 comma-separated TMDB movie IDs.'),
+});
+export const libraryMembershipsResponseSchema = z.strictObject({
+  items: z.array(libraryMembershipSchema).max(100),
+});
+export const libraryCollectionQuerySchema = z
+  .strictObject({
+    collection: z.enum(['watchlist', 'favorites', 'watched']),
+    page: popularQuerySchema.shape.page,
+    q: z.string().trim().min(1).max(200).optional(),
+    genreId: movieParamsSchema.shape.tmdbMovieId.optional(),
+    sort: z.enum(['updated', 'viewed', 'title', 'release']).default('updated'),
+  })
+  .refine(
+    (query) => query.sort !== 'viewed' || query.collection === 'watched',
+    { message: 'Viewing date sort requires the watched collection.' },
+  );
+export const libraryEntrySchema = libraryMembershipSchema.extend({
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const libraryCollectionResponseSchema = z.strictObject({
+  items: z
+    .array(
+      libraryEntrySchema.extend({
+        movie: movieSummarySchema.nullable(),
+        catalogStatus: z.enum(['live', 'removed', 'unavailable']),
+      }),
+    )
+    .max(20),
+  page: z.number().int().min(1).max(500),
+  pageSize: z.literal(20),
+  total: z.number().int().nonnegative(),
+});
+// Account precondition only: ownership always comes from the authenticated session.
+export const libraryIdentityHeadersSchema = z.object({
+  'x-frame-expected-user-id': z
+    .uuid()
+    .describe(
+      'Required expected account ID from the active authentication context. Missing or malformed: 400 VALIDATION_ERROR. Session account mismatch: 401 UNAUTHENTICATED, before Library reads or writes. This is not a credential or a session-generation identifier.',
+    ),
+});
+export const libraryContracts = {
+  remove: {
+    method: 'post',
+    path: '/api/v1/me/library/remove',
+    operationId: 'removeLibraryMemberships',
+    headers: libraryIdentityHeadersSchema,
+    request: libraryRemovalSchema,
+    response: libraryRemovalResponseSchema,
+  },
+  collection: {
+    method: 'get',
+    path: '/api/v1/me/library',
+    operationId: 'getLibraryCollection',
+    headers: libraryIdentityHeadersSchema,
+    query: libraryCollectionQuerySchema,
+    response: libraryCollectionResponseSchema,
+  },
+  memberships: {
+    method: 'get',
+    path: '/api/v1/me/library/memberships',
+    operationId: 'getLibraryMemberships',
+    headers: libraryIdentityHeadersSchema,
+    query: libraryMembershipsQuerySchema,
+    response: libraryMembershipsResponseSchema,
+  },
+  patch: {
+    method: 'patch',
+    path: '/api/v1/me/library/{tmdbMovieId}',
+    operationId: 'patchLibraryMembership',
+    headers: libraryIdentityHeadersSchema,
+    params: movieParamsSchema,
+    request: libraryPatchSchema,
+    response: libraryMembershipSchema,
+  },
+} as const;
+export type LibraryCollectionQuery = z.infer<
+  typeof libraryCollectionQuerySchema
+>;
+export type LibraryMembershipsQuery = z.infer<
+  typeof libraryMembershipsQuerySchema
+>;
 // Native GET empty optional controls mean unset. Arrays remain invalid.
 const optionalGenre = z
   .string()

@@ -4,5 +4,6 @@ import { DatabaseModule } from './database/database.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
-@Module({ imports: [HealthModule, DatabaseModule, CatalogModule, AuthModule, UsersModule] })
+import { LibraryModule } from './library/library.module';
+@Module({ imports: [HealthModule, DatabaseModule, CatalogModule, AuthModule, UsersModule, LibraryModule] })
 export class AppModule {}

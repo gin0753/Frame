@@ -225,8 +225,9 @@
   line-height: 1.5;
 }
 .formInner form {
+  --auth-form-gap: 1.15rem;
   display: grid;
-  gap: 1.15rem;
+  gap: var(--auth-form-gap);
   margin-top: 2rem;
 }
 .formInner form.googleForm {
@@ -255,6 +256,9 @@
 }
 .formInner input:hover {
   border-color: #ffffff60;
+}
+.formInner input[aria-invalid='true'] {
+  border-color: #e2a39b;
 }
 .submit {
   width: 100%;
@@ -590,6 +594,12 @@
   display: grid;
   gap: 0.35rem;
 }
+.field:has(input[name='email'][aria-invalid='true']) {
+  gap: 12px;
+}
+.field:has(input[name='email'][aria-invalid='true']) + .submit {
+  margin-top: calc(24px - var(--auth-form-gap));
+}
 .passwordLabel {
   display: flex;
   align-items: center;
@@ -668,7 +678,7 @@
     margin-top: 0.5rem;
   }
   .formInner form {
-    gap: 0.8rem;
+    --auth-form-gap: 0.8rem;
     margin-top: 1.5rem;
   }
   .formInner form.googleForm {

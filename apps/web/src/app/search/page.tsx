@@ -4,11 +4,14 @@ import { Suspense } from 'react';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { Button } from '@/components/ui/button';
+import { CatalogAtmosphere } from '@/components/visual/catalog-atmosphere';
+import { Search, ArrowRight } from 'lucide-react';
 
 import { parseSearchParams } from '@/features/movies/data/search-params';
 
 import styles from './search.module.css';
 import { SearchResults } from './search-results';
+import { SearchField } from './search-field';
 
 export const metadata: Metadata = {
   title: 'Search films — FRAME',
@@ -33,39 +36,60 @@ export default async function SearchPage({
   const query = parseSearchParams(await searchParams);
   const invalid = query.status === 'invalid';
   return (
-    <>
+    <div className={styles.page}>
+      <CatalogAtmosphere
+        mode={query.status === 'initial' ? 'silk' : 'aurora'}
+      />
       <Header context="search" />
-      <main id="main" className={`container-shell ${styles.main}`}>
-        <h1 className={styles.title}>Search films</h1>
-        <p className={styles.description}>Find a film by its title.</p>
-        <form
-          action="/search"
-          method="get"
-          role="search"
-          aria-label="Film search"
-          className={styles.form}
+      <main
+        id="main"
+        className={`container-shell ${styles.main} ${query.status === 'initial' ? styles.initialMain : ''}`}
+      >
+        <div
+          className={
+            query.status === 'initial' ? styles.initialComposition : undefined
+          }
         >
-          <label htmlFor="film-title">Film title</label>
-          <div className={styles.controls}>
-            <input
-              id="film-title"
-              type="search"
-              name="q"
-              defaultValue={query.q}
-              maxLength={200}
-              placeholder="Enter a film title"
-              aria-invalid={invalid || undefined}
-              aria-describedby={invalid ? 'search-validation' : undefined}
-            />
-            <Button type="submit" className={styles.submit}>
-              Search
-            </Button>
+          <div className={styles.searchCluster}>
+            <h1 className={styles.title}>
+              {query.status === 'initial' ? (
+                <>
+                  Find your <em>next film.</em>
+                </>
+              ) : (
+                <>
+                  Search <em>films.</em>
+                </>
+              )}
+            </h1>
+            <form
+              key={`${query.q}:${query.page ?? ''}`}
+              action="/search"
+              method="get"
+              role="search"
+              aria-label="Film search"
+              className={styles.form}
+            >
+              <label htmlFor="film-title" className="sr-only">
+                Film title
+              </label>
+              <div className={styles.controls}>
+                <Search size={20} aria-hidden="true" />
+                <SearchField value={query.q} invalid={invalid} />
+                <Button
+                  type="submit"
+                  aria-label="Search"
+                  className={styles.submit}
+                >
+                  <span>Search</span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
         <div className={styles.results}>
-          {query.status === 'initial' ? (
-            <p className={styles.summary}>Enter a title to begin.</p>
-          ) : invalid ? (
+          {query.status === 'initial' ? null : invalid ? (
             <div className={styles.state}>
               <h2>Check your search</h2>
               <p id="search-validation">
@@ -86,6 +110,6 @@ export default async function SearchPage({
         </div>
       </main>
       <Footer homeHref="/#discover" />
-    </>
+    </div>
   );
 }

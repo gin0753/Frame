@@ -18,6 +18,7 @@ vi.mock('./client', async (original) => {
       logout: vi.fn(),
       updateProfile: vi.fn(),
       changePassword: vi.fn(),
+      deleteAccount: vi.fn(),
     },
   };
 });
@@ -30,16 +31,19 @@ const user = {
 };
 const input = {
   email: user.email,
-  password: 'twelve chars!',
   displayName: 'A',
 };
-function EmailActionView() {
+function EmailActionView({
+  purpose = 'reset',
+}: {
+  purpose?: 'verify' | 'reset';
+}) {
   const { confirmEmailAction } = useAuth();
   return (
     <button
       onClick={() =>
         void confirmEmailAction(
-          'reset',
+          purpose,
           'a'.repeat(43),
           'synthetic replacement',
         ).catch(() => {})
@@ -112,15 +116,32 @@ it('a recoverable public email failure revalidates an aborted initial identity r
   expect(screen.queryByText('A')).not.toBeInTheDocument();
 });
 function View() {
-  const { state, login, register, logout, updateProfile, changePassword } =
-    useAuth();
+  const {
+    state,
+    scope,
+    login,
+    register,
+    logout,
+    updateProfile,
+    changePassword,
+    deleteAccount,
+  } = useAuth();
   return (
     <>
       <output>{state.status}</output>
+      <span data-testid="private-scope">{scope.userId ?? 'retired'}</span>
       {state.status === 'authenticated' && (
         <span>{state.user.displayName}</span>
       )}
-      <button onClick={() => void login(input).catch(() => {})}>login</button>
+      <button
+        onClick={() =>
+          void login({ email: input.email, password: 'twelve chars!' }).catch(
+            () => {},
+          )
+        }
+      >
+        login
+      </button>
       <button onClick={() => void register(input).catch(() => {})}>
         register
       </button>
@@ -141,6 +162,16 @@ function View() {
         }
       >
         change password
+      </button>
+      <button
+        onClick={() =>
+          void deleteAccount({
+            method: 'password',
+            password: 'old password',
+          }).catch(() => {})
+        }
+      >
+        delete account
       </button>
     </>
   );
@@ -183,6 +214,42 @@ it('starts loading, distinguishes 401 from outage, and revalidates on focus', as
   expect(await screen.findByText('unavailable')).toBeInTheDocument();
   expect(authClient.me).toHaveBeenCalledTimes(2);
 });
+it.each(['503', 'network failure'])(
+  'keeps last verified identity unverified after %s, then restores the scope',
+  async () => {
+    vi.mocked(authClient.me)
+      .mockResolvedValueOnce({ user })
+      .mockRejectedValueOnce(new AuthError('unavailable'))
+      .mockResolvedValueOnce({ user });
+    function Snapshot() {
+      const { state, scope } = useAuth();
+      return <output>{JSON.stringify({ state, scope })}</output>;
+    }
+    render(
+      <AuthProvider>
+        <Snapshot />
+      </AuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/"status":"authenticated"/)).toBeInTheDocument(),
+    );
+    act(() => window.dispatchEvent(new Event('focus')));
+    await waitFor(() =>
+      expect(screen.getByText(/"status":"unavailable"/)).toHaveTextContent(
+        'lastVerifiedUser',
+      ),
+    );
+    expect(screen.getByText(/"status":"unavailable"/)).toHaveTextContent(
+      '"userId":null',
+    );
+    act(() => window.dispatchEvent(new Event('focus')));
+    await waitFor(() =>
+      expect(screen.getByText(/"status":"authenticated"/)).toHaveTextContent(
+        user.id,
+      ),
+    );
+  },
+);
 it('updates on login and registration, retains state on failed logout, then logs out', async () => {
   vi.mocked(authClient.me).mockRejectedValue(new AuthError('unauthenticated'));
   vi.mocked(authClient.login).mockResolvedValue({ user });
@@ -202,10 +269,15 @@ it('updates on login and registration, retains state on failed logout, then logs
   vi.mocked(authClient.me).mockRejectedValue(new AuthError('unavailable'));
   await human.click(screen.getByText('logout'));
   await screen.findByText('unavailable');
+  expect(screen.queryByText('Signed out')).not.toBeInTheDocument();
   await human.click(screen.getByText('register'));
   await screen.findByText('authenticated');
   await human.click(screen.getByText('logout'));
   await screen.findByText('unauthenticated');
+  expect(
+    screen.getByText('Signed out').closest('[role="status"]'),
+  ).toHaveTextContent(/^Signed out$/);
+  expect(screen.getByTestId('private-scope')).toHaveTextContent('retired');
 });
 it('does not allow an old me response to overwrite a successful login', async () => {
   let resolve!: (value: { user: typeof user }) => void;
@@ -315,6 +387,28 @@ it('password success invalidates pending identity work without redundant logout'
   expect(screen.queryByText('A')).not.toBeInTheDocument();
   expect(authClient.logout).not.toHaveBeenCalled();
 });
+it('retires private scope during deletion and clears identity on success', async () => {
+  const deletion = deferred<void>();
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(authClient.deleteAccount).mockReturnValue(deletion.promise);
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('delete account'));
+  expect(screen.getByTestId('private-scope')).toHaveTextContent('retired');
+  expect(screen.queryByText('Account deleted')).not.toBeInTheDocument();
+  await act(async () => deletion.resolve());
+  expect(await screen.findByText('Account deleted')).toBeInTheDocument();
+  expect(
+    screen.getByText('Your account has been successfully deleted.'),
+  ).toBeInTheDocument();
+  await screen.findByText('unauthenticated');
+  expect(screen.queryByText('A')).not.toBeInTheDocument();
+  expect(authClient.logout).not.toHaveBeenCalled();
+});
 it('account mutation 401 invalidates identity while recoverable profile errors keep it', async () => {
   vi.mocked(authClient.me).mockResolvedValue({ user });
   vi.mocked(authClient.updateProfile)
@@ -409,6 +503,7 @@ it('revalidates after a restored pending mutation settles, rather than remaining
   );
   await screen.findByText('A');
   await userEvent.click(screen.getByText('logout'));
+  expect(screen.queryByText('Signed out')).not.toBeInTheDocument();
   act(() =>
     window.dispatchEvent(
       new PageTransitionEvent('pageshow', { persisted: true }),
@@ -418,4 +513,50 @@ it('revalidates after a restored pending mutation settles, rather than remaining
   await act(async () => pending.resolve());
   await screen.findByText('unauthenticated');
   expect(authClient.me).toHaveBeenCalledTimes(2);
+});
+
+it('publishes the fresh registration identity only after retiring the previous private scope', async () => {
+  const completed = deferred<{ status: 'registered'; user: typeof user }>();
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(emailClient.consume).mockReturnValue(completed.promise);
+  render(
+    <AuthProvider>
+      <View />
+      <EmailActionView purpose="verify" />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('confirm email action'));
+  expect(screen.getByTestId('private-scope')).toHaveTextContent('retired');
+  const next = {
+    ...user,
+    id: '22222222-2222-4222-8222-222222222222',
+    displayName: 'New mailbox owner',
+  };
+  await act(async () =>
+    completed.resolve({ status: 'registered', user: next }),
+  );
+  await screen.findByText('New mailbox owner');
+  expect(screen.queryByText('A')).not.toBeInTheDocument();
+  expect(screen.getByTestId('private-scope')).toHaveTextContent(next.id);
+  expect(authClient.me).toHaveBeenCalledTimes(1);
+  expect(authClient.logout).not.toHaveBeenCalled();
+});
+
+it('does not announce account deletion when the server has not confirmed it', async () => {
+  vi.mocked(authClient.me).mockResolvedValue({ user });
+  vi.mocked(authClient.deleteAccount).mockRejectedValue(
+    new AuthError('unavailable'),
+  );
+  render(
+    <AuthProvider>
+      <View />
+    </AuthProvider>,
+  );
+  await screen.findByText('A');
+  await userEvent.click(screen.getByText('delete account'));
+  await waitFor(() =>
+    expect(screen.getByTestId('private-scope')).toHaveTextContent(user.id),
+  );
+  expect(screen.queryByText('Account deleted')).not.toBeInTheDocument();
 });

@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
+import { useMotionPreference } from '@/state/motion-preference';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, KeyRound, LockKeyhole } from 'lucide-react';
 import { Header } from '@/components/layout/header';
@@ -11,57 +12,28 @@ import { useAuth } from '@/features/auth/provider';
 import { DisplayNameEditor } from './display-name-editor';
 import { EmailStatus } from './email-status';
 import { PasswordDialog } from './password-dialog';
+import { DeleteAccountDialog } from './delete-account-dialog';
 import { AccountAtmosphere } from './account-atmosphere';
 import styles from './account.module.css';
-
-let motionFallback = false;
-function subscribeMotionPreference(notify: () => void) {
-  window.addEventListener('storage', notify);
-  window.addEventListener('frame-motion-change', notify);
-  return () => {
-    window.removeEventListener('storage', notify);
-    window.removeEventListener('frame-motion-change', notify);
-  };
-}
-function readMotionPreference() {
-  try {
-    return localStorage.getItem('frame.background-motion') === 'off';
-  } catch {
-    return motionFallback;
-  }
-}
 
 export function AccountPage({ view }: { view: 'profile' | 'account' }) {
   const { state, revalidate } = useAuth();
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const motionDisabled = useSyncExternalStore(
-    subscribeMotionPreference,
-    readMotionPreference,
-    () => true,
-  );
-  const toggleMotion = () => {
-    motionFallback = !motionDisabled;
-    try {
-      localStorage.setItem(
-        'frame.background-motion',
-        motionDisabled ? 'on' : 'off',
-      );
-    } catch {
-      // Keep the preference for this visit when storage is unavailable.
-    }
-    window.dispatchEvent(new Event('frame-motion-change'));
-  };
+  const [deletionOpen, setDeletionOpen] = useState(false);
+  const { disabled: motionDisabled, toggle: toggleMotion } =
+    useMotionPreference();
   useEffect(() => {
-    if (state.status === 'unauthenticated') router.replace('/login');
-  }, [state.status, router]);
+    if (state.status === 'unauthenticated')
+      router.replace(deletionOpen ? '/' : '/login');
+  }, [state.status, router, deletionOpen]);
   const account = view === 'account';
   return (
     <div className={styles.page}>
       <Header context="account" />
       <div className={styles.stage}>
         <AccountAtmosphere
-          paused={dialogOpen}
+          paused={dialogOpen || deletionOpen}
           motionDisabled={motionDisabled}
         />
         <main id="main" className={styles.main}>
@@ -238,6 +210,24 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
                       <PasswordDialog
                         open={dialogOpen}
                         onOpenChange={setDialogOpen}
+                      />
+                    </div>
+                  )}
+                  {account && (
+                    <div className={styles.passwordIntro}>
+                      <div>
+                        <h3>Delete account</h3>
+                        <p>
+                          Permanently remove your account and personal
+                          collection.
+                        </p>
+                      </div>
+                      <DeleteAccountDialog
+                        userId={state.user.id}
+                        passwordAccount={
+                          state.user.authentication.canChangePassword
+                        }
+                        onOpenChange={setDeletionOpen}
                       />
                     </div>
                   )}

@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, createHash } = require('node:crypto');
 const { UsersService } = require('../dist/users/users.service');
+const { UsersModule } = require('../dist/users/users.module');
 const { MutationGuard } = require('../dist/auth/mutation.guard');
 const { Prisma } = require('../dist/generated/prisma/client');
 const { createApp } = require('../dist/main');
@@ -379,7 +380,9 @@ test('Users HTTP applies real Nest guards, strict input, private errors and cano
       async () => {
         mode = 'normal';
         user.deletedAt = null;
-        const limiter = app.get(MutationGuard);
+        const limiter = app
+          .select(UsersModule)
+          .get(MutationGuard, { strict: true });
         limiter.attempts.clear();
         for (let i = 0; i < 10; i++) assert.equal((await send()).status, 200);
         await error(await send(), 429, 'RATE_LIMITED');

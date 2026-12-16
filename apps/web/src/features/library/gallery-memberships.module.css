@@ -1,0 +1,26 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #bc98704d;
+  border-radius: 6px;
+  background: #211d1ae6;
+  color: #e5d7ca;
+  font-size: 0.875rem;
+}
+.notice button {
+  min-height: 44px;
+  color: #efc49f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.notice button:focus-visible {
+  outline: 2px solid #e8b78f;
+  outline-offset: 2px;
+}
+.notice button:disabled {
+  opacity: 0.6;
+}

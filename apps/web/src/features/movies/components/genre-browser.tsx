@@ -2,9 +2,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { MoviePreview } from '../model';
-import { moviesByGenre } from '../presentation';
 import { MovieCard } from './movie-card';
 import { cn } from '@/lib/utils';
+import { GalleryMemberships } from '@/features/library/gallery-memberships';
 
 export function GenreBrowser({
   movies,
@@ -15,10 +15,14 @@ export function GenreBrowser({
   genres?: readonly string[];
   description?: string;
 }) {
-  const [genre, setGenre] = useState('All');
+  const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const results = useRef<HTMLDetailsElement>(null);
   const resultsViewport = useRef<HTMLDivElement>(null);
-  const filtered = moviesByGenre(movies, genre);
+  const filtered = selectedGenres.length
+    ? movies.filter((movie) =>
+        movie.genres.some((genre) => selectedGenres.includes(genre)),
+      )
+    : movies;
   useLayoutEffect(() => {
     const viewport = resultsViewport.current;
     if (!viewport) return;
@@ -33,9 +37,15 @@ export function GenreBrowser({
       cancelAnimationFrame(frame);
       viewport.style.scrollSnapType = snapType;
     };
-  }, [genre]);
-  function selectGenre(next: string) {
-    setGenre(next);
+  }, [selectedGenres]);
+  function selectGenre(next?: string) {
+    setSelectedGenres((current) =>
+      !next
+        ? []
+        : current.includes(next)
+          ? current.filter((genre) => genre !== next)
+          : [...current, next],
+    );
     // Open the native disclosure without moving keyboard focus off the filter.
     if (results.current) results.current.open = true;
   }
@@ -59,10 +69,13 @@ export function GenreBrowser({
             <button
               key={item}
               aria-label={item === 'Science fiction' ? 'Sci-fi' : item}
-              className={cn('genre-filter', genre === item && 'genre-selected')}
-              aria-pressed={genre === item}
+              className={cn(
+                'genre-filter',
+                selectedGenres.includes(item) && 'genre-selected',
+              )}
+              aria-pressed={selectedGenres.includes(item)}
               aria-controls="genre-results"
-              onClick={() => selectGenre(genre === item ? 'All' : item)}
+              onClick={() => selectGenre(item)}
             >
               {item === 'Science fiction' ? 'Sci-fi' : item}
             </button>
@@ -71,7 +84,7 @@ export function GenreBrowser({
       )}
       <div className="genre-result-heading">
         <p role="status" aria-live="polite">
-          {genre === 'All' ? 'All films' : genre}{' '}
+          {selectedGenres.length ? selectedGenres.join(', ') : 'All films'}{' '}
           <span>
             {' '}
             / {filtered.length} {filtered.length === 1 ? 'film' : 'films'}
@@ -79,8 +92,8 @@ export function GenreBrowser({
         </p>
         {genres.length > 0 && (
           <button
-            onClick={() => selectGenre('All')}
-            disabled={genre === 'All'}
+            onClick={() => selectGenre()}
+            disabled={!selectedGenres.length}
             className="reset-filter"
           >
             Show all films
@@ -92,24 +105,32 @@ export function GenreBrowser({
           View selected films{' '}
           <ChevronDown className="size-4" aria-hidden="true" />
         </summary>
-        <div
-          id="genre-results"
-          ref={resultsViewport}
-          className="genre-results"
-          role="region"
-          aria-label="Genre film results"
-          tabIndex={filtered.length ? 0 : undefined}
-        >
-          {filtered.length ? (
-            filtered.map((movie) => <MovieCard key={movie.id} movie={movie} />)
-          ) : (
-            <p className="rail-empty">
-              {movies.length === 0
-                ? 'No film previews are available yet.'
-                : 'No films in this genre yet. Try another genre.'}
-            </p>
+        <GalleryMemberships
+          ids={filtered.flatMap((movie) =>
+            movie.tmdbMovieId ? [movie.tmdbMovieId] : [],
           )}
-        </div>
+        >
+          <div
+            id="genre-results"
+            ref={resultsViewport}
+            className="genre-results"
+            role="region"
+            aria-label="Genre film results"
+            tabIndex={filtered.length ? 0 : undefined}
+          >
+            {filtered.length ? (
+              filtered.map((movie) => (
+                <MovieCard key={movie.id} movie={movie} />
+              ))
+            ) : (
+              <p className="rail-empty">
+                {movies.length === 0
+                  ? 'No film previews are available yet.'
+                  : 'No films in this genre yet. Try another genre.'}
+              </p>
+            )}
+          </div>
+        </GalleryMemberships>
       </details>
     </section>
   );

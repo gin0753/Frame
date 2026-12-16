@@ -87,13 +87,14 @@ test(
         for (const guard of app.get(MutationGuard, { each: true }))
           guard.attempts.clear();
       };
-      const post = async (path, body) => {
+      const post = async (path, body, cookie) => {
         const r = await fetch(origin + '/api/v1/' + path, {
           method: 'POST',
           headers: {
             origin: 'http://localhost:3000',
             'content-type': 'application/json',
             'x-frame-client': 'web',
+            ...(cookie ? { cookie } : {}),
           },
           body: JSON.stringify(body),
         });
@@ -142,29 +143,27 @@ test(
         }
       };
       await t.test(
-        'disabled registration remains authenticated and unverified; recovery fails honestly',
+        'disabled delivery cannot create an account or session',
         async () => {
           mail.mode = 'disabled';
-          const r = await post('auth/register', input());
-          assert.equal(r.status, 201);
-          assert.ok(r.cookie);
-          const user = await client.user.findUnique({
-            where: { id: r.body.user.id },
-          });
-          assert.equal(user.emailVerifiedAt, null);
-          assert.equal(user.emailVerificationRequired, false);
+          const { password: ignored, ...data } = input();
+          void ignored;
+          const r = await post('auth/register', data);
+          assert.equal(r.status, 503);
+          assert.equal(r.cookie, null);
           assert.equal(
-            (await post('auth/password/forgot', { email: user.email })).status,
-            503,
+            await client.user.count({ where: { email: data.email } }),
+            0,
           );
           mail.mode = 'mailpit';
           resetLimits();
         },
       );
       await t.test(
-        'enabled registration requires explicit password confirmation, then login; no replacement session',
+        'pending registration requires explicit password confirmation and issues one fresh session',
         async () => {
-          const data = input();
+          const { password: ignored, ...data } = input();
+          void ignored;
           const r = await post('auth/register', data);
           assert.equal(r.status, 201);
           assert.deepEqual(r.body, { status: 'verification_pending' });
@@ -174,6 +173,7 @@ test(
             where: { email: data.email },
           });
           assert.equal(pending.emailVerificationRequired, true);
+          assert.equal(pending.passwordHash, null);
           assert.equal(
             await client.session.count({ where: { userId: pending.id } }),
             0,
@@ -182,24 +182,41 @@ test(
             email: data.email,
             password,
           });
-          assert.equal(login.status, 403);
-          assert.equal(login.body.error.code, 'EMAIL_VERIFICATION_REQUIRED');
+          assert.equal(login.status, 401);
           const row = await client.emailActionToken.findUnique({
             where: { tokenHash: digest(token) },
           });
           assert.ok(row);
           assert.ok(Math.abs(row.expiresAt - row.createdAt - 86400000) < 1000);
           assert.ok(!JSON.stringify(row).includes(token));
-          const verified = await post('auth/email/verify', {
-            token,
-            password: next,
+          const unrelated = await account();
+          const verified = await post(
+            'auth/email/verify',
+            {
+              token,
+              password: next,
+            },
+            'frame_session=' + unrelated.token,
+          );
+          assert.equal(
+            (await auth.current(unrelated.token)).id,
+            unrelated.user.id,
+          );
+          assert.equal(verified.status, 200);
+          assert.equal(verified.body.status, 'registered');
+          assert.equal(verified.body.user.id, pending.id);
+          assert.match(verified.cookie, /^frame_session=[A-Za-z0-9_-]{43};/);
+          assert.match(verified.cookie, /HttpOnly/);
+          assert.match(verified.cookie, /SameSite=Lax/);
+          const authenticated = await fetch(origin + '/api/v1/me', {
+            headers: { cookie: verified.cookie.split(';')[0] },
           });
-          assert.equal(verified.status, 204);
-          assert.equal(verified.cookie, null);
+          assert.equal(authenticated.status, 200);
+          assert.equal((await authenticated.json()).user.id, pending.id);
           assert.equal(verified.cache, 'private, no-store');
           assert.equal(
             await client.session.count({ where: { userId: pending.id } }),
-            0,
+            1,
           );
           await assert.rejects(auth.login({ email: data.email, password }), {
             status: 401,
@@ -212,6 +229,275 @@ test(
             (await post('auth/email/verify', { token, password: next })).body
               .error.code,
             'INVALID_EMAIL_ACTION',
+          );
+          resetLimits();
+        },
+      );
+      await t.test(
+        'email-first duplicates preserve identity; verified accounts cannot be overwritten',
+        async () => {
+          const { password: ignored, ...data } = input();
+          void ignored;
+          await actions.register(data);
+          const pending = await client.user.findUnique({
+            where: { email: data.email },
+          });
+          const original = messages.at(-1).token;
+          assert.equal(pending.passwordHash, null);
+          await actions.request(data.email, 'reset');
+          assert.equal(
+            messages.at(-1).token,
+            original,
+            'passwordless pending accounts cannot recover',
+          );
+          await actions.register({
+            ...data,
+            displayName: 'Untrusted replacement',
+          });
+          const replacement = messages.at(-1).token;
+          assert.notEqual(replacement, original);
+          assert.deepEqual(
+            await client.user.findUnique({ where: { id: pending.id } }),
+            pending,
+          );
+          await assert.rejects(actions.consume(original, 'verify', next), {
+            status: 400,
+          });
+          await actions.consume(replacement, 'verify', next);
+          const verified = await client.user.findUnique({
+            where: { id: pending.id },
+          });
+          const count = messages.length;
+          resetLimits();
+          const conflicts = await Promise.all([
+            post('auth/register', {
+              ...data,
+              displayName: 'Another replacement',
+            }),
+            post('auth/register', {
+              ...data,
+              displayName: 'Concurrent replacement',
+            }),
+          ]);
+          for (const conflict of conflicts) {
+            assert.equal(conflict.status, 409);
+            assert.equal(conflict.body.error.code, 'EMAIL_ALREADY_REGISTERED');
+            assert.equal(conflict.cookie, null);
+            assert.deepEqual(Object.keys(conflict.body.error).sort(), [
+              'code',
+              'message',
+              'requestId',
+            ]);
+          }
+          await actions.request(data.email, 'verify');
+          assert.equal(messages.length, count);
+          assert.deepEqual(
+            await client.user.findUnique({ where: { id: pending.id } }),
+            verified,
+          );
+          await assert.rejects(
+            actions.consume(replacement, 'verify', password),
+            { status: 400 },
+          );
+          assert.equal(
+            (await auth.login({ email: data.email, password: next })).user.id,
+            pending.id,
+          );
+          resetLimits();
+        },
+      );
+      await t.test(
+        'verified Google-only registration conflicts without sending mail or adding credentials',
+        async () => {
+          const google = await client.user.create({
+            data: {
+              email: 'verified-google-registration@example.test',
+              displayName: 'Google owner',
+              emailVerifiedAt: new Date(),
+            },
+          });
+          await client.oAuthIdentity.create({
+            data: {
+              userId: google.id,
+              provider: 'google',
+              subject: 'verified-google-registration',
+            },
+          });
+          const count = messages.length;
+          resetLimits();
+          const conflict = await post('auth/register', {
+            email: google.email,
+            displayName: 'Replacement',
+          });
+          assert.equal(conflict.status, 409);
+          assert.equal(conflict.body.error.code, 'EMAIL_ALREADY_REGISTERED');
+          assert.equal(conflict.cookie, null);
+          assert.equal(messages.length, count);
+          assert.deepEqual(
+            await client.user.findUnique({ where: { id: google.id } }),
+            google,
+          );
+          assert.equal(
+            await client.emailActionToken.count({
+              where: { userId: google.id },
+            }),
+            0,
+          );
+          resetLimits();
+        },
+      );
+      await t.test(
+        'legacy pending registration keeps its existing link but only the mailbox password survives',
+        async () => {
+          const a = await account();
+          await client.user.update({
+            where: { id: a.user.id },
+            data: { emailVerificationRequired: true },
+          });
+          const token = await issue(a, 'verify');
+          const before = await client.user.findUnique({
+            where: { id: a.user.id },
+          });
+          await actions.register({
+            email: a.user.email,
+            displayName: 'Ignored duplicate',
+          });
+          assert.deepEqual(
+            await client.user.findUnique({ where: { id: a.user.id } }),
+            before,
+          );
+          const latest = messages.at(-1).token;
+          await assert.rejects(auth.login({ email: a.user.email, password }), {
+            status: 403,
+          });
+          await actions.consume(latest, 'verify', next);
+          await assert.rejects(auth.current(a.token), { status: 401 });
+          await assert.rejects(actions.consume(token, 'verify', password), {
+            status: 400,
+          });
+          await assert.rejects(auth.login({ email: a.user.email, password }), {
+            status: 401,
+          });
+          assert.equal(
+            (await auth.login({ email: a.user.email, password: next })).user.id,
+            a.user.id,
+          );
+        },
+      );
+      await t.test(
+        'session issuance failure rolls pending verification, password and revocation back; retry is safe',
+        async () => {
+          const { password: ignored, ...data } = input();
+          void ignored;
+          await actions.register(data);
+          const token = messages.at(-1).token;
+          const user = await client.user.findUnique({
+            where: { email: data.email },
+          });
+          const {
+            createSession,
+            sessionToken,
+          } = require('../dist/auth/session');
+          const oldToken = sessionToken();
+          await createSession(client, user.id, oldToken);
+          await pool.query(
+            `CREATE FUNCTION "${schema}".reject_registration_session() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic session failure'; END $$`,
+          );
+          await pool.query(
+            `CREATE TRIGGER reject_registration_session BEFORE INSERT ON "${schema}"."Session" FOR EACH ROW EXECUTE FUNCTION "${schema}".reject_registration_session()`,
+          );
+          resetLimits();
+          try {
+            const r = await post('auth/email/verify', {
+              token,
+              password: next,
+            });
+            assert.equal(r.status, 500);
+            assert.equal(r.cookie, null);
+            assert.deepEqual(
+              await client.user.findUnique({ where: { id: user.id } }),
+              user,
+            );
+            assert.equal(
+              await client.emailActionToken.count({
+                where: { userId: user.id },
+              }),
+              1,
+            );
+            assert.equal((await auth.current(oldToken)).id, user.id);
+          } finally {
+            await pool.query(
+              `DROP TRIGGER reject_registration_session ON "${schema}"."Session"`,
+            );
+            await pool.query(
+              `DROP FUNCTION "${schema}".reject_registration_session()`,
+            );
+          }
+          const retry = await post('auth/email/verify', {
+            token,
+            password: next,
+          });
+          assert.equal(retry.status, 200);
+          assert.equal(retry.body.status, 'registered');
+          await assert.rejects(auth.current(oldToken), { status: 401 });
+          assert.equal(
+            await client.session.count({ where: { userId: user.id } }),
+            1,
+          );
+          assert.equal(
+            (await auth.current(retry.cookie.split(';')[0].split('=')[1])).id,
+            user.id,
+          );
+          const replay = await post('auth/email/verify', {
+            token,
+            password: next,
+          });
+          assert.equal(replay.status, 400);
+          assert.equal(replay.cookie, null);
+          resetLimits();
+        },
+      );
+      await t.test(
+        'concurrent pending registration verification issues exactly one session',
+        async () => {
+          const { password: ignored, ...data } = input();
+          void ignored;
+          await actions.register(data);
+          const token = messages.at(-1).token;
+          const results = await Promise.allSettled([
+            actions.consume(token, 'verify', next),
+            actions.consume(token, 'verify', next),
+          ]);
+          assert.equal(
+            results.filter((r) => r.status === 'fulfilled').length,
+            1,
+          );
+          assert.equal(
+            results.filter((r) => r.status === 'rejected').length,
+            1,
+          );
+          const user = await client.user.findUnique({
+            where: { email: data.email },
+          });
+          assert.equal(
+            await client.session.count({ where: { userId: user.id } }),
+            1,
+          );
+        },
+      );
+      await t.test(
+        'verification of an existing legacy account does not auto-authenticate',
+        async () => {
+          const a = await account();
+          const token = await issue(a, 'verify');
+          resetLimits();
+          const r = await post('auth/email/verify', { token, password: next });
+          assert.equal(r.status, 200);
+          assert.deepEqual(r.body, { status: 'verified' });
+          assert.equal(r.cookie, null);
+          assert.equal(
+            await client.session.count({ where: { userId: a.user.id } }),
+            0,
           );
           resetLimits();
         },

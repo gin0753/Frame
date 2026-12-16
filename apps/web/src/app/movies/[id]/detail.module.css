@@ -16,6 +16,18 @@
   position: absolute;
   inset: 0;
   z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.distortionRoot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.distortionSurface {
+  position: absolute;
+  pointer-events: none;
 }
 .backdrop img {
   object-position: 60% center;

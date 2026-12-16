@@ -1,0 +1,317 @@
+{
+  "note": "Development-only licensed publisher artwork, not a production-provider catalog snapshot. Source pages inspected for exceptions. Future publication remains gated.",
+  "entries": [
+    {
+      "movieId": "blender:cowboi",
+      "title": "Cowboi",
+      "year": null,
+      "status": "in-development",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/cowboi/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/0a/a9/0aa93b7916c1000b351ef5c1a50295af.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "cowboi-poster.webp",
+          "bytes": 25558,
+          "sha256": "a7b7284ad7995008c12fac2519a0620315da39838e8dd38cf17ae8967cb0aa4d"
+        },
+        {
+          "file": "cowboi-backdrop.webp",
+          "bytes": 72518,
+          "sha256": "f280b6413448acd4e4907b661533e3c85288b2f072a12a488e19bb3de64b09e4"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:overgrown",
+      "title": "Overgrown",
+      "year": null,
+      "status": "in-development",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/overgrown/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/2d/40/2d40651b68ab349fa65c54ca818b68ba.jpg",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "overgrown-poster.webp",
+          "bytes": 62456,
+          "sha256": "3d0fa5cc91200a8a30b4ff213400a363c47857db2be5109c42282210a9018afd"
+        },
+        {
+          "file": "overgrown-backdrop.webp",
+          "bytes": 113760,
+          "sha256": "7a0c867c53e6d8f55aac2094aee915ed28bf1304909ec3515c69db882ac9e06b"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:singularity",
+      "title": "Singularity",
+      "year": 2026,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/singularity/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/77/d2/77d22fd704cf7ee46e009032d2d906a6.webp",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "singularity-poster.webp",
+          "bytes": 45128,
+          "sha256": "3f25d9a7175f8995e46f406dab1cc99d6c74f071f6b354c1f12e5bf5245178cd"
+        },
+        {
+          "file": "singularity-backdrop.webp",
+          "bytes": 74228,
+          "sha256": "7d026984f63233bc3b1bee9efd436ee950c6965992131edfb0757d2bc12d5af2"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:wing-it",
+      "title": "Wing It!",
+      "year": 2023,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/wing-it/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/1c/60/1c60961bd2b161e546343de8022b05c9.jpg",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "wing-it-poster.webp",
+          "bytes": 36256,
+          "sha256": "b8d3ef48595408f62414f0cdcab00da97ed245f8aa060c570488785ebc58a5a4"
+        },
+        {
+          "file": "wing-it-backdrop.webp",
+          "bytes": 84570,
+          "sha256": "7879cd351585a106c2f1cba7cf4d28a29f2e3c965927f82c0b6a6cdd93784488"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:coffee-run",
+      "title": "Coffee Run",
+      "year": 2020,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/coffee-run/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/7a/43/7a43fa6b0bc44e62f1cbb21473800e07.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "coffee-run-poster.webp",
+          "bytes": 35482,
+          "sha256": "af8bbca264c98493bcf6c37893c47d5b181b799d123dd512e7d4e7c8808ef57c"
+        },
+        {
+          "file": "coffee-run-backdrop.webp",
+          "bytes": 76700,
+          "sha256": "8f0cc5906d47c792ed0375886ea03fa71780e2a0807002ff0717da81fdc143fc"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:hero",
+      "title": "Hero",
+      "year": 2018,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/hero/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/2e/cb/2ecb2976719298685517e7a559f7f770.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "hero-poster.webp",
+          "bytes": 21674,
+          "sha256": "a6be358d99a8c9407dd407cbfe4c7d8cd89f2fdce02fe549fafd90a5c2c0e363"
+        },
+        {
+          "file": "hero-backdrop.webp",
+          "bytes": 29616,
+          "sha256": "3e04caf36aac2ca3da819586bf1600fa98641ef53b771902cd572cfe604da570"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:dailydweebs",
+      "title": "The Daily Dweebs",
+      "year": 2017,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/dailydweebs/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/71/13/71139b6aa0eee73518288c3a8a756a90.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "dailydweebs-poster.webp",
+          "bytes": 15352,
+          "sha256": "cf371677aa411ed6eaaddc0e86080efe2515f91aa184c19f0afa358853eeabcf"
+        },
+        {
+          "file": "dailydweebs-backdrop.webp",
+          "bytes": 22606,
+          "sha256": "3d0d427b5906bd64b9a06e01dd19c56e07a72aa2c45b5626805fe6788919361e"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:agent-327",
+      "title": "Agent 327",
+      "year": 2017,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/agent-327/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/fb/51/fb51ae68d9f776b0c1cc90e02289716a.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "agent-327-poster.webp",
+          "bytes": 42420,
+          "sha256": "168783806b4742f245010e0f7a057646f92ecb01949b960323ec4517049fa9ab"
+        },
+        {
+          "file": "agent-327-backdrop.webp",
+          "bytes": 55124,
+          "sha256": "5072512a31d065b0bf0e07abbdb8cb0d9f5ba6d748bd5d239ece57d847cca2f0"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:caminandes-3",
+      "title": "Caminandes: Llamigos",
+      "year": 2016,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/caminandes-3/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/2f/89/2f897cfe4d6092c3ce77566de98019e1.jpg",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "caminandes-3-poster.webp",
+          "bytes": 81376,
+          "sha256": "2bcd7dffe596f3347eb882c108d3a31fa04e70cedba1858ab9077cc862c746a6"
+        },
+        {
+          "file": "caminandes-3-backdrop.webp",
+          "bytes": 75370,
+          "sha256": "99cf273591971986e4123b9c9813be58748e96dae43f130c9d705cc92a11b5f7"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:glass-half",
+      "title": "Glass Half",
+      "year": 2015,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/glass-half/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/55/fe/55fe87e01cb1c1404fd0ca3dbce4f536.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "glass-half-poster.webp",
+          "bytes": 33298,
+          "sha256": "2818028047a7863abdd6e73c8d548c33bae025c903d25611413ec70e1095a7de"
+        },
+        {
+          "file": "glass-half-backdrop.webp",
+          "bytes": 62074,
+          "sha256": "a631250dd56bf5c0723318c19a161117d1f9bd692f171c063233ba180f8153e0"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:caminandes-2",
+      "title": "Caminandes: Gran Dillama",
+      "year": 2013,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/caminandes-2/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/57/82/578225d0072b436d065474797d4f6517.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "caminandes-2-poster.webp",
+          "bytes": 53368,
+          "sha256": "44d189d44da737ad019c29b39afa62de09452562ef876a9c757f12e54092450e"
+        },
+        {
+          "file": "caminandes-2-backdrop.webp",
+          "bytes": 114256,
+          "sha256": "f7405f7cf59190c8441d02e6b67cff800d4a6298f8d5bb6737fd0923207d2e08"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:big-buck-bunny",
+      "title": "Big Buck Bunny",
+      "year": 2008,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/big-buck-bunny/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/85/26/8526e0d9b7829daaf03a650174bebd15.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "big-buck-bunny-poster.webp",
+          "bytes": 24868,
+          "sha256": "316727f157381bac88b5b5935ef35cdb66560f072144e00844741a18603abf50"
+        },
+        {
+          "file": "big-buck-bunny-backdrop.webp",
+          "bytes": 46990,
+          "sha256": "be089a322fb382d51ac2903c679ce7692350709a2caf6c5818dc5e0aec36d2db"
+        }
+      ]
+    },
+    {
+      "movieId": "blender:elephants-dream",
+      "title": "Elephants Dream",
+      "year": 2006,
+      "status": "released",
+      "creator": "Blender Foundation / Blender Studio",
+      "sourcePage": "https://studio.blender.org/projects/elephants-dream/",
+      "originalImage": "https://studio.blender.org/files/public/header/project/8b/d7/8bd7d4c5b572890a86299ff40813a201.png",
+      "license": "CC BY 4.0 (Studio page artwork; exceptions and existing publication gates retained)",
+      "licensePolicy": "https://studio.blender.org/terms-and-conditions/",
+      "changes": "Resized and WebP compressed; poster attention-cropped to 2:3. Not an official theatrical poster.",
+      "files": [
+        {
+          "file": "elephants-dream-poster.webp",
+          "bytes": 54886,
+          "sha256": "6a372c188351ff8e71ab6e99c17f5040307631da5ec2d364d1e3a81bbbe1651b"
+        },
+        {
+          "file": "elephants-dream-backdrop.webp",
+          "bytes": 63126,
+          "sha256": "a9138b2c1e8d1d3d4efd236690af05749eebc8e7a706feadcd985eac459e0e2e"
+        }
+      ]
+    }
+  ]
+}

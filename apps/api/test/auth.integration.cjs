@@ -60,8 +60,22 @@ test(
         password: ' correct horse battery ',
         displayName: ' Person ',
       };
-      const registered = await send('auth/register', credentials);
-      assert.equal(registered.status, 201);
+      const fixture = await app.get(AuthService).register({
+        ...credentials,
+        email: 'person@example.com',
+        displayName: 'Person',
+      });
+      await app.get(AuthService).logout(fixture.token);
+      const registered = await send('auth/login', {
+        email: credentials.email,
+        password: credentials.password,
+      });
+      assert.equal(registered.status, 200);
+      for (const guard of app.get(
+        require('../dist/auth/mutation.guard').MutationGuard,
+        { each: true },
+      ))
+        guard.attempts.clear();
       assert.equal(
         registered.headers.get('cache-control'),
         'private, no-store',
@@ -75,7 +89,10 @@ test(
         'id',
       ]);
       assert.equal(publicData.user.email, 'person@example.com');
-      assert.deepEqual(publicData.user.authentication, { providers: ['password'], canChangePassword: true });
+      assert.deepEqual(publicData.user.authentication, {
+        providers: ['password'],
+        canChangePassword: true,
+      });
       let cookie = registered.headers.get('set-cookie');
       assert.match(cookie, /^frame_session=[A-Za-z0-9_-]{43};/);
       assert.match(cookie, /HttpOnly/);
@@ -95,21 +112,12 @@ test(
         await argon2.verify(stored.rows[0].passwordHash, credentials.password),
         true,
       );
-      assert.equal((await send('auth/register', credentials)).status, 409);
-      const race = await Promise.all([
-        send(
-          'auth/register',
-          { ...credentials, email: 'Race@example.com' },
-          cookie,
-        ),
-        send('auth/register', { ...credentials, email: ' race@example.com ' }),
-      ]);
-      assert.deepEqual(
-        race.map((response) => response.status).sort(),
-        [201, 409],
-      );
-      assert.equal((await send('auth/register', credentials)).status, 409);
-      assert.equal((await send('auth/register', credentials)).status, 429);
+      const raceFixture = await app.get(AuthService).register({
+        email: 'race@example.com',
+        displayName: 'Race',
+        password: credentials.password,
+      });
+      await app.get(AuthService).logout(raceFixture.token);
       const currentIdentity = await send('me', undefined, cookie);
       assert.equal(currentIdentity.status, 200);
       assert.deepEqual(await currentIdentity.json(), publicData);
@@ -418,19 +426,13 @@ test(
             schema +
             '".fail_registration_session()',
         );
-        const failure = await coverageSend('auth/register', registrationInput);
-        assert.equal(failure.status, 503);
-        assert.equal(failure.headers.get('set-cookie'), null);
-        assert.equal(failure.headers.get('cache-control'), 'private, no-store');
-        const failureBody = await failure.json();
-        assert.deepEqual(Object.keys(failureBody.error).sort(), [
-          'code',
-          'message',
-          'requestId',
-        ]);
-        assert.doesNotMatch(
-          JSON.stringify(failureBody),
-          /injected|Prisma|token|password/i,
+        await assert.rejects(
+          app.get(AuthService).register({
+            ...registrationInput,
+            email: failedEmail,
+            displayName: 'Person',
+          }),
+          { status: 503 },
         );
         assert.equal(
           Number(
@@ -467,8 +469,22 @@ test(
             '".fail_registration_session()',
         );
       }
-      const retried = await coverageSend('auth/register', registrationInput);
-      assert.equal(retried.status, 201);
+      const retryFixture = await app.get(AuthService).register({
+        ...registrationInput,
+        email: failedEmail,
+        displayName: 'Person',
+      });
+      await app.get(AuthService).logout(retryFixture.token);
+      for (const guard of app.get(
+        require('../dist/auth/mutation.guard').MutationGuard,
+        { each: true },
+      ))
+        guard.attempts.clear();
+      const retried = await coverageSend('auth/login', {
+        email: failedEmail,
+        password: registrationInput.password,
+      });
+      assert.equal(retried.status, 200);
       const retriedBody = await retried.json();
       assert.equal(retriedBody.user.email, failedEmail);
       assert.equal(

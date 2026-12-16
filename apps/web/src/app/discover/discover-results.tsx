@@ -1,5 +1,5 @@
 import type { DiscoverQuery, GenresResponse } from '@frame/contracts';
-import { Button } from '@/components/ui/button';
+import { CatalogRetry } from '@/features/movies/components/catalog-retry';
 import { MovieResultsGrid } from '@/features/movies/components/movie-results-grid';
 import { toMoviePreview } from '@/features/movies/data/catalog-adapter';
 import { movieImageFallbacks } from '@/features/movies/data/image-fallbacks';
@@ -10,18 +10,7 @@ import { MoviePagination } from '@/features/movies/components/movie-pagination';
 import { discoverPageUrl } from '@/features/movies/data/discover-params';
 
 export function DiscoverRetry({ query }: { query: DiscoverQuery }) {
-  return (
-    <form action="/discover" method="get">
-      {Object.entries(query)
-        .filter(([, value]) => value)
-        .map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
-      <Button variant="secondary" type="submit">
-        Try again
-      </Button>
-    </form>
-  );
+  return <CatalogRetry action="/discover" values={query} />;
 }
 export async function DiscoverResults({
   query,

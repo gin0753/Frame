@@ -20,6 +20,49 @@ beforeEach(() => {
   auth.state = { status: 'unauthenticated' };
 });
 afterEach(() => vi.resetAllMocks());
+it('preserves the Library return destination from both anonymous account entry points', async () => {
+  const events = userEvent.setup();
+  const destination = '/login?next=%2Flibrary%3Fcollection%3Dfavorites';
+  render(<Header context="library" signInHref={destination} />);
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    destination,
+  );
+  await events.click(screen.getByRole('button', { name: 'Open navigation' }));
+  expect(
+    within(screen.getByRole('dialog')).getByRole('link', { name: 'Sign in' }),
+  ).toHaveAttribute('href', destination);
+});
+it('exposes the authenticated Library in desktop and mobile navigation', async () => {
+  auth.state = { status: 'authenticated', user: accountUser };
+  const user = userEvent.setup();
+  render(<Header context="library" />);
+  expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+  expect(
+    within(screen.getByRole('dialog')).getByRole('link', {
+      name: 'My library',
+    }),
+  ).toHaveAttribute('href', '/library');
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveFocus();
+});
+it('shows recovery and Library navigation for an unverified last account without exposing its account menu', async () => {
+  auth.state = { status: 'unavailable', lastVerifiedUser: accountUser };
+  render(<Header />);
+  expect(screen.getByRole('link', { name: 'My library' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Open account menu' }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Retry account connection' }),
+  );
+  expect(auth.revalidate).toHaveBeenCalledTimes(1);
+});
 it('opens an accessible mobile navigation and dismisses it with Escape', async () => {
   const user = userEvent.setup();
   render(<Header />);
@@ -34,7 +77,7 @@ it('opens an accessible mobile navigation and dismisses it with Escape', async (
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
 });
-it.each(['Films', 'Collections'])(
+it.each(['Films'])(
   'closes the mobile menu and restores focus after choosing %s',
   async (section) => {
     const user = userEvent.setup();
@@ -50,6 +93,22 @@ it.each(['Films', 'Collections'])(
     expect(trigger).toHaveFocus();
   },
 );
+it('omits Collections from both navigation menus', async () => {
+  render(<Header />);
+  expect(
+    within(
+      screen.getByRole('navigation', { name: 'Main navigation' }),
+    ).queryByRole('link', { name: 'Collections' }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open navigation' }),
+  );
+  expect(
+    within(
+      screen.getByRole('navigation', { name: 'Mobile navigation' }),
+    ).queryByRole('link', { name: 'Collections' }),
+  ).toBeNull();
+});
 it('enables Search and client-side Sign in without visible SOON labels', () => {
   render(<Header />);
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(

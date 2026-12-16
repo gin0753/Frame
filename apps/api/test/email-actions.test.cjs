@@ -51,6 +51,24 @@ function fixture() {
   service.logger.warn = (value) => diagnostics.push(value);
   return { service, client, tx, mail, user, calls, diagnostics };
 }
+test('only a database-confirmed verified duplicate becomes a typed registration conflict', async () => {
+  const f = fixture();
+  const input = { email: 'synthetic@example.test', displayName: 'Synthetic' };
+  f.client.user.create = async () => {
+    throw { code: 'P2002' };
+  };
+  f.client.user.findUnique = async () => ({ emailVerifiedAt: new Date() });
+  await assert.rejects(f.service.register(input), {
+    status: 409,
+    code: 'EMAIL_ALREADY_REGISTERED',
+  });
+  assert.deepEqual(f.calls, { send: 0, cleanup: 0, publish: 0 });
+  f.client.user.create = async () => {
+    throw { code: 'P2003' };
+  };
+  await assert.rejects(f.service.register(input), { code: 'P2003' });
+});
+
 test('delivery plus cleanup failure cannot mask the generic acknowledgement or touch existing tokens', async () => {
   const f = fixture();
   f.mail.send = async () => {
@@ -70,13 +88,13 @@ test('delivery plus cleanup failure cannot mask the generic acknowledgement or t
     },
   ]);
 });
-test('registration response floor includes hashing and account creation instead of adding another 2.5 seconds', async (t) => {
+test('registration response floor includes account creation instead of adding another 2.5 seconds', async (t) => {
   const f = fixture();
   let now = 0,
     finished = false;
   t.mock.method(performance, 'now', () => now);
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  f.service.auth.hashPassword = async () => {
+  f.client.user.create = async () => {
     now += 700;
     return 'synthetic';
   };

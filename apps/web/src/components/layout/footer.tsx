@@ -21,6 +21,7 @@ export function Footer({
         <nav className="footer-nav" aria-label="Footer navigation">
           <a href="/discover">Discover</a>
           <a href="/search">Search</a>
+          <a href="/library">My library</a>
         </nav>
       </div>
       <div className="footer-attribution">
@@ -70,7 +71,10 @@ export function Footer({
           </details>
         )}
       </div>
-      <p className="footer-bottom">© 2026 FRAME</p>
+      <p className="footer-bottom">
+        © 2026 FRAME ·{' '}
+        <a href="/third-party-notices.txt">Third-party notices</a>
+      </p>
     </footer>
   );
 }

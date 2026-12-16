@@ -85,3 +85,345 @@
 [1202/214714.643:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:260] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
 [1202/214943.680:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:260] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
 [1202/222352.463:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:260] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1211/160534.258:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x456c007ece00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160534.433:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x456c007ece00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160534.475:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x456c007ece00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160534.499:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x456c007ece00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/160628.639:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61dc007c2800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160628.865:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61dc007c2800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160628.923:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61dc007c2800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160628.950:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61dc007c2800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/160732.338:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x32ec05288600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160732.434:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x32ec05288600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160732.468:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x32ec05288600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/160732.487:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x32ec05288600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/163657.241:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.245:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.245:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.247:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.247:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.247:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.247:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.249:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.249:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.251:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.251:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.251:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.251:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.251:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.251:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.251:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.253:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.261:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.269:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.269:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.269:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.269:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.303:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.303:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.303:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.303:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.303:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.303:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.305:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.305:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.305:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.305:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.305:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.305:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/163657.305:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.256:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173153.260:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.148:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.150:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.152:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.154:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.154:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.154:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.154:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.162:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.162:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.163:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/173235.163:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180926.859:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4cbc007e1800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/180927.136:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4cbc007e1800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/180927.216:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4cbc007e1800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/180927.298:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4cbc007e1800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/180934.500:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.505:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/180934.507:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/193656.098:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x18b4030a6e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193656.380:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x18b4030a6e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193656.491:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x18b4030a6e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193656.564:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x18b4030a6e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/193754.884:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3b8c007e4c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193755.160:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3b8c007e4c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193755.258:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3b8c007e4c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193755.363:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3b8c007e4c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/193959.078:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2d7c00422000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193959.234:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2d7c00422000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193959.339:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2d7c00422000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/193959.407:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2d7c00422000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/194854.626:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d940287b200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/194854.856:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d940287b200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/194854.875:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d940287b200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/194854.960:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d940287b200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/195145.011:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61c400423200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195145.413:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61c400423200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195145.581:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61c400423200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195145.719:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x61c400423200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/195444.629:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6e84035bfa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195444.854:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6e84035bfa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195444.877:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6e84035bfa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195445.032:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6e84035bfa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/195621.242:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4b940324ae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195621.504:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4b940324ae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195621.564:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4b940324ae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195621.764:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x4b940324ae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/195748.265:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x505c04930000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195748.486:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x505c04930000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195748.533:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x505c04930000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/195748.711:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x505c04930000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/203331.704:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6340353f800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/203332.085:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6340353f800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/203332.244:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6340353f800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/203332.401:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6340353f800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/214624.142:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214624.145:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214624.145:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214633.287:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214633.289:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214633.289:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214633.301:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214819.508:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x39c400a89400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/214819.824:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x39c400a89400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/214819.961:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214819.961:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214819.963:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214819.963:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214819.963:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214819.963:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/214819.963:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/215011.409:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x34c02ac3000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/215011.714:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x34c02ac3000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/215011.922:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x34c02ac3000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/215012.080:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x34c02ac3000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/224909.195:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x696c0443f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/224909.446:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x696c0443f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/224909.523:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x696c0443f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/224909.587:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x696c0443f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/225428.447:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x475c02045600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225428.675:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x475c02045600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225428.752:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x475c02045600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225428.809:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x475c02045600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/225438.316:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225438.319:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1211/225506.004:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x145c03771c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225506.232:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x145c03771c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225506.320:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x145c03771c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225506.389:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x145c03771c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/225557.253:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x576c042cda00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225557.466:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x576c042cda00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225557.608:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x576c042cda00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225557.745:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x576c042cda00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/225635.357:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x502402902c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225635.585:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x502402902c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225635.722:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x502402902c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225635.868:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x502402902c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/225652.187:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6b1401c94600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225652.390:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6b1401c94600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225652.468:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6b1401c94600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225652.547:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6b1401c94600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/225942.567:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400a73600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225942.813:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400a73600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225942.883:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400a73600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/225942.943:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400a73600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/230007.583:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x21e400436e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/230008.064:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x21e400436e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/230008.369:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x21e400436e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/230008.752:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x21e400436e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1211/230223.971:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5640374ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/230224.296:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5640374ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/230224.368:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5640374ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1211/230224.423:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5640374ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/100923.510:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x573400a09a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/100924.531:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x573400a09a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/100924.715:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x573400a09a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/100924.926:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x573400a09a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/101255.566:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x430c0219e400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101256.627:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x430c0219e400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101256.819:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x430c0219e400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101256.995:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x430c0219e400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/101441.256:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x747c03aabc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101442.046:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x747c03aabc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101442.187:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x747c03aabc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101442.357:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x747c03aabc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/101731.235:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x372c00b72e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101732.042:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x372c00b72e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101732.193:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x372c00b72e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/101732.359:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x372c00b72e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/102038.681:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30402e10a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102038.974:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30402e10a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102039.003:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30402e10a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102039.033:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30402e10a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/102116.710:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x63c045b0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102117.580:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x63c045b0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102117.745:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x63c045b0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102117.948:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x63c045b0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/102356.491:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30a400427400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102356.683:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30a400427400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102356.708:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30a400427400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102356.740:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x30a400427400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/102506.404:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d04042c2600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102506.809:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d04042c2600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102506.874:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d04042c2600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102506.946:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x7d04042c2600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/102616.383:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1d6403adf600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102616.790:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1d6403adf600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102616.897:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1d6403adf600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/102617.010:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1d6403adf600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/133537.548:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x37ac01b40800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/133539.623:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x37ac01b40800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/133540.075:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x37ac01b40800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/133540.501:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x37ac01b40800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/133916.109:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3adc041e4200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/133917.720:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3adc041e4200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/133918.046:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3adc041e4200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/133918.341:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3adc041e4200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/134050.899:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x62b402aeca00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134052.580:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x62b402aeca00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134052.950:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x62b402aeca00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134053.454:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x62b402aeca00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/134333.728:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6574040c9a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134335.378:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6574040c9a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134335.667:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6574040c9a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134335.922:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x6574040c9a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/134348.270:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x529402b56c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134349.807:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x529402b56c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134350.140:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x529402b56c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134350.449:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x529402b56c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/134724.322:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2db403706600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134724.856:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2db403706600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134724.963:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2db403706600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/134725.072:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2db403706600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/135013.326:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1c740440d600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/135013.823:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1c740440d600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/135013.939:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1c740440d600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/135014.062:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1c740440d600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/140251.053:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2c7c00a1f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140251.973:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2c7c00a1f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140252.149:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2c7c00a1f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140252.321:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2c7c00a1f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/140401.526:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x528404470000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140402.305:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x528404470000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140402.423:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x528404470000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140402.539:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x528404470000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/140428.221:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x784400c0e800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140428.822:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x784400c0e800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140428.938:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x784400c0e800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140429.092:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x784400c0e800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/140602.040:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5ac00b1f400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140602.304:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5ac00b1f400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140602.339:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5ac00b1f400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140602.359:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5ac00b1f400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/140739.659:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400b1a000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140740.600:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400b1a000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140740.625:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400b1a000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/140740.767:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x492400b1a000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/151900.453:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5bfc034a1400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/151900.701:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5bfc034a1400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/151900.795:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5bfc034a1400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/151900.887:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x5bfc034a1400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/151957.713:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x250403fcde00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/151957.939:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x250403fcde00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/151958.049:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x250403fcde00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/151958.135:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x250403fcde00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/152126.360:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x8fc025d7e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152126.573:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x8fc025d7e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152126.658:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x8fc025d7e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152126.741:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x8fc025d7e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/152421.838:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2b64036ad200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152422.050:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2b64036ad200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152422.124:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2b64036ad200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152422.198:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x2b64036ad200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/152443.951:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.953:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.953:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.955:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.971:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152443.974:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[1212/152519.298:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1bec03d9ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152519.495:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1bec03d9ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152519.585:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1bec03d9ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152519.653:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x1bec03d9ac00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/152608.694:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0xf6c026df200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152608.869:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0xf6c026df200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152608.955:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0xf6c026df200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/152609.025:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0xf6c026df200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/172023.742:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x418c00a0b200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/172024.585:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x418c00a0b200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/172024.825:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x418c00a0b200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/172026.542:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x418c0376e200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1212/172340.504:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3e6c00a6b800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/172341.492:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3e6c00a6b800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/172341.756:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3e6c00a6b800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1212/172342.027:ERROR:gpu\command_buffer\service\gl_utils.cc:431] [.WebGL-0x3e6c00a6b800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)

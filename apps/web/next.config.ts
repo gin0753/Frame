@@ -58,6 +58,29 @@ const nextConfig: NextConfig = {
 export default function config(phase: string): NextConfig {
   return {
     ...nextConfig,
+    async headers() {
+      const rules = await nextConfig.headers!();
+      // React's development diagnostics use eval. Never relax build/start CSP.
+      if (
+        phase !== PHASE_DEVELOPMENT_SERVER ||
+        process.env.NODE_ENV === 'production'
+      )
+        return rules;
+      return rules.map((rule) => ({
+        ...rule,
+        headers: rule.headers.map((header) =>
+          header.key === 'Content-Security-Policy'
+            ? {
+                ...header,
+                value: header.value.replace(
+                  "script-src 'self' 'unsafe-inline'",
+                  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+                ),
+              }
+            : header,
+        ),
+      }));
+    },
     experimental: {
       ...nextConfig.experimental,
       // Email requests intentionally wait 2.5s. Cold development registration

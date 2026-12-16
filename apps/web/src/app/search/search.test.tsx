@@ -1,4 +1,17 @@
-import { render, screen } from '@testing-library/react';
+// Membership UI is covered with the real providers in movie-membership.test.tsx.
+vi.mock('@/features/library/gallery-memberships', () => ({
+  GalleryMemberships: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock('@/features/library/membership-actions', () => ({
+  MembershipActions: () => null,
+}));
+vi.mock('@/components/visual/catalog-atmosphere', () => ({
+  CatalogAtmosphere: ({ mode }: { mode: string }) => (
+    <div data-testid="catalog-atmosphere" data-mode={mode} />
+  ),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi, beforeEach } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { parseSearchParams } from '@/features/movies/data/search-params';
@@ -22,6 +35,7 @@ import {
 } from '@/lib/server/catalog';
 import SearchPage, { metadata } from './page';
 import { SearchResults } from './search-results';
+import { SearchField } from './search-field';
 
 it('preserves later-page retry and unavailable-page recovery without awaiting Genres', async () => {
   vi.mocked(searchMovies).mockRejectedValueOnce(new CatalogReadError(429));
@@ -208,7 +222,7 @@ it('validates URL state without ignoring duplicates, unsupported keys or pages',
 it('renders an initial native accessible GET form without catalog requests and noindex metadata', async () => {
   render(await SearchPage({ searchParams: Promise.resolve({}) }));
   expect(
-    screen.getByRole('heading', { level: 1, name: 'Search films' }),
+    screen.getByRole('heading', { level: 1, name: 'Find your next film.' }),
   ).toBeVisible();
   const form = screen.getByRole('search', { name: 'Film search' });
   expect(form).toHaveAttribute('action', '/search');
@@ -221,7 +235,10 @@ it('renders an initial native accessible GET form without catalog requests and n
     'type',
     'submit',
   );
-  expect(screen.getByText('Enter a title to begin.')).toBeVisible();
+  expect(screen.getByTestId('catalog-atmosphere')).toHaveAttribute(
+    'data-mode',
+    'silk',
+  );
   expect(searchMovies).not.toHaveBeenCalled();
   expect(metadata.robots).toEqual({ index: false, follow: true });
 });
@@ -236,6 +253,73 @@ it('associates invalid query feedback and avoids provider work', async () => {
     /Use one film title/,
   );
   expect(searchMovies).not.toHaveBeenCalled();
+});
+it('prevents duplicate native submissions and re-enables Search after history restoration', async () => {
+  render(await SearchPage({ searchParams: Promise.resolve({}) }));
+  const form = screen.getByRole('search');
+  const button = screen.getByRole('button', { name: 'Search' });
+  expect(fireEvent.submit(form)).toBe(true);
+  expect(button).toBeDisabled();
+  expect(fireEvent.submit(form)).toBe(false);
+  fireEvent(window, new Event('pageshow'));
+  expect(button).toBeEnabled();
+});
+it('clears an editable search without submitting and restores focus', () => {
+  render(
+    <form>
+      <SearchField value="Alien" invalid={false} />
+      <button type="submit">Search</button>
+    </form>,
+  );
+  const input = screen.getByRole('searchbox');
+  const clear = screen.getByRole('button', { name: 'Clear search' });
+  expect(clear).toHaveAttribute('type', 'button');
+  fireEvent.click(clear);
+  expect(input).toHaveValue('');
+  expect(input).toHaveFocus();
+  expect(clear).toBeDisabled();
+  fireEvent.input(input, { target: { value: 'Arrival' } });
+  expect(clear).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled();
+});
+it('keeps drafts editable and restores the committed keyword when URL or page changes', async () => {
+  const view = render(
+    await SearchPage({
+      searchParams: Promise.resolve({ q: 'Alien', page: '2' }),
+    }),
+  );
+  const input = screen.getByRole('searchbox', { name: 'Film title' });
+  expect(input).toHaveValue('Alien');
+  expect(screen.getByTestId('catalog-atmosphere')).toHaveAttribute(
+    'data-mode',
+    'aurora',
+  );
+  const requests = vi.mocked(searchMovies).mock.calls.length;
+  fireEvent.change(input, { target: { value: 'Draft' } });
+  expect(input).toHaveValue('Draft');
+  expect(searchMovies).toHaveBeenCalledTimes(requests);
+  fireEvent(window, new Event('pageshow'));
+  expect(input).toHaveValue('Alien');
+  view.rerender(
+    await SearchPage({
+      searchParams: Promise.resolve({ q: 'Arrival', page: '1' }),
+    }),
+  );
+  expect(screen.getByRole('searchbox', { name: 'Film title' })).toHaveValue(
+    'Arrival',
+  );
+  view.rerender(
+    await SearchPage({
+      searchParams: Promise.resolve({ q: 'Alien', page: '2' }),
+    }),
+  );
+  expect(screen.getByRole('searchbox', { name: 'Film title' })).toHaveValue(
+    'Alien',
+  );
+  expect(screen.getByRole('search')).toHaveAttribute('method', 'get');
+  expect(
+    screen.getByRole('search').querySelector('input[name="page"]'),
+  ).toBeNull();
 });
 it('renders truthful empty results', async () => {
   vi.mocked(searchMovies).mockResolvedValue(page);

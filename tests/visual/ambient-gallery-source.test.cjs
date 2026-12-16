@@ -9,7 +9,17 @@ const dir = path.resolve(
   '../../apps/web/src/components/visual/gallery-vendor',
 );
 const hash = (source) =>
-  crypto.createHash('sha256').update(source).digest('hex');
+  // The reviewed manifest hashes Git's LF blobs. Windows checkout conversion
+  // must not look like a shader change; no other bytes are normalized.
+  crypto
+    .createHash('sha256')
+    .update(source.replace(/\r\n/g, '\n'))
+    .digest('hex');
+
+test('source hashes tolerate checkout newlines but still detect content edits', () => {
+  assert.equal(hash('void main() {\n}\n'), hash('void main() {\r\n}\r\n'));
+  assert.notEqual(hash('void main() {\n}\n'), hash('void main() {\n }\n'));
+});
 test('pinned vendor source: exact GLSL templates, full license and no rendering dependencies', () => {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(dir, 'source-hashes.json'), 'utf8'),

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { spawnSync, fork } = require('node:child_process');
 const { once } = require('node:events');
 const { createServer } = require('node:net');
@@ -17,6 +17,7 @@ const { PrismaPg } = require('@prisma/adapter-pg');
 const { PrismaClient } = require('../dist/generated/prisma/client');
 const { createApp } = require('../dist/main');
 const { DatabaseService } = require('../dist/database/database.service');
+const { LibraryService } = require('../dist/library/library.service');
 const {
   localEnvironment,
   testTarget,
@@ -322,6 +323,453 @@ test('isolated real PostgreSQL foundation', { timeout: 180000 }, async (t) => {
         assert.equal(await second.libraryEntry.count(), 0);
         await second.$disconnect();
         second = undefined;
+      },
+    );
+    await t.test(
+      'library mutations serialize and preserve independent changes',
+      async () => {
+        first = client();
+        second = client();
+        const a = new LibraryService({ client: first });
+        const b = new LibraryService({ client: second });
+        const user = await first.user.create({
+          data: { email: `library-${email}`, displayName: 'Library fixture' },
+        });
+        const key = {
+          userId_tmdbMovieId: { userId: user.id, tmdbMovieId: 600 },
+        };
+        try {
+          // Hold the first insertion uncommitted so both service operations overlap
+          // on the unique index before either can perform its field update.
+          const gate = await admin.connect();
+          let writes;
+          try {
+            await gate.query('BEGIN');
+            await gate.query(
+              `INSERT INTO "${schema}"."LibraryEntry" (id, "userId", "tmdbMovieId", "updatedAt") VALUES ($1, $2, 600, now())`,
+              [randomUUID(), user.id],
+            );
+            let settled = 0;
+            writes = [
+              a.patch(user.id, 600, { inWatchlist: true }),
+              b.patch(user.id, 600, { isFavorite: true }),
+            ].map((promise) =>
+              promise.finally(() => {
+                settled++;
+              }),
+            );
+            await pause(100);
+            assert.equal(settled, 0);
+            await gate.query('COMMIT');
+          } finally {
+            await gate.query('ROLLBACK');
+            gate.release();
+          }
+          await Promise.all(writes);
+          let entry = await first.libraryEntry.findUniqueOrThrow({
+            where: key,
+          });
+          assert.equal(entry.inWatchlist, true);
+          assert.equal(entry.isFavorite, true);
+          const lock = await admin.connect();
+          try {
+            await lock.query('BEGIN');
+            await lock.query(
+              `SELECT id FROM "${schema}"."LibraryEntry" WHERE "userId" = $1 AND "tmdbMovieId" = 600 FOR UPDATE`,
+              [user.id],
+            );
+            const completed = [];
+            let pending = 0;
+            const sameField = [true, false].map((value) =>
+              a.patch(user.id, 600, { isFavorite: value }).then((result) => {
+                completed.push(result.isFavorite);
+                pending++;
+              }),
+            );
+            await pause(100);
+            assert.equal(pending, 0);
+            await lock.query('COMMIT');
+            await Promise.all(sameField);
+            assert.equal(
+              (await first.libraryEntry.findUniqueOrThrow({ where: key }))
+                .isFavorite,
+              completed.at(-1),
+            );
+          } finally {
+            await lock.query('ROLLBACK');
+            lock.release();
+          }
+          await a.patch(user.id, 600, { isFavorite: true });
+          const independentLock = await admin.connect();
+          try {
+            await independentLock.query('BEGIN');
+            await independentLock.query(
+              `SELECT id FROM "${schema}"."LibraryEntry" WHERE "userId" = $1 AND "tmdbMovieId" = 600 FOR UPDATE`,
+              [user.id],
+            );
+            let settled = 0;
+            const updates = [
+              a.patch(user.id, 600, { inWatchlist: false }),
+              b.patch(user.id, 600, { isFavorite: false }),
+            ].map((p) =>
+              p.finally(() => {
+                settled++;
+              }),
+            );
+            await pause(100);
+            assert.equal(settled, 0);
+            await independentLock.query('COMMIT');
+            await Promise.all(updates);
+            const updated = await first.libraryEntry.findUniqueOrThrow({
+              where: key,
+            });
+            assert.equal(updated.inWatchlist, false);
+            assert.equal(updated.isFavorite, false);
+          } finally {
+            await independentLock.query('ROLLBACK');
+            independentLock.release();
+          }
+          await a.patch(user.id, 600, { inWatchlist: true, isFavorite: true });
+          assert.equal(
+            await first.libraryEntry.count({
+              where: { userId: user.id, tmdbMovieId: 600 },
+            }),
+            1,
+          );
+          assert.equal((await a.collection(user.id, 'watchlist', 1)).total, 1);
+          assert.equal((await a.collection(user.id, 'watched', 1)).total, 0);
+          const other = await first.user.create({
+            data: { email: `other-${email}`, displayName: 'Other fixture' },
+          });
+          try {
+            const batch = await a.memberships(other.id, [600, 601, 600]);
+            assert.deepEqual(
+              batch.items,
+              [600, 601].map((tmdbMovieId) => ({
+                tmdbMovieId,
+                inWatchlist: false,
+                isFavorite: false,
+                isWatched: false,
+                viewedOn: null,
+              })),
+            );
+            assert.equal(
+              (await a.memberships(user.id, [600])).items[0].isFavorite,
+              true,
+            );
+            assert.equal(
+              (await a.collection(other.id, 'watchlist', 1)).total,
+              0,
+            );
+          } finally {
+            await first.user.delete({ where: { id: other.id } });
+          }
+          await assert.rejects(
+            a.patch(user.id, 601, { viewedOn: '2020-01-01' }),
+          );
+          assert.equal(
+            await first.libraryEntry.count({
+              where: { userId: user.id, tmdbMovieId: 601 },
+            }),
+            0,
+          );
+          await a.patch(user.id, 600, {
+            isWatched: true,
+            viewedOn: '2020-01-01',
+          });
+          const dateLock = await admin.connect();
+          let race;
+          try {
+            await dateLock.query('BEGIN');
+            await dateLock.query(
+              `SELECT id FROM "${schema}"."LibraryEntry" WHERE "userId" = $1 AND "tmdbMovieId" = 600 FOR UPDATE`,
+              [user.id],
+            );
+            let settled = 0;
+            race = Promise.allSettled(
+              [
+                a.patch(user.id, 600, { isWatched: false }),
+                b.patch(user.id, 600, {
+                  viewedOn: '2020-02-01',
+                  inWatchlist: false,
+                }),
+              ].map((p) =>
+                p.finally(() => {
+                  settled++;
+                }),
+              ),
+            );
+            await pause(100);
+            assert.equal(settled, 0);
+            await dateLock.query('COMMIT');
+          } finally {
+            await dateLock.query('ROLLBACK');
+            dateLock.release();
+          }
+          const raceResults = await race;
+          entry = await first.libraryEntry.findUniqueOrThrow({ where: key });
+          assert.ok(entry.isWatched || entry.viewedOn === null);
+          assert.equal(entry.inWatchlist, raceResults[1].status === 'rejected');
+          if (raceResults[1].status === 'rejected')
+            assert.equal(raceResults[1].reason.status, 400);
+          assert.equal(entry.isFavorite, true);
+        } finally {
+          await first.user.delete({ where: { id: user.id } });
+          await first.$disconnect();
+          await second.$disconnect();
+          first = undefined;
+          second = undefined;
+        }
+      },
+    );
+    await t.test(
+      'library HTTP routes enforce sessions, isolation and strict contracts',
+      async () => {
+        const oldDb = process.env.DATABASE_URL;
+        const oldMode = process.env.NODE_ENV;
+        const oldGate = process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE;
+        process.env.DATABASE_URL = connectionString;
+        process.env.NODE_ENV = 'test';
+        process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE = 'true';
+        first = client();
+        let server;
+        try {
+          const users = await Promise.all(
+            ['one', 'two'].map((name) =>
+              first.user.create({
+                data: { email: `${name}-${email}`, displayName: name },
+              }),
+            ),
+          );
+          const tokens = users.map(() => randomBytes(32).toString('base64url'));
+          await Promise.all(
+            users.map((user, i) =>
+              first.session.create({
+                data: {
+                  userId: user.id,
+                  tokenHash: createHash('sha256')
+                    .update(tokens[i])
+                    .digest('hex'),
+                  expiresAt: new Date(Date.now() + 600000),
+                },
+              }),
+            ),
+          );
+          server = await createApp();
+          await server.listen(0, '127.0.0.1');
+          const origin = await server.getUrl();
+          const call = (path, token, method = 'GET', body, extra = {}) =>
+            fetch(`${origin}/api/v1/me/library${path}`, {
+              method,
+              headers: {
+                ...(token ? { cookie: `frame_session=${token}` } : {}),
+                ...(tokens.includes(token)
+                  ? {
+                      'X-Frame-Expected-User-Id':
+                        users[tokens.indexOf(token)].id,
+                    }
+                  : {}),
+                ...(method === 'PATCH'
+                  ? {
+                      origin: 'http://localhost:3000',
+                      'x-frame-client': 'web',
+                      'content-type': 'application/json',
+                    }
+                  : {}),
+                ...extra,
+              },
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            });
+          let response = await call('?collection=watchlist', null);
+          assert.equal(response.status, 401);
+          assert.equal(
+            response.headers.get('cache-control'),
+            'private, no-store',
+          );
+          response = await call(
+            '/77',
+            tokens[0],
+            'PATCH',
+            { inWatchlist: true },
+            { origin: 'http://invalid.local' },
+          );
+          assert.equal(response.status, 403);
+          response = await call('/77', tokens[0], 'PATCH', {
+            inWatchlist: true,
+          });
+          assert.equal(response.status, 200);
+          assert.equal((await response.json()).inWatchlist, true);
+          for (const path of ['?collection=watchlist', '/memberships?ids=77']) {
+            const rejected = await call(path, tokens[1], 'GET', undefined, {
+              'X-Frame-Expected-User-Id': users[0].id,
+            });
+            assert.equal(rejected.status, 401);
+            assert.equal(
+              rejected.headers.get('cache-control'),
+              'private, no-store',
+            );
+            assert.equal((await rejected.json()).error.code, 'UNAUTHENTICATED');
+          }
+          response = await call(
+            '/77',
+            tokens[1],
+            'PATCH',
+            { isFavorite: true },
+            { 'X-Frame-Expected-User-Id': users[0].id },
+          );
+          assert.equal(response.status, 401);
+          assert.equal(
+            await first.libraryEntry.count({ where: { userId: users[1].id } }),
+            0,
+          );
+          assert.equal(
+            (await (await call('?collection=watchlist', tokens[0])).json())
+              .total,
+            1,
+          );
+          assert.equal(
+            (await (await call('?collection=watchlist', tokens[1])).json())
+              .total,
+            0,
+          );
+          assert.equal(
+            (await (await call('/memberships?ids=77,77,78', tokens[1])).json())
+              .items.length,
+            2,
+          );
+          assert.equal(
+            (await (await call('/memberships?ids=77', tokens[1])).json())
+              .items[0].inWatchlist,
+            false,
+          );
+          assert.equal(
+            (await call('/77', tokens[1], 'PATCH', { isFavorite: true }))
+              .status,
+            200,
+          );
+          assert.equal(
+            (await (await call('/memberships?ids=77', tokens[0])).json())
+              .items[0].isFavorite,
+            false,
+          );
+          for (const path of [
+            '?collection=watchlist&page=0',
+            '?collection=watchlist&sort=invalid',
+            '/memberships?ids=01',
+            '/memberships?ids=' + Array(101).fill('1').join(','),
+          ])
+            assert.equal((await call(path, tokens[0])).status, 400);
+          for (const body of [
+            {},
+            { userId: users[1].id },
+            { viewedOn: '2020-01-01' },
+          ])
+            assert.equal(
+              (await call('/78', tokens[0], 'PATCH', body)).status,
+              400,
+            );
+          assert.equal(
+            (
+              await call('/78', tokens[0], 'PATCH', {
+                isWatched: true,
+                viewedOn: '2020-01-01',
+              })
+            ).status,
+            200,
+          );
+          assert.equal(
+            (await call('/78', tokens[0], 'PATCH', { viewedOn: null })).status,
+            200,
+          );
+          assert.equal(
+            (await (await call('/memberships?ids=78', tokens[0])).json())
+              .items[0].isWatched,
+            true,
+          );
+          await first.libraryEntry.createMany({
+            data: Array.from({ length: 20 }, (_, i) => ({
+              userId: users[0].id,
+              tmdbMovieId: 1000 + i,
+              inWatchlist: true,
+            })),
+          });
+          const pageOne = await (
+            await call('?collection=watchlist&page=1', tokens[0])
+          ).json();
+          const pageTwo = await (
+            await call('?collection=watchlist&page=2', tokens[0])
+          ).json();
+          assert.equal(pageOne.total, 21);
+          assert.equal(pageOne.items.length, 20);
+          assert.equal(pageTwo.items.length, 1);
+          assert.equal(
+            new Set(
+              [...pageOne.items, ...pageTwo.items].map(
+                (item) => item.tmdbMovieId,
+              ),
+            ).size,
+            21,
+          );
+          const catalog = server.get(
+            require('../dist/catalog/catalog.service').CatalogService,
+          );
+          catalog.detail = async (id) => ({
+            id,
+            source: 'tmdb',
+            title: `Film ${id}`,
+            releaseDate: '2020-01-01',
+            posterUrl: null,
+            backdropUrl: null,
+            genreIds: [id === 77 ? 7 : 8],
+            voteAverage: null,
+            voteCount: 0,
+            overview: null,
+            externalUrl: `https://www.themoviedb.org/movie/${id}`,
+            attribution: {
+              provider: 'tmdb',
+              sourceUrl: `https://www.themoviedb.org/movie/${id}`,
+            },
+          });
+          const global = await call(
+            '?collection=watchlist&genreId=7&sort=title',
+            tokens[0],
+          );
+          assert.equal(global.status, 200);
+          assert.equal((await global.json()).total, 1);
+          assert.equal(
+            (
+              await (
+                await call(
+                  '?collection=watchlist&genreId=7&sort=title',
+                  tokens[1],
+                )
+              ).json()
+            ).total,
+            0,
+          );
+          process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE = 'false';
+          assert.equal(
+            (await call('?collection=watchlist', tokens[0])).status,
+            503,
+          );
+          process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE = 'true';
+          process.env.NODE_ENV = 'production';
+          assert.equal(
+            (await call('?collection=watchlist', tokens[0])).status,
+            503,
+          );
+        } finally {
+          await server?.close();
+          await first.$disconnect();
+          first = undefined;
+          if (oldDb === undefined) delete process.env.DATABASE_URL;
+          else process.env.DATABASE_URL = oldDb;
+          if (oldMode === undefined) delete process.env.NODE_ENV;
+          else process.env.NODE_ENV = oldMode;
+          if (oldGate === undefined)
+            delete process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE;
+          else process.env.FRAME_LIBRARY_ISOLATED_TEST_MODE = oldGate;
+        }
       },
     );
     await t.test(
