@@ -1,0 +1,3 @@
+# Expired credential cleanup
+
+After building the API, an operator may run `node apps/api/dist/auth/credential-cleanup.js --confirm-expired-only` with an explicitly supplied `DATABASE_URL` for the intended database. The command does not load local environment files. Each transaction deletes at most 100 expired sessions, OAuth transactions, email action tokens and deleted-identity barriers per table, using expiry indexes, database time and skip-locked rows. It prints only counts and does not touch active credentials. Schedule it at an appropriate interval in the selected deployment; scheduling is not configured here. Inspect the target before execution and obtain separate authorization before running against production.
