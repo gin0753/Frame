@@ -2,45 +2,29 @@
 const assert = require('node:assert/strict');
 const {
   registerRequestSchema,
+  emailActionRequestSchema,
   loginRequestSchema,
   logoutRequestSchema,
   authResponseSchema,
 } = require('@frame/contracts');
-const register = {
-  email: '  TEST@Example.COM  ',
-  password: '  password 123  ',
-  displayName: '  Film Fan  ',
-};
-test('registration normalizes identity but preserves password whitespace', () => {
+const register = { email: '  TEST@Example.COM  ', displayName: '  Film Fan  ' };
+test('email-first registration normalizes identity and rejects credential fields', () => {
   assert.deepEqual(registerRequestSchema.parse(register), {
     email: 'test@example.com',
-    password: register.password,
     displayName: 'Film Fan',
   });
-  for (const value of [
-    { ...register, email: 'bad' },
-    { ...register, email: `${'a'.repeat(250)}@a.co` },
-    { ...register, password: 'a'.repeat(11) },
-    { ...register, password: 'a'.repeat(129) },
-    { ...register, password: '\ud800'.repeat(12) },
-    { ...register, displayName: '  ' },
-    { ...register, displayName: 'x'.repeat(101) },
-    { ...register, extra: true },
+  for (const patch of [
+    { email: 'bad' },
+    { email: 'a'.repeat(250) + '@a.co' },
+    { displayName: '  ' },
+    { displayName: 'x'.repeat(101) },
+    { password: 'long enough password' },
+    { extra: true },
   ])
-    assert.equal(registerRequestSchema.safeParse(value).success, false);
-  assert.equal(
-    registerRequestSchema.safeParse({
-      ...register,
-      password: 'a'.repeat(12),
-      displayName: 'x'.repeat(100),
-    }).success,
-    true,
-  );
-  assert.equal(
-    registerRequestSchema.safeParse({ ...register, password: '😀'.repeat(64) })
-      .success,
-    true,
-  );
+    assert.equal(
+      registerRequestSchema.safeParse({ ...register, ...patch }).success,
+      false,
+    );
 });
 test('login accepts short credentials while enforcing safe upper bounds', () => {
   assert.deepEqual(
@@ -86,7 +70,10 @@ test('runtime counts UTF-16 units, preserves bytes and rejects lone surrogates',
     ['a'.repeat(11) + '\ud800', false],
     ['a'.repeat(11) + '\udc00', false],
   ]) {
-    const result = registerRequestSchema.safeParse({ ...register, password });
+    const result = emailActionRequestSchema.safeParse({
+      token: 'A'.repeat(43),
+      password,
+    });
     assert.equal(result.success, valid);
     if (result.success) {
       assert.equal(result.data.password, password);
@@ -182,7 +169,14 @@ test('shared display name preserves actual Zod code-point limits, whitespace and
       displayNameSchema.parse(name),
     );
   }
-  for (const name of ['', '  ', '\u{1f600}'.repeat(101), 'a'.repeat(101), null, 1])
+  for (const name of [
+    '',
+    '  ',
+    '\u{1f600}'.repeat(101),
+    'a'.repeat(101),
+    null,
+    1,
+  ])
     assert.equal(displayNameSchema.safeParse(name).success, false);
 });
 
@@ -202,7 +196,10 @@ for (const [label, hundredCodePoints] of [
       [hundredCodePoints + 'a', false],
     ]) {
       const shared = displayNameSchema.safeParse(name);
-      const registration = registerRequestSchema.safeParse({ ...register, displayName: name });
+      const registration = registerRequestSchema.safeParse({
+        ...register,
+        displayName: name,
+      });
       assert.equal(shared.success, expected);
       assert.equal(registration.success, expected);
       if (expected) {

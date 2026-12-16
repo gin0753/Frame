@@ -4,7 +4,7 @@ const { checkOpenApi } = require('../scripts/openapi.cjs');
 const {
   changePasswordRequestSchema,
   loginRequestSchema,
-  registerRequestSchema,
+  emailActionRequestSchema,
   userContracts,
   apiErrorSchema,
 } = require('@frame/contracts');
@@ -16,7 +16,7 @@ test('password change reuses credential bounds without changing bytes or accepti
   );
   assert.equal(
     changePasswordRequestSchema.shape.newPassword,
-    registerRequestSchema.shape.password,
+    emailActionRequestSchema.shape.password,
   );
   const input = { currentPassword: ' x ', newPassword: '  new password  ' };
   assert.deepEqual(changePasswordRequestSchema.parse(input), input);

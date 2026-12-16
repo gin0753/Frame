@@ -17,6 +17,7 @@ import { AuthUnavailableException } from '../auth/auth-unavailable.exception';
 import {
   EmailActionException,
   EmailVerificationRequiredException,
+  RegistrationConflictException,
 } from '../auth/email-action.exception';
 export function safeError(error: unknown) {
   const status = error instanceof HttpException ? error.getStatus() : 500;
@@ -83,7 +84,8 @@ export class SafeExceptionFilter implements ExceptionFilter {
           error: {
             code:
               error instanceof EmailActionException ||
-              error instanceof EmailVerificationRequiredException
+              error instanceof EmailVerificationRequiredException ||
+              error instanceof RegistrationConflictException
                 ? error.code
                 : error instanceof PasswordChangeException
                   ? error.code

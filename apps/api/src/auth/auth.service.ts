@@ -19,8 +19,10 @@ import { DatabaseService } from '../database/database.service';
 import { createSession, sessionDigest, sessionToken } from './session';
 
 import { lockActiveUser } from './user-lock';
+import { deletionIdentityHash, lockDeletionIdentity } from './deletion-lock';
 import { PasswordChangeException } from './password-change.exception';
 import { Prisma } from '../generated/prisma/client';
+import { createHash } from 'node:crypto';
 
 import { EmailVerificationRequiredException } from './email-action.exception';
 import { AuthUnavailableException } from './auth-unavailable.exception';
@@ -113,6 +115,11 @@ export class AuthService {
   }
   private failure(error: unknown, operation: string): never {
     if (
+      error instanceof PasswordChangeException ||
+      error instanceof ForbiddenException
+    )
+      throw error;
+    if (
       error instanceof EmailVerificationRequiredException ||
       error instanceof InternalServerErrorException ||
       error instanceof ConflictException ||
@@ -129,7 +136,8 @@ export class AuthService {
       throw new InternalServerErrorException();
     throw this.unavailable(operation, 'database_or_operation', error);
   }
-  async register(input: RegisterRequest) {
+  // Internal credential-account primitive; public registration uses mailbox proof.
+  async register(input: LoginRequest & Pick<RegisterRequest, 'displayName'>) {
     const hash = await this.password(
       () => argon2.hash(input.password, options),
       'register',
@@ -329,6 +337,143 @@ export class AuthService {
         );
       throw error;
     }
+  }
+  async deletePasswordAccount(
+    userId: string,
+    sessionId: string,
+    password: string,
+  ) {
+    try {
+      const client = this.client();
+      const snapshot = await client.user.findUnique({
+        where: { id: userId },
+        select: { passwordHash: true, deletedAt: true },
+      });
+      if (!snapshot || snapshot.deletedAt || !snapshot.passwordHash)
+        throw new UnauthorizedException();
+      const hash = snapshot.passwordHash;
+      const verified = await this.password(
+        () => argon2.verify(hash, password),
+        'account-deletion',
+      );
+      if (!verified)
+        throw new PasswordChangeException('INVALID_CURRENT_PASSWORD');
+      await this.deleteAccount(userId, sessionId, { passwordHash: hash });
+    } catch (error) {
+      this.failure(error, 'account-deletion');
+    }
+  }
+  async deleteEmailAccount(userId: string, sessionId: string, code: string) {
+    if (!/^[A-Za-z0-9_-]{12}$/.test(code)) throw new ForbiddenException();
+    try {
+      const attempt = await this.client().emailActionToken.updateMany({
+        where: {
+          userId,
+          purpose: 'delete',
+          sessionId,
+          attempts: { lt: 5 },
+          expiresAt: { gt: new Date() },
+        },
+        data: { attempts: { increment: 1 } },
+      });
+      if (attempt.count !== 1) throw new ForbiddenException();
+      await this.deleteAccount(userId, sessionId, { code });
+    } catch (error) {
+      this.failure(error, 'account-deletion');
+    }
+  }
+  private async deleteAccount(
+    userId: string,
+    sessionId: string,
+    credential: { passwordHash: string } | { code: string },
+  ) {
+    const client = this.client();
+    await client.$transaction(
+      async (tx) => {
+        await lockDeletionIdentity(tx);
+        await lockActiveUser(tx, userId, this.db.schema ?? 'public');
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "Session" WHERE id = ${sessionId}::uuid
+          AND "userId" = ${userId}::uuid FOR UPDATE`;
+        if (locked.length !== 1) throw new UnauthorizedException();
+        const eligible = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "Session" WHERE id = ${sessionId}::uuid
+          AND "userId" = ${userId}::uuid AND "expiresAt" > clock_timestamp()`;
+        const current = await tx.user.findFirst({
+          where: {
+            id: userId,
+            deletedAt: null,
+            ...('passwordHash' in credential
+              ? { passwordHash: credential.passwordHash }
+              : {}),
+          },
+          select: {
+            id: true,
+            email: true,
+            emailVerifiedAt: true,
+            updatedAt: true,
+            passwordHash: true,
+            identities: { select: { provider: true, subject: true } },
+          },
+        });
+        if (!current || eligible.length !== 1)
+          throw new UnauthorizedException();
+        const now = await tx.$queryRaw<
+          Array<{ now: Date }>
+        >`SELECT clock_timestamp() AS now`;
+        if ('code' in credential) {
+          const stateHash = createHash('sha256')
+            .update(credential.code)
+            .digest('hex');
+          const proof = await tx.emailActionToken.findFirst({
+            where: {
+              tokenHash: stateHash,
+              purpose: 'delete',
+              userId,
+              sessionId,
+              expiresAt: { gt: now[0].now },
+            },
+          });
+          if (
+            !proof ||
+            !current.emailVerifiedAt ||
+            current.passwordHash ||
+            !current.identities.some(
+              (identity) => identity.provider === 'google',
+            ) ||
+            proof.credentialDigest !==
+              createHash('sha256')
+                .update(
+                  `${current.email}:${current.emailVerifiedAt.toISOString()}:${current.updatedAt.toISOString()}`,
+                )
+                .digest('hex')
+          )
+            throw new ForbiddenException();
+          const consumed = await tx.emailActionToken.deleteMany({
+            where: { id: proof.id, expiresAt: { gt: now[0].now } },
+          });
+          if (consumed.count !== 1) throw new ForbiddenException();
+        }
+        const deletedAt = now[0].now;
+        const expiresAt = new Date(deletedAt.getTime() + 15 * 60 * 1000);
+        const identities = [
+          deletionIdentityHash('email', current.email),
+          ...current.identities
+            .filter((identity) => identity.provider === 'google')
+            .map((identity) =>
+              deletionIdentityHash('google', identity.subject),
+            ),
+        ];
+        for (const identityHash of identities)
+          await tx.deletedIdentityBarrier.upsert({
+            where: { identityHash },
+            create: { identityHash, deletedAt, expiresAt },
+            update: { deletedAt, expiresAt },
+          });
+        await tx.user.delete({ where: { id: userId } });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
   async logout(token?: string) {
     const hash = sessionDigest(token);

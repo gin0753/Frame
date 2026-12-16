@@ -175,7 +175,7 @@ test('concurrent logins create independent session digests', async () => {
   }
 });
 
-test('HTTP auth errors distinguish duplicate email from session uniqueness and outages', async () => {
+test('HTTP login errors distinguish session uniqueness and outages; disabled registration fails closed', async () => {
   const password = 'twelve chars!';
   const passwordHash = await argon2.hash(password, {
     type: argon2.argon2id,
@@ -241,13 +241,11 @@ test('HTTP auth errors distinguish duplicate email from session uniqueness and o
       });
     const register = {
       email: ' TEST@EXAMPLE.COM ',
-      password,
       displayName: 'Test',
     };
     const login = { email: 'test@example.com', password };
     for (const [nextMode, path, body, status, code] of [
-      ['duplicate', 'register', register, 409, 'CONFLICT'],
-      ['session', 'register', register, 500, 'INTERNAL_ERROR'],
+      ['duplicate', 'register', register, 503, 'HTTP_ERROR'],
       ['session', 'login', login, 500, 'INTERNAL_ERROR'],
       ['outage', 'login', login, 503, 'HTTP_ERROR'],
     ]) {
@@ -321,7 +319,6 @@ test('matched auth handlers share limits across route aliases and private errors
         ],
         {
           email: 'test@example.com',
-          password: 'twelve chars!',
           displayName: 'Test',
         },
       ],

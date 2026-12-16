@@ -20,6 +20,7 @@ export const apiErrorSchema = z.strictObject({
       'INVALID_CURRENT_PASSWORD',
       'INVALID_EMAIL_ACTION',
       'EMAIL_VERIFICATION_REQUIRED',
+      'EMAIL_ALREADY_REGISTERED',
       'PASSWORD_UNCHANGED',
       'UNAUTHENTICATED',
       'FORBIDDEN',
@@ -95,7 +96,6 @@ const registrationPassword = loginPassword
   );
 export const registerRequestSchema = z.strictObject({
   email: authEmail,
-  password: registrationPassword,
   displayName: displayNameSchema,
 });
 export const loginRequestSchema = z.strictObject({
@@ -107,6 +107,14 @@ export const changePasswordRequestSchema = z.strictObject({
   newPassword: registrationPassword,
 });
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+export const deleteAccountRequestSchema = z.discriminatedUnion('method', [
+  z.strictObject({ method: z.literal('password'), password: loginPassword }),
+  z.strictObject({
+    method: z.literal('email'),
+    code: z.string().regex(/^[A-Za-z0-9_-]{12}$/),
+  }),
+]);
+export type DeleteAccountRequest = z.infer<typeof deleteAccountRequestSchema>;
 export const updateProfileRequestSchema = z.strictObject({
   displayName: displayNameSchema,
 });
@@ -202,9 +210,13 @@ export type EmailActionRequest = z.infer<typeof emailActionRequestSchema>;
 export const registrationPendingSchema = z.strictObject({
   status: z.literal('verification_pending'),
 });
-export const registrationResponseSchema = z.union([
-  authResponseSchema,
-  registrationPendingSchema,
+export const registrationResponseSchema = registrationPendingSchema;
+export const emailVerificationResponseSchema = z.discriminatedUnion('status', [
+  z.strictObject({
+    status: z.literal('registered'),
+    user: authResponseSchema.shape.user,
+  }),
+  z.strictObject({ status: z.literal('verified') }),
 ]);
 export const emailAcceptedSchema = z.strictObject({
   status: z.literal('accepted'),
@@ -250,7 +262,8 @@ export const emailContracts = {
     path: '/api/v1/auth/email/verify',
     operationId: 'verifyEmail',
     request: emailActionRequestSchema,
-    successStatus: 204,
+    response: emailVerificationResponseSchema,
+    successStatus: 200,
   },
   reset: {
     method: 'post',
@@ -295,6 +308,20 @@ export const authContracts = {
 } as const;
 
 export const userContracts = {
+  deletionChallenge: {
+    method: 'post',
+    path: '/api/v1/me/deletion-challenge',
+    operationId: 'requestDeletionChallenge',
+    request: z.strictObject({}),
+    successStatus: 204,
+  },
+  deleteAccount: {
+    method: 'delete',
+    path: '/api/v1/me',
+    operationId: 'deleteCurrentUser',
+    request: deleteAccountRequestSchema,
+    successStatus: 204,
+  },
   changePassword: {
     method: 'post',
     path: '/api/v1/me/password',

@@ -30,6 +30,7 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
     '/api/v1/auth/email/verify',
     '/api/v1/auth/password/reset',
     '/api/v1/me/password',
+    '/api/v1/me/deletion-challenge',
     '/api/v1/auth/google',
     '/api/v1/auth/google/callback',
     '/api/v1/auth/google/availability',
@@ -111,7 +112,7 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
 test('auth OpenAPI exposes string bounds and notes runtime normalization differences', () => {
   const document = generateOpenApi();
   for (const [path, minimum] of [
-    ['/api/v1/auth/register', 12],
+    ['/api/v1/auth/register', null],
     ['/api/v1/auth/login', 1],
   ]) {
     const schema =
@@ -120,6 +121,15 @@ test('auth OpenAPI exposes string bounds and notes runtime normalization differe
     assert.equal(schema.properties.email.format, 'email');
     assert.equal(schema.properties.email.maxLength, 254);
     assert.match(schema.properties.email.description, /normalization/);
+    if (minimum === null) {
+      assert.equal(schema.properties.password, undefined);
+      assert.deepEqual(schema.required.slice().sort(), [
+        'displayName',
+        'email',
+      ]);
+      assert.equal(schema.properties.displayName.maxLength, 100);
+      continue;
+    }
     assert.equal(schema.properties.password.minLength, minimum);
     assert.equal(schema.properties.password.maxLength, 128);
     assert.match(schema.properties.password.description, /UTF-16.*code points/);

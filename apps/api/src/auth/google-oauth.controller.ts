@@ -194,7 +194,10 @@ export class GoogleOAuthController {
         nonce: transaction.nonce,
         verifier: transaction.verifier,
       });
-      const result = await this.identity.authenticateGoogle(identity);
+      const result = await this.identity.authenticateGoogle(
+        identity,
+        transaction.createdAt,
+      );
       setSessionCookie(response, this.authConfig, result.token);
       return response.redirect(303, '/');
     } catch (failure) {
