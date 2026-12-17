@@ -12,6 +12,8 @@ import { MembershipActions } from '@/features/library/membership-actions';
 import { Sidebar } from '@/components/layout/sidebar';
 import { DetailBackdrop } from './detail-backdrop';
 import { RatingControl } from '@/features/ratings/rating-control';
+import { ReviewControl } from '@/features/reviews/review-control';
+import reviewStyles from '@/features/reviews/review.module.css';
 import ratingStyles from '@/features/ratings/rating.module.css';
 import styles from './detail.module.css';
 
@@ -146,7 +148,14 @@ export default async function MovieDetailPage({ params }: Props) {
               <span className={ratingStyles.personalLabel}>
                 YOUR PRIVATE JOURNAL
               </span>
-              <RatingControl movieId={m.id} title={m.title} />
+              <div className={reviewStyles.journalActions}>
+                <RatingControl movieId={m.id} title={m.title} />
+                <ReviewControl
+                  movieId={m.id}
+                  title={m.title}
+                  artwork={backdrop.src ? backdrop : undefined}
+                />
+              </div>
             </div>
           </div>
         </section>

@@ -10,7 +10,7 @@ import {
   ratingKeys,
   type RatingDeps,
 } from './queries';
-function useDeps(): RatingDeps {
+export function useJournalDeps(): RatingDeps {
   const { scope, invalidate } = useAuth();
   const store = useAppStore();
   return {
@@ -20,12 +20,16 @@ function useDeps(): RatingDeps {
     invalidateIdentity: invalidate,
   };
 }
-export function useRating(id: number, readJournal = true) {
-  const deps = useDeps();
-  const query = useQuery({
+export function useJournal(id: number, readJournal = true) {
+  const deps = useJournalDeps();
+  return useQuery({
     ...movieOptions(deps, id),
     enabled: !!deps.scope.userId && readJournal,
   });
+}
+export function useRating(id: number, readJournal = true) {
+  const deps = useJournalDeps();
+  const query = useJournal(id, readJournal);
   const pending =
     useIsMutating({
       mutationKey: ratingKeys.mutation(deps.scope, id),
@@ -39,7 +43,7 @@ export function useRating(id: number, readJournal = true) {
   };
 }
 export function useRatingsHistory(query: JournalHistoryQuery) {
-  const deps = useDeps();
+  const deps = useJournalDeps();
   return useQuery({
     ...historyOptions(deps, query),
     enabled: !!deps.scope.userId,

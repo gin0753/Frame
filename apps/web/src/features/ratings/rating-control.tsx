@@ -273,12 +273,14 @@ function Control({
 }
 
 /** Mount only after a successful save, when membership is actually needed. */
-function WatchedOffer({
+export function WatchedOffer({
   movieId,
   dismiss,
+  savedLabel = 'Rating',
 }: {
   movieId: number;
   dismiss: () => void;
+  savedLabel?: 'Rating' | 'Review';
 }) {
   const membership = useLibraryMembership(movieId);
   const [message, setMessage] = useState('');
@@ -288,7 +290,9 @@ function WatchedOffer({
       await membership.mutate({ isWatched: true });
       setMessage('Marked as watched.');
     } catch {
-      setMessage('Could not mark as watched. Your rating is saved.');
+      setMessage(
+        `Could not mark as watched. Your ${savedLabel.toLowerCase()} is saved.`,
+      );
     }
   }
   return (
@@ -297,7 +301,7 @@ function WatchedOffer({
         !membership.value.isWatched &&
         !membership.readError && (
           <div className={styles.feedback} role="status">
-            Rating saved.{' '}
+            {savedLabel} saved.{' '}
             <button
               type="button"
               disabled={membership.status === 'pending' || membership.locked}

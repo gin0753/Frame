@@ -30,6 +30,8 @@ import { LibraryAtmosphere } from './library-atmosphere';
 import styles from './personal-library.module.css';
 import { RatingsHistory } from '../ratings/rating-history';
 import { parseRatingsQuery, ratingsHref } from '../ratings/navigation';
+import { ReviewsHistory } from '../reviews/reviews-history';
+import { parseReviewsQuery, reviewsHref } from '../reviews/navigation';
 
 const descriptions = {
   watchlist: 'A little collection of what comes next.',
@@ -65,8 +67,33 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
   const { state, scope, revalidate } = useAuth();
   const ratingsView = params.get('view') === 'ratings';
   const ratingsQuery = ratingsView ? parseRatingsQuery(params) : null;
-  const { query } = ratingsView ? { query: null } : parseLibraryQuery(params);
-  const signInHref = `/login?next=${encodeURIComponent(ratingsQuery ? ratingsHref(ratingsQuery) : query ? libraryHref(query) : '/library')}`;
+  const reviewsView = params.get('view') === 'reviews';
+  const reviewsQuery = reviewsView ? parseReviewsQuery(params) : null;
+  const { query } =
+    ratingsView || reviewsView ? { query: null } : parseLibraryQuery(params);
+  const signInHref = `/login?next=${encodeURIComponent(reviewsQuery ? reviewsHref(reviewsQuery) : ratingsQuery ? ratingsHref(ratingsQuery) : query ? libraryHref(query) : '/library')}`;
+  const tabs = useRef<HTMLElement>(null);
+  const selectedView = reviewsQuery
+    ? 'reviews'
+    : ratingsQuery
+      ? 'ratings'
+      : query?.collection;
+  useLayoutEffect(() => {
+    function revealSelectedTab() {
+      const nav = tabs.current;
+      const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!nav?.clientWidth || !active) return;
+      const container = nav.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.right > container.right)
+        nav.scrollLeft += item.right - container.right;
+      else if (item.left < container.left)
+        nav.scrollLeft += item.left - container.left;
+    }
+    revealSelectedTab();
+    window.addEventListener('resize', revealSelectedTab);
+    return () => window.removeEventListener('resize', revealSelectedTab);
+  }, [selectedView]);
   return (
     <div className={styles.page}>
       <div className={styles.stage}>
@@ -95,6 +122,12 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
               >
                 Ratings
               </Link>
+              <Link
+                href={reviewsHref()}
+                aria-current={reviewsQuery ? 'page' : undefined}
+              >
+                Reviews
+              </Link>
               <p className={styles.privacy}>
                 <LockKeyhole size={12} aria-hidden="true" />
                 Private to you
@@ -106,7 +139,11 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                   My <em>library.</em>
                 </h1>
               </div>
-              <nav className={styles.tabs} aria-label="Library collections">
+              <nav
+                ref={tabs}
+                className={styles.tabs}
+                aria-label="Library collections"
+              >
                 {(Object.keys(collectionLabels) as Collection[]).map(
                   (collection) => (
                     <Link
@@ -125,6 +162,12 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                   aria-current={ratingsQuery ? 'page' : undefined}
                 >
                   Ratings
+                </Link>
+                <Link
+                  href={reviewsHref()}
+                  aria-current={reviewsQuery ? 'page' : undefined}
+                >
+                  Reviews
                 </Link>
               </nav>
               {state.status === 'loading' ? (
@@ -148,6 +191,11 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                     Check account again
                   </button>
                 </div>
+              ) : reviewsQuery ? (
+                <ReviewsHistory
+                  key={`${scope.userId}:${scope.generation}`}
+                  query={reviewsQuery}
+                />
               ) : ratingsQuery ? (
                 <RatingsHistory
                   key={`${scope.userId}:${scope.generation}`}

@@ -19,6 +19,7 @@ export const ratingKeys = {
   histories: (scope: Scope) => [...ratingKeys.root(scope), 'history'] as const,
   history: (scope: Scope, query: JournalHistoryQuery) =>
     [...ratingKeys.histories(scope), query] as const,
+  reviews: (scope: Scope) => [...ratingKeys.root(scope), 'reviews'] as const,
   mutation: (scope: Scope, id: number) =>
     [...ratingKeys.root(scope), 'mutation', id] as const,
 };
@@ -30,10 +31,10 @@ export function current(deps: RatingDeps) {
     scope.generation === deps.scope.generation
   );
 }
-function assertCurrent(deps: RatingDeps) {
+export function assertCurrent(deps: RatingDeps) {
   if (!current(deps)) throw new LibraryError('unauthenticated');
 }
-function failure(deps: RatingDeps, error: unknown) {
+export function failure(deps: RatingDeps, error: unknown) {
   const e =
     error instanceof LibraryError ? error : new LibraryError('unavailable');
   if (e.kind === 'unauthenticated' && current(deps))
@@ -142,6 +143,9 @@ export function executeRating(
           }),
           deps.client.invalidateQueries({
             queryKey: ratingKeys.histories(deps.scope),
+          }),
+          deps.client.invalidateQueries({
+            queryKey: ratingKeys.reviews(deps.scope),
           }),
         ]);
       },

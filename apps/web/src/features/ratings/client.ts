@@ -8,6 +8,11 @@ import {
   journalDeleteResponseSchema,
   movieParamsSchema,
   type JournalHistoryQuery,
+  reviewHistoryQuerySchema,
+  reviewHistoryResponseSchema,
+  reviewInputSchema,
+  reviewRecordSchema,
+  type ReviewHistoryQuery,
 } from '@frame/contracts';
 import { LibraryError } from '../library/client';
 
@@ -66,7 +71,54 @@ function validId(id: number) {
   if (!movieParamsSchema.safeParse({ tmdbMovieId: String(id) }).success)
     throw new LibraryError('validation');
 }
-export const ratingsClient = {
+export const journalClient = {
+  async reviews(
+    query: ReviewHistoryQuery,
+    userId: string,
+    signal: AbortSignal,
+  ) {
+    const parsed = reviewHistoryQuerySchema.safeParse(query);
+    if (!parsed.success) throw new LibraryError('validation');
+    const result = reviewHistoryResponseSchema.safeParse(
+      await request(
+        `/api/v1/me/reviews?${new URLSearchParams(parsed.data)}`,
+        userId,
+        signal,
+      ),
+    );
+    if (!result.success || result.data.page !== Number(parsed.data.page))
+      throw new LibraryError('unavailable');
+    return result.data;
+  },
+  async saveReview(
+    id: number,
+    body: string | null,
+    userId: string,
+    signal: AbortSignal,
+  ) {
+    validId(id);
+    if (body === null) {
+      const result = journalDeleteResponseSchema.safeParse(
+        await request(`/api/v1/me/reviews/${id}`, userId, signal, 'DELETE'),
+      );
+      if (!result.success) throw new LibraryError('ambiguous');
+      return null;
+    }
+    const input = reviewInputSchema.safeParse({ body });
+    if (!input.success) throw new LibraryError('validation');
+    const result = reviewRecordSchema.safeParse(
+      await request(
+        `/api/v1/me/reviews/${id}`,
+        userId,
+        signal,
+        'PUT',
+        input.data,
+      ),
+    );
+    if (!result.success || result.data.tmdbMovieId !== id)
+      throw new LibraryError('ambiguous');
+    return result.data;
+  },
   async movie(id: number, userId: string, signal: AbortSignal) {
     validId(id);
     const result = journalResponseSchema.safeParse(
@@ -125,3 +177,5 @@ export const ratingsClient = {
     return result.data;
   },
 };
+// Preserve the accepted Rating consumer API; both use the same transport.
+export const ratingsClient = journalClient;
