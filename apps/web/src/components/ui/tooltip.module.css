@@ -1,0 +1,50 @@
+.tooltip {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--stroke);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+  transform: translateY(-50%);
+  animation: enter 140ms var(--motion-ease) both;
+}
+.tooltip[data-state='closed'] {
+  animation-name: leave;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translate(-3px, -50%);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+@keyframes leave {
+  from {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-3px, -50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    animation: none;
+  }
+  .tooltip[data-state='closed'] {
+    visibility: hidden;
+  }
+}

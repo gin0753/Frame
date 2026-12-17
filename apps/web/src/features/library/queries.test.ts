@@ -381,6 +381,10 @@ it('clears private queries and rejects old scoped queues without adding Library 
   expect(await one).toMatchObject({ kind: 'unauthenticated' });
   expect(await two).toMatchObject({ kind: 'unauthenticated' });
   expect(libraryClient.patch).toHaveBeenCalledTimes(1);
-  expect(Object.keys(store.getState())).toEqual(['auth', 'preferences']);
+  expect(Object.keys(store.getState())).toEqual([
+    'auth',
+    'preferences',
+    'feedback',
+  ]);
   expect(JSON.stringify(store.getState())).not.toContain('inWatchlist');
 });

@@ -45,3 +45,17 @@ it('preserves validated Library query state without accepting external or invali
     );
   expect(authReturnDestination('?next=/library&next=//evil.example')).toBe('/');
 });
+it('preserves valid Ratings navigation and rejects collection filters in Journal', () => {
+  const destination = '/library?view=ratings&page=2&sort=score';
+  expect(
+    authReturnDestination(`?next=${encodeURIComponent(destination)}`),
+  ).toBe(destination);
+  for (const value of [
+    '/library?view=ratings&sort=title',
+    '/library?view=ratings&collection=watched',
+    '/library?view=ratings&page=2&page=3',
+  ])
+    expect(authReturnDestination(`?next=${encodeURIComponent(value)}`)).toBe(
+      '/',
+    );
+});

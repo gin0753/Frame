@@ -1,14 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
-import {
-  Home,
-  Search,
-  Compass,
-  Play,
-  ArrowUpRight,
-  UserRound,
-} from 'lucide-react';
+import { Play, ArrowUpRight, UserRound } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { MovieArtwork } from '@/features/movies/components/movie-artwork';
@@ -17,8 +9,10 @@ import { movieImageFallbacks } from '@/features/movies/data/image-fallbacks';
 import { formatRuntime } from '@/features/movies/presentation';
 import { readDetail } from './detail-data';
 import { MembershipActions } from '@/features/library/membership-actions';
-import { DetailLibraryLink } from '@/features/library/detail-library-link';
+import { Sidebar } from '@/components/layout/sidebar';
 import { DetailBackdrop } from './detail-backdrop';
+import { RatingControl } from '@/features/ratings/rating-control';
+import ratingStyles from '@/features/ratings/rating.module.css';
 import styles from './detail.module.css';
 
 type Props = { params: Promise<{ id: string }> };
@@ -38,23 +32,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function Rail() {
-  return (
-    <nav className={styles.rail} aria-label="Film navigation">
-      <Link href="/" aria-label="Home">
-        <Home aria-hidden="true" />
-      </Link>
-      <a href="/search" aria-label="Search">
-        <Search aria-hidden="true" />
-      </a>
-      <a href="/discover" aria-label="Discover">
-        <Compass aria-hidden="true" />
-      </a>
-      <DetailLibraryLink />
-    </nav>
-  );
-}
-
 export default async function MovieDetailPage({ params }: Props) {
   const { id } = await params;
   const result = await readDetail(id);
@@ -63,7 +40,7 @@ export default async function MovieDetailPage({ params }: Props) {
     return (
       <>
         <Header context="detail" />
-        <Rail />
+        <Sidebar className={styles.rail} />
         <main id="main" className={styles.state}>
           <p className={styles.eyebrow}>FRAME / FILM</p>
           <h1>
@@ -121,7 +98,7 @@ export default async function MovieDetailPage({ params }: Props) {
   return (
     <>
       <Header context="detail" />
-      <Rail />
+      <Sidebar className={styles.rail} />
       <main id="main" className={styles.main}>
         <section className={styles.hero} aria-labelledby="film-title">
           <div className={styles.backdrop}>
@@ -165,6 +142,12 @@ export default async function MovieDetailPage({ params }: Props) {
               title={m.title}
               presentation="detail"
             />
+            <div className={ratingStyles.personal}>
+              <span className={ratingStyles.personalLabel}>
+                YOUR PRIVATE JOURNAL
+              </span>
+              <RatingControl movieId={m.id} title={m.title} />
+            </div>
           </div>
         </section>
         <div className={styles.content}>

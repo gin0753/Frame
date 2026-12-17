@@ -28,6 +28,8 @@ import { CollectionControls } from './collection-controls';
 import { RemovalDialog } from './removal-dialog';
 import { LibraryAtmosphere } from './library-atmosphere';
 import styles from './personal-library.module.css';
+import { RatingsHistory } from '../ratings/rating-history';
+import { parseRatingsQuery, ratingsHref } from '../ratings/navigation';
 
 const descriptions = {
   watchlist: 'A little collection of what comes next.',
@@ -61,8 +63,10 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
   }
   const params = useSearchParams();
   const { state, scope, revalidate } = useAuth();
-  const { query } = parseLibraryQuery(params);
-  const signInHref = `/login?next=${encodeURIComponent(query ? libraryHref(query) : '/library')}`;
+  const ratingsView = params.get('view') === 'ratings';
+  const ratingsQuery = ratingsView ? parseRatingsQuery(params) : null;
+  const { query } = ratingsView ? { query: null } : parseLibraryQuery(params);
+  const signInHref = `/login?next=${encodeURIComponent(ratingsQuery ? ratingsHref(ratingsQuery) : query ? libraryHref(query) : '/library')}`;
   return (
     <div className={styles.page}>
       <div className={styles.stage}>
@@ -84,6 +88,13 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                   </Link>
                 ),
               )}
+              <span className={styles.journalLabel}>JOURNAL</span>
+              <Link
+                href={ratingsHref()}
+                aria-current={ratingsQuery ? 'page' : undefined}
+              >
+                Ratings
+              </Link>
               <p className={styles.privacy}>
                 <LockKeyhole size={12} aria-hidden="true" />
                 Private to you
@@ -109,6 +120,12 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                     </Link>
                   ),
                 )}
+                <Link
+                  href={ratingsHref()}
+                  aria-current={ratingsQuery ? 'page' : undefined}
+                >
+                  Ratings
+                </Link>
               </nav>
               {state.status === 'loading' ? (
                 <LibrarySkeleton />
@@ -131,6 +148,11 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                     Check account again
                   </button>
                 </div>
+              ) : ratingsQuery ? (
+                <RatingsHistory
+                  key={`${scope.userId}:${scope.generation}`}
+                  query={ratingsQuery}
+                />
               ) : !query ? (
                 <div className={styles.message} role="alert">
                   <h2>This view is out of frame.</h2>
