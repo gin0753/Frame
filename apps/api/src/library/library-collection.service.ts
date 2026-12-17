@@ -30,7 +30,7 @@ export class LibraryCollectionService {
     @Inject(CatalogService) private readonly catalog: CatalogService,
   ) {}
 
-  private async enrich(ids: number[]): Promise<Metadata[]> {
+  async enrich(ids: number[]): Promise<Metadata[]> {
     const results = ids.map(unavailable);
     const controller = new AbortController();
     let next = 0;

@@ -5,5 +5,16 @@ import { CatalogModule } from './catalog/catalog.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { LibraryModule } from './library/library.module';
-@Module({ imports: [HealthModule, DatabaseModule, CatalogModule, AuthModule, UsersModule, LibraryModule] })
+import { JournalModule } from './journal/journal.module';
+@Module({
+  imports: [
+    HealthModule,
+    DatabaseModule,
+    CatalogModule,
+    AuthModule,
+    UsersModule,
+    LibraryModule,
+    JournalModule,
+  ],
+})
 export class AppModule {}

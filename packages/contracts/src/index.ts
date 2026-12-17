@@ -688,3 +688,152 @@ export const catalogContracts = {
     response: movieDetailSchema,
   },
 } as const;
+
+// Journal records are independent; character limits count Unicode code points,
+// matching PostgreSQL char_length rather than JavaScript UTF-16 code units.
+const reviewBodySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(5000)
+  .refine((body) => {
+    const length = Array.from(body).length;
+    return (
+      length >= 1 &&
+      length <= 5000 &&
+      !body.includes('\u0000') &&
+      !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(
+        body,
+      )
+    );
+  }, 'Review must contain 1–5,000 Unicode characters after trimming and valid text.')
+  .describe(
+    'Plain text, trimmed; 1–5,000 Unicode code points. Line breaks are preserved.',
+  );
+export const ratingInputSchema = z.strictObject({
+  score: z.number().int().min(1).max(10),
+});
+export const reviewInputSchema = z.strictObject({ body: reviewBodySchema });
+export const ratingRecordSchema = z.strictObject({
+  tmdbMovieId: identity,
+  score: z.number().int().min(1).max(10),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const reviewRecordSchema = z.strictObject({
+  tmdbMovieId: identity,
+  body: reviewBodySchema,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const journalResponseSchema = z.strictObject({
+  rating: ratingRecordSchema.nullable(),
+  review: reviewRecordSchema.nullable(),
+});
+export const journalHistoryQuerySchema = z.strictObject({
+  page: popularQuerySchema.shape.page,
+  sort: z.enum(['updated', 'score']).default('updated'),
+});
+export const reviewHistoryQuerySchema = z.strictObject({
+  page: popularQuerySchema.shape.page,
+  sort: z.literal('updated').default('updated'),
+});
+const journalMetadataSchema = z.strictObject({
+  movie: movieSummarySchema.nullable(),
+  catalogStatus: z.enum(['live', 'removed', 'unavailable']),
+});
+const journalPage = {
+  page: z.number().int().min(1).max(500),
+  pageSize: z.literal(20),
+  totalPages: z.number().int().nonnegative(),
+  totalResults: z.number().int().nonnegative(),
+};
+export const ratingHistoryResponseSchema = z.strictObject({
+  ...journalPage,
+  items: z
+    .array(ratingRecordSchema.extend(journalMetadataSchema.shape))
+    .max(20),
+});
+export const reviewHistoryResponseSchema = z.strictObject({
+  ...journalPage,
+  items: z
+    .array(
+      reviewRecordSchema.extend({
+        ...journalMetadataSchema.shape,
+        rating: ratingRecordSchema.nullable(),
+      }),
+    )
+    .max(20),
+});
+export const journalDeleteResponseSchema = z.strictObject({
+  deleted: z.boolean(),
+});
+export const journalContracts = {
+  journal: {
+    method: 'get',
+    path: '/api/v1/me/journal/{tmdbMovieId}',
+    operationId: 'getJournalMovie',
+    headers: libraryIdentityHeadersSchema,
+    params: movieParamsSchema,
+    query: emptyQuerySchema,
+    response: journalResponseSchema,
+  },
+  ratings: {
+    method: 'get',
+    path: '/api/v1/me/ratings',
+    operationId: 'getRatings',
+    headers: libraryIdentityHeadersSchema,
+    query: journalHistoryQuerySchema,
+    response: ratingHistoryResponseSchema,
+  },
+  putRating: {
+    method: 'put',
+    path: '/api/v1/me/ratings/{tmdbMovieId}',
+    operationId: 'putRating',
+    headers: libraryIdentityHeadersSchema,
+    params: movieParamsSchema,
+    query: emptyQuerySchema,
+    request: ratingInputSchema,
+    response: ratingRecordSchema,
+  },
+  deleteRating: {
+    method: 'delete',
+    path: '/api/v1/me/ratings/{tmdbMovieId}',
+    operationId: 'deleteRating',
+    headers: libraryIdentityHeadersSchema,
+    params: movieParamsSchema,
+    query: emptyQuerySchema,
+    response: journalDeleteResponseSchema,
+  },
+  reviews: {
+    method: 'get',
+    path: '/api/v1/me/reviews',
+    operationId: 'getReviews',
+    headers: libraryIdentityHeadersSchema,
+    query: reviewHistoryQuerySchema,
+    response: reviewHistoryResponseSchema,
+  },
+  putReview: {
+    method: 'put',
+    path: '/api/v1/me/reviews/{tmdbMovieId}',
+    operationId: 'putReview',
+    headers: libraryIdentityHeadersSchema,
+    params: movieParamsSchema,
+    query: emptyQuerySchema,
+    request: reviewInputSchema,
+    response: reviewRecordSchema,
+  },
+  deleteReview: {
+    method: 'delete',
+    path: '/api/v1/me/reviews/{tmdbMovieId}',
+    operationId: 'deleteReview',
+    headers: libraryIdentityHeadersSchema,
+    params: movieParamsSchema,
+    query: emptyQuerySchema,
+    response: journalDeleteResponseSchema,
+  },
+} as const;
+export type RatingInput = z.infer<typeof ratingInputSchema>;
+export type ReviewInput = z.infer<typeof reviewInputSchema>;
+export type JournalHistoryQuery = z.infer<typeof journalHistoryQuerySchema>;
+export type ReviewHistoryQuery = z.infer<typeof reviewHistoryQuerySchema>;

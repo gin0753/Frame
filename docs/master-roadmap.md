@@ -2,6 +2,20 @@
 
 **Baseline:** 2026-10-23 · **Status:** Stage 0.3 documentation-frozen; approved 2026-10-23 · **Release:** One bounded V1, then freeze
 
+## Current execution status — 17 December 2026
+
+This maintained execution sequence supersedes the working delivery numbering in the historical Stage 7 closure below and its linked release register; it does not rewrite the original Stages 0–15 or waive their requirements and production gates.
+
+| Working stage | Scope | Current status |
+| --- | --- | --- |
+| 8 | Ratings & Reviews | CLOSED — owner accepted Stages 8.1–8.5; combined real browser/API persistence verification passed. Approved Stage 8.4 baseline: `57087caca1dc0b06db35798337cfbc863e442384`. |
+| 9 | Explainable Personalized Recommendations | Next planned product stage; not started. |
+| 10 | Final Product Integration & Quality | Global integration and broader quality/release preparation remain deferred. |
+| 11 | Production Deployment | Carries the historical CI/CD, infrastructure, deployment and deployed acceptance obligations; not authorized by Stage 8 acceptance. |
+| 12 | V1 Final Acceptance & Freeze | Final owner acceptance, portfolio delivery and bounded V1 freeze. |
+
+Stage 8's accepted A1/B2/C2/D visuals, Sidebar tooltips and Stage 7 collection atmosphere are preserved. See [Personal Journal integration](personal-rating-integration.md) for implementation, owner acceptance and final verification. Production Library and Journal activation remain gated. Provider rights/retention, historical content ownership, authentication/security, licensing/provenance, accessibility/device checks, infrastructure and all outstanding [engineering debt](engineering-debt.md) and [release obligations](production-release-gates.md) carry forward unchanged.
+
 ## Stage 7 closure and revised delivery sequence — 16 December 2026
 
 The owner closed working Stage 7 as **CLOSED — PASS WITH CONDITIONS**, accepting the application-level implementation and local functional, visual and integration evidence. This is not public production readiness. Accepted visuals and functionality remain frozen, production Library remains disabled by default, and historical reliability, provider rights, licensing and production security/data-protection gates remain recorded.

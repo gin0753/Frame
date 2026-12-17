@@ -4,6 +4,8 @@ import {
   discoverQuerySchema,
   searchQuerySchema,
 } from '@frame/contracts';
+import { parseRatingsQuery } from '../ratings/navigation';
+import { parseReviewsQuery } from '../reviews/navigation';
 
 /** Only validated FRAME browsing views are accepted; no mutation intent is retained. */
 export function authReturnDestination(search: string): string {
@@ -22,10 +24,14 @@ export function authReturnDestination(search: string): string {
   const input = Object.fromEntries(url.searchParams);
   const valid =
     url.pathname === '/library'
-      ? libraryCollectionQuerySchema.safeParse({
-          collection: 'watchlist',
-          ...input,
-        }).success
+      ? url.searchParams.get('view') === 'ratings'
+        ? !!parseRatingsQuery(url.searchParams)
+        : url.searchParams.get('view') === 'reviews'
+          ? !!parseReviewsQuery(url.searchParams)
+          : libraryCollectionQuerySchema.safeParse({
+              collection: 'watchlist',
+              ...input,
+            }).success
       : url.pathname === '/discover'
         ? discoverQuerySchema.safeParse(input).success
         : url.pathname === '/search'

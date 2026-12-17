@@ -1,10 +1,14 @@
 ﻿# FRAME API
 
-## Isolated Library development
+## Isolated Library and Journal development
 
 Run `pnpm api:library:init` once from the repository root, then `pnpm api:library:dev`. Initialization creates a randomly named schema in the existing loopback `frame_dev` database, applies existing migrations, verifies that it has no users, Library entries or Ratings, and writes the ignored `.env.library.local`. It refuses to overwrite an existing configuration. The separate schema starts with no accounts: register a new development account. The existing normal development schema and its accounts remain unchanged. Keep the ignored file with the development database; inherited environment values override env files. Never import historical users or personal content into this schema. Restores, schema replacement or an identity mismatch invalidate its ownership assumptions and must not be used to enable Library access. Production Library remains disabled. Test the explicit local flow with `node --test apps/api/test/library-dev.integration.cjs` after `pnpm api:build`.
 
 Library queries use page-only metadata enrichment by default. Global title/genre operations are bounded to 100 candidates, four concurrent catalog calls and 2.2 seconds; even smaller collections may exceed that budget. They fail with 503 rather than return incomplete totals. Stage 7.3 must provide a recoverable failure experience. Provider retention and all production gates remain unchanged.
+
+For local Library, Ratings and Reviews work, start the API from the repository root with `pnpm api:library:dev` on port 3001 and use `pnpm dev:web` on port 3000. Reuse an already-running compatible server. If `.env.library.local` already exists, reuse it: do not rerun initialization, replace the configuration or reset the database. Startup generates contracts/Prisma and starts watch mode; it does not apply migrations. The isolated schema has its own development accounts, separate from the normal development schema.
+
+The standard `pnpm dev:api` / `pnpm api:dev` commands do not load `.env.library.local`. With ordinary local settings, authenticated Library and Journal requests therefore return HTTP 503 because the existing isolation guard denies access; public catalog routes may still work. Use the isolated command rather than disabling guards or changing production activation flags. A 503 can also have a database or provider cause, so inspect the actual route/configuration and sanitized diagnostics before attributing another failure to isolation. Journal remains independently disabled in production, including when Library is enabled; local verification does not authorize production access.
 
 ## Stage 4.3 URL state and pagination
 

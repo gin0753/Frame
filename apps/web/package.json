@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "dev": "pnpm --filter @frame/contracts run build && node --require=../../config/local-development.cjs node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --experimental-next-config-strip-types",
+    "dev": "pnpm --filter @frame/contracts run build && node --require=../../config/local-development.cjs node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3000 --experimental-next-config-strip-types",
     "build": "pnpm --filter @frame/contracts run build && next build --experimental-next-config-strip-types",
     "start": "next start --hostname 127.0.0.1 --experimental-next-config-strip-types",
     "lint": "eslint . --max-warnings 0",

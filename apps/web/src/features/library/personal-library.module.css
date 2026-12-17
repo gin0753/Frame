@@ -1047,3 +1047,6 @@
     transition: none;
   }
 }
+.sideNav > .journalLabel {
+  margin-top: 1.4rem;
+}
