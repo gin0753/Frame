@@ -46,6 +46,8 @@ Streaming/playback; public reviews, comments, likes or social graph; follower no
 
 ## 6. UX and visual baseline
 
+**Stage 9.1 Owner acceptance — 18 December 2026:** For You uses D2 — Refined Lens with G2 — Adaptive Popover / Mobile Sheet, Refined Gold highlight-only genre selection, interactive cinematic preview, visible explainable reasons, responsive layout and reduced motion. Optional account-level genre preferences and the accepted product/interaction details are recorded in the [Stage 9 design baseline](recommendations-design.md). This closes design/prototype work only; Stage 9.2 production implementation and activation remain separately gated. Earlier visual alternatives are development comparisons, not additional product layouts.
+
 ### Premium consumer product design and frontend craftsmanship
 
 FRAME is a premium consumer-facing Movie Discovery Platform, not a functional CRUD application or an administrative dashboard. Visual sophistication, brand consistency, user experience, interaction quality and frontend engineering craftsmanship are fundamental project requirements, not optional enhancements. They apply to every user-facing surface regardless of usage frequency, functional complexity or business importance.

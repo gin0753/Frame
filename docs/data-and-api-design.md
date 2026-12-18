@@ -137,6 +137,8 @@ Perform a single atomic field-level database update/upsert keyed by authenticate
 
 **Recommendation:**
 
+**Stage 9.1 accepted amendment — 18 December 2026:** the [Stage 9 design baseline](recommendations-design.md#api-state-and-architecture-handoff) records the approved genre-preference endpoints and recommendation response with `mode`, `completeness` and expanded discriminated reasons. That accepted plan supersedes the historical proposed `strategy`/reason shape below; production shared schemas/OpenAPI are not yet implemented. No Stage 9.2 work or production activation is authorized by this amendment.
+
 ```json
 { "items": [], "limit": 12, "strategy": "content_rules_v1" }
 ```

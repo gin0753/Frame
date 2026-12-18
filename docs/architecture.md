@@ -131,6 +131,8 @@ Keep Blender source/license credits for every retained local asset, including Sp
 
 ## 7. Recommendation subsystem
 
+**Stage 9.1 accepted design, 18 December 2026:** the [maintained implementation handoff](recommendations-design.md) records the approved bounded algorithm, one RecommendationsModule, existing-service reuse, evaluation request budgets, private query lifecycle and D2/G2 visual baseline. These are frozen planning decisions; the development-only prototype does not implement production recommendations. Stage 9.2 requires separate authorization and all production gates remain in force.
+
 V1 is deterministic, inspectable ranking, not ML. Candidate set: eligible TMDB films from genres/trending/popular/related surfaces; features: genre overlap, weighted liked-rated/favorited signals, optionally recency/popularity; exclude watched, de-duplicate, return reason codes. Cold start = trending/genre browsing. Filter unavailable/inappropriate metadata gracefully. Define deterministic tests and inspect recommendation diversity; never claim probabilistic personalization more advanced than implemented.
 
 ## 8. Failure modes and resilience
