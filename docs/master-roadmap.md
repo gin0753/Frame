@@ -2,14 +2,14 @@
 
 **Baseline:** 2026-10-23 · **Status:** Stage 0.3 documentation-frozen; approved 2026-10-23 · **Release:** One bounded V1, then freeze
 
-## Current execution status — 18 December 2026
+## Current execution status — 19 December 2026
 
 This maintained execution sequence supersedes the working delivery numbering in the historical Stage 7 closure below and its linked release register; it does not rewrite the original Stages 0–15 or waive their requirements and production gates.
 
 | Working stage | Scope | Current status |
 | --- | --- | --- |
 | 8 | Ratings & Reviews | CLOSED — owner accepted Stages 8.1–8.5; combined real browser/API persistence verification passed. Approved Stage 8.4 baseline: `57087caca1dc0b06db35798337cfbc863e442384`. |
-| 9 | Explainable Personalized Recommendations | Stage 9.1 CLOSED and committed locally after Owner Code Review. Stage 9.2A genre-preference backend foundation implemented under separate Owner authorization; awaiting Owner review. Later implementation and production activation remain gated. |
+| 9 | Explainable Personalized Recommendations | Stage 9.1 CLOSED. Stage 9.2A accepted and committed locally after Owner Code Review. Separately authorized Stage 9.2B signal/genre-affinity foundation implemented; awaiting Owner review. Later implementation and production activation remain gated. |
 | 10 | Final Product Integration & Quality | Global integration and broader quality/release preparation remain deferred. |
 | 11 | Production Deployment | Carries the historical CI/CD, infrastructure, deployment and deployed acceptance obligations; not authorized by Stage 8 acceptance. |
 | 12 | V1 Final Acceptance & Freeze | Final owner acceptance, portfolio delivery and bounded V1 freeze. |
@@ -20,7 +20,7 @@ Stage 8's accepted A1/B2/C2/D visuals, Sidebar tooltips and Stage 7 collection a
 
 Stage 9.1A repository audit, 9.1B.1–9.1B.5 product/algorithm/architecture planning and 9.1C.1–9.1C.3 visual and interaction exploration are closed. The approved For You baseline is **D2 — Refined Lens**, **G2 — Adaptive Popover / Mobile Sheet**, Refined Gold highlight-only genre selection, interactive cinematic movie preview, visible explainable reasons, responsive layout and reduced motion. Prior alternatives remain development-only comparisons.
 
-The [Stage 9 design baseline and implementation handoff](recommendations-design.md) records the accepted decisions, existing verification and remaining production work. The local `/dev/for-you-design` prototype uses deterministic fixtures and mock actions; it does not establish live ranking, preference persistence, recommendation APIs or production integration. Successful focused TypeScript, ESLint, formatting and browser evidence is reused for closure. The Owner reviewed and authorized local Stage 9.1 commit `cfdf351c758050ced9faa3b602d7fda63d8b7235`, then separately authorized Stage 9.2A only. That substage adds the User preference field/migration, shared contracts and guarded private GET/PUT endpoints using existing Users and Catalog code. Focused backend and contract verification is recorded in the design handoff. Stage 9.2A changes remain unstaged for Owner review; no further commit, push, merge, tag, deployment, later substage or production activation is authorized.
+The [Stage 9 design baseline and implementation handoff](recommendations-design.md) records the accepted decisions, existing verification and remaining production work. The local `/dev/for-you-design` prototype uses deterministic fixtures and mock actions; it does not establish live ranking, preference persistence, recommendation APIs or production integration. Successful focused TypeScript, ESLint, formatting and browser evidence is reused for closure. The Owner reviewed and authorized local Stage 9.1 commit `cfdf351c758050ced9faa3b602d7fda63d8b7235`, then separately authorized Stage 9.2A. That substage adds the User preference field/migration, shared contracts and guarded private GET/PUT endpoints using existing Users and Catalog code. Focused backend and contract verification is recorded in the design handoff. Stage 9.2A is now accepted and committed locally. Separately authorized Stage 9.2B implements only preference signals and genre affinity; those changes remain unstaged for Owner review. No further commit, push, merge, tag, deployment, later substage or production activation is authorized.
 
 ## Stage 7 closure and revised delivery sequence — 16 December 2026
 

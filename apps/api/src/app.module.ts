@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { LibraryModule } from './library/library.module';
 import { JournalModule } from './journal/journal.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
 @Module({
   imports: [
     HealthModule,
@@ -15,6 +16,7 @@ import { JournalModule } from './journal/journal.module';
     UsersModule,
     LibraryModule,
     JournalModule,
+    RecommendationsModule,
   ],
 })
 export class AppModule {}
