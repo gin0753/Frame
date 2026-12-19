@@ -19,6 +19,8 @@ const {
   journalContracts,
   googleOAuthContracts,
   googleOAuthSourceSchema,
+  libraryIdentityHeadersSchema,
+  emptyQuerySchema,
 } = require('@frame/contracts');
 
 function generateOpenApi() {
@@ -329,6 +331,49 @@ function generateOpenApi() {
     });
   }
   const profile = userContracts.updateProfile;
+  for (const contract of [
+    userContracts.getGenrePreferences,
+    userContracts.updateGenrePreferences,
+  ]) {
+    registry.registerPath({
+      method: contract.method,
+      path: contract.path,
+      operationId: contract.operationId,
+      security: [{ SessionCookie: [] }],
+      description:
+        'Owner-scoped genre preferences. Requires matching X-Frame-Expected-User-Id and existing Library isolation and Journal production gates. PUT fully replaces zero to three unique valid movie genre IDs; nonempty updates use the Catalog dictionary. Empty clearing and GET require no provider. Responses use ascending IDs, preserving retired stored IDs until edited. PUT requires exact Origin, JSON and X-Frame-Client: web, and shares profile mutation limits (10/minute/account, 30/minute/address).',
+      request: {
+        headers: libraryIdentityHeadersSchema,
+        query: emptyQuerySchema,
+        ...(contract.method === 'put'
+          ? {
+              body: {
+                required: true,
+                content: { 'application/json': { schema: contract.request } },
+              },
+            }
+          : {}),
+      },
+      responses: {
+        200: {
+          description: 'Confirmed preferences in canonical ascending order.',
+          headers: privateHeaders,
+          content: { 'application/json': { schema: contract.response } },
+        },
+        ...Object.fromEntries(
+          [400, 401, 403, 429, 500, 502, 503].map((status) => [
+            status,
+            {
+              ...errorResponse(
+                'Sanitized error; provider failures retain CATALOG_UNAVAILABLE.',
+              ),
+              headers: privateHeaders,
+            },
+          ]),
+        ),
+      },
+    });
+  }
   const accountHeaders = z.object({
     'X-Frame-User': authContracts.me.response.shape.user.shape.id
       .optional()

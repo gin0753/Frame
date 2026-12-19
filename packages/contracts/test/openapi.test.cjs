@@ -34,6 +34,7 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
     '/api/v1/auth/password/forgot',
     '/api/v1/auth/email/verify',
     '/api/v1/auth/password/reset',
+    '/api/v1/me/genre-preferences',
     '/api/v1/me/password',
     '/api/v1/me/deletion-challenge',
     '/api/v1/auth/google',

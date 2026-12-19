@@ -307,7 +307,45 @@ export const authContracts = {
   },
 } as const;
 
+const preferredGenreIdsSchema = z
+  .array(z.number().int().positive().max(2147483647))
+  .max(3)
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    'Genre IDs must be unique',
+  );
+export const updateGenrePreferencesRequestSchema = z.strictObject({
+  genreIds: preferredGenreIdsSchema,
+});
+export const genrePreferencesResponseSchema = z.strictObject({
+  genreIds: preferredGenreIdsSchema.refine(
+    (ids) => ids.every((id, index) => index === 0 || ids[index - 1]! < id),
+    'Genre IDs must be in ascending order',
+  ),
+});
+export type UpdateGenrePreferencesRequest = z.infer<
+  typeof updateGenrePreferencesRequestSchema
+>;
+export type GenrePreferencesResponse = z.infer<
+  typeof genrePreferencesResponseSchema
+>;
+
 export const userContracts = {
+  getGenrePreferences: {
+    method: 'get',
+    path: '/api/v1/me/genre-preferences',
+    operationId: 'getGenrePreferences',
+    response: genrePreferencesResponseSchema,
+    successStatus: 200,
+  },
+  updateGenrePreferences: {
+    method: 'put',
+    path: '/api/v1/me/genre-preferences',
+    operationId: 'updateGenrePreferences',
+    request: updateGenrePreferencesRequestSchema,
+    response: genrePreferencesResponseSchema,
+    successStatus: 200,
+  },
   deletionChallenge: {
     method: 'post',
     path: '/api/v1/me/deletion-challenge',

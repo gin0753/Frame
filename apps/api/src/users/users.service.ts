@@ -1,17 +1,61 @@
 import {
   Inject,
+  BadRequestException,
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { UpdateProfileRequest } from '@frame/contracts';
+import type {
+  UpdateProfileRequest,
+  UpdateGenrePreferencesRequest,
+} from '@frame/contracts';
 import { Prisma } from '../generated/prisma/client';
 import { DatabaseService } from '../database/database.service';
 import { projectPublicUser, publicUserSelect } from '../common/public-user';
+import { CatalogService } from '../catalog/catalog.service';
 
 @Injectable()
 export class UsersService {
-  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+  constructor(
+    @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(CatalogService) private readonly catalog: CatalogService,
+  ) {}
+
+  async getGenrePreferences(userId: string) {
+    const client = this.db.client;
+    if (!client) throw new ServiceUnavailableException();
+    const user = await client.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { preferredGenreIds: true },
+    });
+    if (!user) throw new UnauthorizedException();
+    return { genreIds: [...user.preferredGenreIds].sort((a, b) => a - b) };
+  }
+
+  async updateGenrePreferences(
+    userId: string,
+    input: UpdateGenrePreferencesRequest,
+  ) {
+    const client = this.db.client;
+    if (!client) throw new ServiceUnavailableException();
+    // Clearing works even when the provider is unavailable. Do not catch and
+    // misclassify catalog failures as invalid genre selections.
+    if (input.genreIds.length) {
+      const genres = await this.catalog.genres();
+      const valid = new Set(genres.items.map((genre) => genre.id));
+      if (input.genreIds.some((id) => !valid.has(id)))
+        throw new BadRequestException();
+    }
+    const genreIds = [...input.genreIds].sort((a, b) => a - b);
+    // The write rechecks active ownership after catalog I/O. An account removed
+    // concurrently cannot be recreated or receive an orphaned preference record.
+    const result = await client.user.updateMany({
+      where: { id: userId, deletedAt: null },
+      data: { preferredGenreIds: genreIds },
+    });
+    if (!result.count) throw new UnauthorizedException();
+    return this.getGenrePreferences(userId);
+  }
 
   async updateProfile(userId: string, input: UpdateProfileRequest) {
     const client = this.db.client;
