@@ -118,6 +118,7 @@ export function normalizeMoviePage(
   requestedPage: number,
   preserveProviderTotals = false,
   discoveryCompatibility = false,
+  suitableOnly = false,
 ) {
   const page = (
     discoveryCompatibility
@@ -127,6 +128,9 @@ export function normalizeMoviePage(
         : tmdbMoviesSchema
   ).parse(input);
   if (page.page !== requestedPage) throw new TmdbError('UNEXPECTED_RESPONSE');
+  // Fail closed without changing positions used by candidate provenance.
+  if (suitableOnly && page.results.some((movie) => movie.adult || movie.video))
+    throw new TmdbError('UNEXPECTED_RESPONSE');
   return moviePageSchema.parse({
     items: page.results.map((movie) => normalizeMovieSummary(movie, config)),
     page: page.page,

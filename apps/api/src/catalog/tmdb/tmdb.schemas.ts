@@ -13,6 +13,8 @@ const path = z
   .optional();
 const movie = z.object({
   id,
+  adult: z.boolean().optional(),
+  video: z.boolean().optional(),
   title: text,
   release_date: z
     .union([z.iso.date(), z.literal('')])

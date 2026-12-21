@@ -9,6 +9,7 @@ export type CatalogResource =
   | 'search'
   | 'genres'
   | 'detail'
+  | 'similar'
   | 'configuration';
 export interface CatalogCoordinatorOptions {
   retentionEnabled: boolean;
@@ -73,6 +74,7 @@ export function catalogPolicy(
       discover: 0,
       genres: ttl('GENRES'),
       detail: ttl('DETAIL'),
+      similar: 0,
       configuration: ttl('CONFIGURATION'),
     },
   };

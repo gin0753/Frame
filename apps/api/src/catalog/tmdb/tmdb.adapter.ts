@@ -109,6 +109,17 @@ export class TmdbAdapter {
     return this.read('/genre/movie/list', tmdbGenresSchema, options);
   }
 
+  similar(movieId: number, options: ReadOptions = {}) {
+    if (!Number.isInteger(movieId) || movieId < 1 || movieId > 2147483647)
+      throw new TmdbError('INVALID_REQUEST');
+    return this.read(
+      `/movie/${movieId}/similar`,
+      tmdbDiscoveryMoviesSchema,
+      options,
+      { page: 1 },
+    );
+  }
+
   imageConfiguration(options: ReadOptions = {}) {
     return this.read('/configuration', tmdbImageConfigSchema, options);
   }
