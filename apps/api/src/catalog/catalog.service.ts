@@ -105,12 +105,14 @@ export class CatalogService {
                   'AUTHENTICATION',
                   'TIMEOUT',
                   'CANCELLED',
+                  'CAPACITY',
                 ].includes(error.category)
               ? 503
               : 502;
       if (status === 502 || status === 503) {
         const reasons = {
           CONFIGURATION: 'provider_configuration',
+          CAPACITY: 'coordination_capacity',
           AUTHENTICATION: 'provider_authentication',
           TIMEOUT: 'provider_timeout',
           CANCELLED: 'provider_cancelled',

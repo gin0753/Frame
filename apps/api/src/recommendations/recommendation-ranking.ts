@@ -1,19 +1,13 @@
 import type { Candidate, Seed } from './candidate-sources';
 import type { calculateGenreAffinity } from './genre-affinity';
 import type { CandidateGenerationService } from './candidate-generation.service';
+import type { RecommendationReason } from '@frame/contracts';
+export type { RecommendationReason } from '@frame/contracts';
 
 type Profile = ReturnType<typeof calculateGenreAffinity>;
 type CandidateResult = Awaited<
   ReturnType<CandidateGenerationService['generate']>
 >;
-export type RecommendationReason =
-  | { code: 'EXPLICIT_GENRE' | 'BEHAVIORAL_GENRE'; genreId: number }
-  | {
-      code: 'FAVORITE_SEED' | 'HIGH_RATING_SEED';
-      tmdbMovieId: number;
-      title: string | null;
-    }
-  | { code: 'TRENDING' | 'POPULAR' | 'AUDIENCE_QUALITY' | 'GENERIC' };
 
 // Provider positions are ordering hints, never calibrated similarity.
 const sourceRank = (position: number) =>

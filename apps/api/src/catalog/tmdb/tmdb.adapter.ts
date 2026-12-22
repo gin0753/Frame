@@ -7,6 +7,7 @@ import {
 } from '@frame/contracts';
 import { tmdbConfig } from './tmdb.config';
 import { TmdbError } from './tmdb.error';
+import { takeProviderSlot } from '../provider-budget';
 import {
   tmdbDetailSchema,
   tmdbGenresSchema,
@@ -155,8 +156,10 @@ export class TmdbAdapter {
       deadline.signal,
       ...(options.signal ? [options.signal] : []),
     ]);
+    let release: (() => void) | undefined;
     try {
       signal.throwIfAborted();
+      release = takeProviderSlot();
       this.#requests++;
       const response = await this.#fetch(url, {
         method: 'GET',
@@ -238,6 +241,7 @@ export class TmdbAdapter {
         (this.#failures[failure.category] ?? 0) + 1;
       throw failure;
     } finally {
+      release?.();
       clearTimeout(timer);
     }
   }

@@ -11,6 +11,7 @@ import {
   libraryRemovalSchema,
   libraryRemovalResponseSchema,
   type LibraryRemoval,
+  type UpdateGenrePreferencesRequest,
 } from '@frame/contracts';
 
 export class LibraryError extends Error {
@@ -27,11 +28,11 @@ export class LibraryError extends Error {
   }
 }
 
-async function request(
+export async function privateRequest(
   path: string,
   signal: AbortSignal,
   userId: string,
-  patch?: LibraryPatch | LibraryRemoval,
+  patch?: LibraryPatch | LibraryRemoval | UpdateGenrePreferencesRequest,
   method = patch ? 'PATCH' : 'GET',
 ) {
   let response: Response;
@@ -88,7 +89,7 @@ export const libraryClient = {
   async remove(input: LibraryRemoval, userId: string, signal: AbortSignal) {
     const parsed = libraryRemovalSchema.safeParse(input);
     if (!parsed.success) throw new LibraryError('validation');
-    const body = await request(
+    const body = await privateRequest(
       '/api/v1/me/library/remove',
       signal,
       userId,
@@ -109,7 +110,7 @@ export const libraryClient = {
       )
     )
       throw new LibraryError('validation');
-    const body = await request(
+    const body = await privateRequest(
       `/api/v1/me/library/memberships?ids=${ids.join(',')}`,
       signal,
       userId,
@@ -138,7 +139,11 @@ export const libraryClient = {
         ([, value]) => value !== undefined,
       ) as [string, string][],
     );
-    const body = await request(`/api/v1/me/library?${params}`, signal, userId);
+    const body = await privateRequest(
+      `/api/v1/me/library?${params}`,
+      signal,
+      userId,
+    );
     const result = libraryCollectionResponseSchema.safeParse(body);
     if (!result.success) throw new LibraryError('unavailable');
     return result.data;
@@ -155,7 +160,7 @@ export const libraryClient = {
       !movieParamsSchema.safeParse({ tmdbMovieId: String(id) }).success
     )
       throw new LibraryError('validation');
-    const body = await request(
+    const body = await privateRequest(
       `/api/v1/me/library/${id}`,
       signal,
       userId,

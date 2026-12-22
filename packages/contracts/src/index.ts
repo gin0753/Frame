@@ -411,6 +411,62 @@ export const movieSummarySchema = z.strictObject({
   attribution: z.strictObject({ provider: z.literal('tmdb'), sourceUrl: url }),
 });
 export type MovieSummary = z.infer<typeof movieSummarySchema>;
+export const recommendationQuerySchema = z.strictObject({
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]|1[0-9]|2[0-4])$/)
+    .default('12'),
+});
+export const recommendationReasonSchema = z.discriminatedUnion('code', [
+  z.strictObject({ code: z.literal('EXPLICIT_GENRE'), genreId: identity }),
+  z.strictObject({ code: z.literal('BEHAVIORAL_GENRE'), genreId: identity }),
+  z.strictObject({
+    code: z.literal('FAVORITE_SEED'),
+    tmdbMovieId: identity,
+    title: text.nullable(),
+  }),
+  z.strictObject({
+    code: z.literal('HIGH_RATING_SEED'),
+    tmdbMovieId: identity,
+    title: text.nullable(),
+  }),
+  ...(['TRENDING', 'POPULAR', 'AUDIENCE_QUALITY', 'GENERIC'] as const).map(
+    (code) => z.strictObject({ code: z.literal(code) }),
+  ),
+]);
+export const recommendationResponseSchema = z
+  .strictObject({
+    items: z
+      .array(
+        z.strictObject({
+          movie: movieSummarySchema,
+          reason: recommendationReasonSchema,
+        }),
+      )
+      .max(24),
+    limit: z.number().int().min(1).max(24),
+    mode: z.enum(['personalized', 'negative_only', 'generic']),
+    completeness: z.enum(['complete', 'partial']),
+  })
+  .refine(
+    (value) =>
+      value.items.length <= value.limit &&
+      new Set(value.items.map((item) => item.movie.id)).size ===
+        value.items.length,
+    'Recommendation items must be unique and within the requested limit',
+  );
+export type RecommendationQuery = z.infer<typeof recommendationQuerySchema>;
+export type RecommendationReason = z.infer<typeof recommendationReasonSchema>;
+export type RecommendationResponse = z.infer<
+  typeof recommendationResponseSchema
+>;
+export const recommendationContract = {
+  method: 'get',
+  path: '/api/v1/me/recommendations',
+  operationId: 'getRecommendations',
+  query: recommendationQuerySchema,
+  response: recommendationResponseSchema,
+} as const;
 const person = z.strictObject({ id: identity, name: text });
 export const movieDetailSchema = movieSummarySchema.extend({
   genres: z.array(genreSchema),

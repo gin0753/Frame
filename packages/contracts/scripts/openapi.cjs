@@ -15,6 +15,7 @@ const {
   authContracts,
   emailContracts,
   userContracts,
+  recommendationContract,
   libraryContracts,
   journalContracts,
   googleOAuthContracts,
@@ -331,6 +332,37 @@ function generateOpenApi() {
     });
   }
   const profile = userContracts.updateProfile;
+  registry.registerPath({
+    method: recommendationContract.method,
+    path: recommendationContract.path,
+    operationId: recommendationContract.operationId,
+    security: [{ SessionCookie: [] }],
+    description:
+      'Private owner-scoped recommendations. Requires the session, matching X-Frame-Expected-User-Id, Library isolation and independent Journal production guards. Default limit 12, maximum 24. Empty and partial empty results are valid; total provider failure or incomplete eligibility returns unavailable. No scores or internal provenance. Initial evaluation ceilings: 40 actual provider attempts, six physical concurrent attempts, 2.7s deadline; bounded acquisition is not guaranteed throughput.',
+    request: {
+      headers: libraryIdentityHeadersSchema,
+      query: recommendationContract.query,
+    },
+    responses: {
+      200: {
+        description:
+          'Ranked eligible items with evidence-based reasons, mode, completeness and limit.',
+        headers: privateHeaders,
+        content: {
+          'application/json': { schema: recommendationContract.response },
+        },
+      },
+      ...Object.fromEntries(
+        [400, 401, 500, 503].map((status) => [
+          status,
+          {
+            ...errorResponse('Sanitized private error.'),
+            headers: privateHeaders,
+          },
+        ]),
+      ),
+    },
+  });
   for (const contract of [
     userContracts.getGenrePreferences,
     userContracts.updateGenrePreferences,

@@ -1,5 +1,6 @@
 export type TmdbErrorCategory =
   | 'CONFIGURATION'
+  | 'CAPACITY'
   | 'INVALID_REQUEST'
   | 'NETWORK'
   | 'TIMEOUT'
