@@ -121,7 +121,9 @@ test(
         };
       };
       const catalog = app.get(CatalogService);
+      let listReads = 0;
       catalog.trending = async () => {
+        listReads++;
         if (providerFailure) throw new CatalogUnavailableException(503);
         return {
           items: empty
@@ -132,10 +134,13 @@ test(
               })),
         };
       };
-      catalog.popular = async () => {
+      let requestedPopularPage = 0;
+      catalog.popular = async (page) => {
+        requestedPopularPage = page;
+        listReads++;
         if (providerFailure || partial)
           throw new CatalogUnavailableException(502);
-        return { items: [] };
+        return { items: page > 1 ? [movie(100 + page)] : [], totalPages: 3 };
       };
       catalog.discover = async () => ({ items: [] });
       await app.listen(0, '127.0.0.1');
@@ -170,11 +175,19 @@ test(
       check(await read('', owner, 'invalid'), 401);
       check(await read('', '22222222-2222-4222-8222-222222222222'), 401);
       for (const query of [
+        '?sourcePage=0',
+        '?sourcePage=4',
+        '?sourcePage=2&sourcePage=3',
         '?limit=0',
         '?limit=25',
         '?limit=01',
         '?limit=12&limit=1',
         '?userId=other',
+        '?excludeIds=1,1',
+        '?excludeIds=0',
+        '?excludeIds=2147483648',
+        '?excludeIds=1&excludeIds=2',
+        `?excludeIds=${Array.from({ length: 73 }, (_, i) => i + 1).join(',')}`,
       ])
         check(await read(query), 400);
       const standard = await read();
@@ -188,6 +201,41 @@ test(
         ),
       );
       assert.equal(result.mode, 'generic');
+      const fresh = await (await read('?limit=24&excludeIds=2,3')).json();
+      assert.deepEqual(
+        fresh.items.map((item) => item.movie.id),
+        Array.from({ length: 17 }, (_, i) => i + 4),
+      );
+      const allIds = Array.from({ length: 20 }, (_, i) => i + 1).join(',');
+      const beforeExhaustion = listReads;
+      const exhausted = await read(`?limit=24&excludeIds=${allIds}`);
+      check(exhausted, 200);
+      assert.deepEqual((await exhausted.json()).items, []);
+      assert.equal(
+        listReads - beforeExhaustion,
+        2,
+        'exhaustion never adds source pages or refill requests',
+      );
+      const pageTwo = await (
+        await read(`?limit=24&sourcePage=2&excludeIds=${allIds}`)
+      ).json();
+      assert.equal(requestedPopularPage, 2);
+      assert.deepEqual(
+        pageTwo.items.map((item) => item.movie.id),
+        [102],
+      );
+      assert.equal(pageTwo.nextSourcePage, 3);
+      const pageThree = await (
+        await read(`?limit=24&sourcePage=3&excludeIds=${allIds}`)
+      ).json();
+      assert.equal(pageThree.nextSourcePage, null);
+      partial = true;
+      const incomplete = await (
+        await read(`?limit=24&excludeIds=${allIds}`)
+      ).json();
+      assert.equal(incomplete.completeness, 'partial');
+      assert.deepEqual(incomplete.items, []);
+      partial = false;
       const limited = await read('?limit=1');
       check(limited, 200);
       assert.equal((await limited.json()).items.length, 1);

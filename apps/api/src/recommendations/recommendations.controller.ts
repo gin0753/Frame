@@ -77,10 +77,22 @@ export class RecommendationsController {
       return await withProviderBudget(() =>
         Promise.race([
           this.candidates
-            .generate(request.frameUser!.id, controller.signal)
+            .generate(
+              request.frameUser!.id,
+              controller.signal,
+              Number(query.sourcePage),
+            )
             .then((result) =>
               recommendationResponseSchema.parse(
-                rankRecommendations(result, Number(query.limit)),
+                rankRecommendations(
+                  result,
+                  Number(query.limit),
+                  new Set(
+                    query.excludeIds
+                      ? query.excludeIds.split(',').map(Number)
+                      : [],
+                  ),
+                ),
               ),
             ),
           cancelled,

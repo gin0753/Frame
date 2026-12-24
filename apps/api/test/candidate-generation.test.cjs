@@ -295,7 +295,9 @@ test('personalized provider failures retain broad fallback and propagate existin
   const result = await service.generate('owner');
   assert.equal(result.partial, true);
   assert.equal(result.items.length, 1);
-  assert.deepEqual(result.items[0].sources, [{ kind: 'popular', position: 1 }]);
+  assert.deepEqual(result.items[0].sources, [
+    { kind: 'popular', position: 1, sourcePage: 1 },
+  ]);
   const allFailed = fixture({ catalog: { trending: fail, popular: fail } });
   await assert.rejects(() => allFailed.service.generate('owner'), {
     status: 503,
@@ -355,4 +357,52 @@ test('deadline preserves completed fallback, aborts pending reads and rejects la
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(result.items.length, 1);
   assert.ok(!result.items.some((c) => c.movie.id === 999));
+});
+
+test('source windows 1?3 replace source pages, preserve Trending page one, provenance and operation bounds', async () => {
+  const preferences = history({
+    profile: { genres: [genre(18, 1, 0, 1)] },
+    signals: [signal(7, 'rating', 6)],
+  });
+  for (const sourcePage of [1, 2, 3]) {
+    const loaded = [];
+    const page =
+      (kind) =>
+      async (...args) => {
+        loaded.push({ kind, args });
+        return { items: [movie(100)], totalPages: 500 };
+      };
+    const { service } = fixture({
+      preferences,
+      catalog: {
+        discover: page('discover'),
+        similar: page('similar'),
+        trending: page('trending'),
+        popular: page('popular'),
+      },
+    });
+    const result = await service.generate('owner', undefined, sourcePage);
+    assert.equal(result.sourceOperations, 4);
+    assert.equal(result.hasNextSourcePage, sourcePage < 3);
+    assert.equal(
+      loaded.find((x) => x.kind === 'discover').args[0].page,
+      String(sourcePage),
+    );
+    assert.equal(loaded.find((x) => x.kind === 'similar').args[2], sourcePage);
+    assert.equal(loaded.find((x) => x.kind === 'popular').args[0], sourcePage);
+    assert.equal(loaded.find((x) => x.kind === 'trending').args[0], 'day');
+    assert.equal(loaded.find((x) => x.kind === 'trending').args.length, 3);
+    assert.equal(result.items.length, 1);
+    for (const source of result.items[0].sources) {
+      assert.equal(
+        source.sourcePage,
+        source.kind === 'trending' ? 1 : sourcePage,
+      );
+      assert.equal(source.position, 1);
+    }
+  }
+  await assert.rejects(
+    () => fixture().service.generate('owner', undefined, 4),
+    RangeError,
+  );
 });

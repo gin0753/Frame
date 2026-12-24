@@ -309,18 +309,18 @@ export class CatalogService {
   genres(signal?: AbortSignal) {
     return this.read((caller) => this.readGenres(caller), signal);
   }
-  similar(movieId: number, signal?: AbortSignal) {
+  similar(movieId: number, signal?: AbortSignal, page = 1) {
     return this.read(
       (caller) =>
         this.coordinator.get(
-          catalogKey('similar', [movieId, 1, 'suitable-only']),
+          catalogKey('similar', [movieId, page, 'suitable-only']),
           'similar',
           moviePageSchema,
           (shared) =>
             this.movieRead(
-              (signal) => this.tmdb.similar(movieId, { signal }),
+              (signal) => this.tmdb.similar(movieId, { signal, page }),
               (movie, config) =>
-                normalizeMoviePage(movie, config, 1, false, true, true),
+                normalizeMoviePage(movie, config, page, false, true, true),
               shared,
             ),
           caller,

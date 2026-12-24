@@ -169,3 +169,46 @@ test('real Catalog dependency calls keep the full signal/candidate pipeline belo
     coordinator.onModuleDestroy();
   }
 });
+
+test('Similar forwards pages two and three and separates coordinated page identities', async () => {
+  const requested = [];
+  const adapter = new TmdbAdapter({
+    config: { enabled: true, token: 'synthetic-token' },
+    fetch: async (input) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('/configuration')) return json(imageConfig);
+      const sourcePage = Number(url.searchParams.get('page'));
+      requested.push(sourcePage);
+      return json({
+        page: sourcePage,
+        results: [raw(40 + sourcePage)],
+        total_pages: 3,
+        total_results: 60,
+      });
+    },
+  });
+  const coordinator = new CatalogCoordinator(catalogPolicy({}));
+  try {
+    const catalog = new CatalogService(adapter, coordinator);
+    const results = await Promise.all([
+      catalog.similar(10, undefined, 2),
+      catalog.similar(10, undefined, 3),
+    ]);
+    assert.deepEqual(
+      results.map((result) => result.page),
+      [2, 3],
+    );
+    assert.deepEqual(
+      results.map((result) => result.items[0].id),
+      [42, 43],
+    );
+    assert.deepEqual(requested.sort(), [2, 3]);
+    for (const page of [0, 4, 1.5])
+      assert.throws(
+        () => adapter.similar(10, { page }),
+        (error) => error.category === 'INVALID_REQUEST',
+      );
+  } finally {
+    coordinator.onModuleDestroy();
+  }
+});

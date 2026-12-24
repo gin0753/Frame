@@ -27,7 +27,9 @@ export class CandidateGenerationService {
   ) {}
 
   // Internal only; the future endpoint must supply its guarded session user ID.
-  async generate(userId: string, callerSignal?: AbortSignal) {
+  async generate(userId: string, callerSignal?: AbortSignal, sourcePage = 1) {
+    if (!Number.isInteger(sourcePage) || sourcePage < 1 || sourcePage > 3)
+      throw new RangeError('Source page must be from 1 to 3');
     const started = performance.now();
     const controller = new AbortController();
     // Reserve 200ms of the 2.7s evaluation deadline for complete eligibility.
@@ -47,7 +49,8 @@ export class CandidateGenerationService {
       const seeds = selectSeeds(preferences);
       const plan = candidateSources(preferences, seeds);
       const pages: (
-        { source: CandidateSource; items: MovieSummary[] } | undefined
+        | { source: CandidateSource; items: MovieSummary[]; sourcePage: number }
+        | undefined
       )[] = Array(plan.length);
       // Fetch broad fallback early; summary precedence still follows plan order.
       const order = plan
@@ -61,6 +64,7 @@ export class CandidateGenerationService {
                 a.source.kind === 'trending' || a.source.kind === 'popular',
               ) || a.index - b.index,
         );
+      let hasNextSourcePage = false;
       let next = 0,
         operations = 0,
         succeeded = 0;
@@ -69,16 +73,20 @@ export class CandidateGenerationService {
         switch (source.kind) {
           case 'discover':
             return this.catalog.discover(
-              { genreId: String(source.genreId), page: '1', sort: 'popular' },
+              {
+                genreId: String(source.genreId),
+                page: String(sourcePage),
+                sort: 'popular',
+              },
               signal,
               true,
             );
           case 'similar':
-            return this.catalog.similar(source.seedMovieId, signal);
+            return this.catalog.similar(source.seedMovieId, signal, sourcePage);
           case 'trending':
             return this.catalog.trending('day', signal, true);
           case 'popular':
-            return this.catalog.popular(1, signal, true);
+            return this.catalog.popular(sourcePage, signal, true);
         }
       };
       const workers = Array.from(
@@ -91,7 +99,17 @@ export class CandidateGenerationService {
             try {
               const page = await load(job.source);
               if (!signal.aborted) {
-                pages[job.index] = { source: job.source, items: page.items };
+                pages[job.index] = {
+                  source: job.source,
+                  items: page.items,
+                  sourcePage: job.source.kind === 'trending' ? 1 : sourcePage,
+                };
+                if (
+                  job.source.kind !== 'trending' &&
+                  page.totalPages > sourcePage &&
+                  sourcePage < 3
+                )
+                  hasNextSourcePage = true;
                 succeeded++;
               }
             } catch (error) {
@@ -171,6 +189,8 @@ export class CandidateGenerationService {
         seeds,
         partial,
         sourceOperations: operations,
+        sourcePage,
+        hasNextSourcePage,
       };
     } finally {
       clearTimeout(timer);

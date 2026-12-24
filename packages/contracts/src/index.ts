@@ -412,10 +412,28 @@ export const movieSummarySchema = z.strictObject({
 });
 export type MovieSummary = z.infer<typeof movieSummarySchema>;
 export const recommendationQuerySchema = z.strictObject({
+  sourcePage: z
+    .string()
+    .regex(/^[1-3]$/)
+    .default('1'),
   limit: z
     .string()
     .regex(/^(?:[1-9]|1[0-9]|2[0-4])$/)
     .default('12'),
+  excludeIds: z
+    .string()
+    .max(791)
+    .regex(/^(?:[1-9]\d{0,9}(?:,[1-9]\d{0,9}){0,71})?$/)
+    .refine((value) => {
+      const ids = value ? value.split(',').map(Number) : [];
+      return (
+        ids.every((id) => id <= 2147483647) && new Set(ids).size === ids.length
+      );
+    }, 'Exclude up to 72 unique valid movie IDs')
+    .optional()
+    .describe(
+      'Optional comma-separated unique positive movie IDs (maximum 72, IDs <= 2147483647); empty means none. Client sends ascending order. Applied after scoring, before selection.',
+    ),
 });
 export const recommendationReasonSchema = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('EXPLICIT_GENRE'), genreId: identity }),
@@ -447,6 +465,15 @@ export const recommendationResponseSchema = z
     limit: z.number().int().min(1).max(24),
     mode: z.enum(['personalized', 'negative_only', 'generic']),
     completeness: z.enum(['complete', 'partial']),
+    nextSourcePage: z
+      .number()
+      .int()
+      .min(1)
+      .max(3)
+      .nullable()
+      .describe(
+        'Current window for unused results or partial retry, next window when available, or null for bounded exhaustion. Does not guarantee eligible films.',
+      ),
   })
   .refine(
     (value) =>

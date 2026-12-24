@@ -127,9 +127,84 @@ export function rankingWeights(
   return { G: G / total, R: R / total, Q: Q / total, P: P / total };
 }
 
+type ScoredCandidate = {
+  candidate: Candidate;
+  components: ReturnType<typeof rankingComponents>;
+  score: number;
+};
+
+const compareScores = (a: ScoredCandidate, b: ScoredCandidate) =>
+  b.score - a.score || a.candidate.movie.id - b.candidate.movie.id;
+
+// Owner-approved 8+2+2 selection, using only the scored, eligible pool.
+// Opportunities are flexible coverage, not quotas or additional score bonuses.
+function selectBatches(
+  scored: readonly ScoredCandidate[],
+  profile: Profile,
+  limit: number,
+) {
+  const dominant = [...profile.genres]
+    .filter((genre) => genre.hybrid > 0)
+    .sort((a, b) => b.hybrid - a.hybrid || a.genreId - b.genreId)[0];
+  if (profile.mode !== 'personalized' || !dominant)
+    return scored.slice(0, limit);
+
+  const suitable = ({ candidate, components }: ScoredCandidate) => {
+    const genres = candidate.movie.genreIds ?? [];
+    return (
+      genres.some((id) => Number.isInteger(id) && id > 0 && id <= 2147483647) &&
+      !genres.includes(dominant.genreId) &&
+      components.G >= 0 &&
+      components.Q >= 0.6
+    );
+  };
+  const selected: ScoredCandidate[] = [];
+  let remaining = [...scored];
+  while (selected.length < limit && remaining.length) {
+    const size = Math.min(12, limit - selected.length, remaining.length);
+    if (size < 12) {
+      selected.push(...remaining.slice(0, size));
+      break;
+    }
+    const batch = remaining.slice(0, 8);
+    const ids = new Set(batch.map((item) => item.candidate.movie.id));
+    for (const feature of ['R', 'P'] as const) {
+      let covered = batch.filter(
+        (item) => suitable(item) && item.components[feature] > 0,
+      ).length;
+      for (const item of remaining) {
+        if (covered >= 2) break;
+        if (
+          !ids.has(item.candidate.movie.id) &&
+          suitable(item) &&
+          item.components[feature] > 0
+        ) {
+          batch.push(item);
+          ids.add(item.candidate.movie.id);
+          covered++;
+        }
+      }
+    }
+    for (const item of remaining) {
+      if (batch.length === 12) break;
+      if (!ids.has(item.candidate.movie.id)) {
+        batch.push(item);
+        ids.add(item.candidate.movie.id);
+      }
+    }
+    selected.push(...batch.sort(compareScores));
+    remaining = remaining.filter((item) => !ids.has(item.candidate.movie.id));
+  }
+  return selected;
+}
+
 // Pure boundary over the already eligible/deduplicated 9.2C result. No I/O,
 // scores, source provenance or inferred enjoyment claims in the returned items.
-export function rankRecommendations(input: CandidateResult, limit = 12) {
+export function rankRecommendations(
+  input: CandidateResult,
+  limit = 12,
+  excludeIds: ReadonlySet<number> = new Set(),
+) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 24)
     throw new RangeError(
       'Recommendation limit must be an integer from 1 to 24.',
@@ -151,17 +226,27 @@ export function rankRecommendations(input: CandidateResult, limit = 12) {
       weights.Q * components.Q +
       weights.P * components.P,
   }));
-  // Keep unrounded float64 scores; no epsilon ties, shuffling or reranking.
-  scored.sort(
-    (a, b) => b.score - a.score || a.candidate.movie.id - b.candidate.movie.id,
+  // Keep unrounded float64 scores and numeric-ID ties before bounded selection.
+  scored.sort(compareScores);
+  const remaining = scored.filter(
+    ({ candidate }) => !excludeIds.has(candidate.movie.id),
   );
   return {
-    items: scored.slice(0, limit).map(({ candidate, components }) => ({
-      movie: candidate.movie,
-      reason: recommendationReason(candidate, components),
-    })),
+    // Request-wide activation/scores remain based on the full eligible pool.
+    items: selectBatches(remaining, input.profile, limit).map(
+      ({ candidate, components }) => ({
+        movie: candidate.movie,
+        reason: recommendationReason(candidate, components),
+      }),
+    ),
     limit,
     mode: weights.R > 0 ? ('personalized' as const) : input.profile.mode,
     completeness: input.partial ? ('partial' as const) : ('complete' as const),
+    nextSourcePage:
+      remaining.length > limit || input.partial
+        ? (input.sourcePage ?? 1)
+        : input.hasNextSourcePage
+          ? (input.sourcePage ?? 1) + 1
+          : null,
   };
 }

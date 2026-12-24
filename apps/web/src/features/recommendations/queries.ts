@@ -10,9 +10,19 @@ import { LibraryError } from '../library/client';
 import { recommendationsClient } from './client';
 import { invalidateRecommendations, recommendationKeys } from './keys';
 
-export function recommendationOptions(deps: RatingDeps, limit = 12) {
+export function recommendationOptions(
+  deps: RatingDeps,
+  limit = 12,
+  excludeIds: readonly number[] = [],
+  sourcePage = 1,
+) {
   return queryOptions({
-    queryKey: recommendationKeys.list(deps.scope, limit),
+    queryKey: recommendationKeys.list(
+      deps.scope,
+      limit,
+      excludeIds,
+      sourcePage,
+    ),
     staleTime: 120_000,
     refetchOnWindowFocus: false,
     retry: false,
@@ -23,6 +33,8 @@ export function recommendationOptions(deps: RatingDeps, limit = 12) {
           limit,
           deps.scope.userId,
           signal,
+          excludeIds,
+          sourcePage,
         );
         assertCurrent(deps);
         if (signal.aborted) throw new LibraryError('unavailable');

@@ -5,8 +5,20 @@ type Scope = { userId: string; generation: number };
 export const recommendationKeys = {
   root: (scope: Scope) =>
     ['private', 'recommendations', scope.userId, scope.generation] as const,
-  list: (scope: Scope, limit: number) =>
-    [...recommendationKeys.root(scope), limit] as const,
+  list: (
+    scope: Scope,
+    limit: number,
+    excludeIds: readonly number[] = [],
+    sourcePage = 1,
+  ) =>
+    [
+      ...recommendationKeys.root(scope),
+      limit,
+      ...(sourcePage > 1 ? [sourcePage] : []),
+      ...(excludeIds.length
+        ? [[...excludeIds].sort((a, b) => a - b).join(',')]
+        : []),
+    ] as const,
   preferences: (scope: Scope) =>
     ['private', 'genre-preferences', scope.userId, scope.generation] as const,
   save: (scope: Scope) =>

@@ -6,6 +6,7 @@ it.each([
   '/discover?genreId=18&sort=rated',
   '/search?q=Fight+Club&page=2',
   '/search',
+  '/for-you',
   '/discover',
 ])('retains the validated browsing destination %s', (destination) => {
   expect(
@@ -17,6 +18,8 @@ it.each([
   '/movies/9999999999999999',
   '/movies/550?token=secret',
   '/profile',
+  '/for-you?token=secret',
+  '/for-you?limit=12',
   '/discover?unknown=bad',
   '/search?q=a&q=b',
 ])('rejects an unsupported browsing destination %s', (destination) => {

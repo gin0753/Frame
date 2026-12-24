@@ -17,7 +17,7 @@ export type CandidateSource =
   | { kind: 'popular' };
 export type Candidate = {
   movie: MovieSummary;
-  sources: (CandidateSource & { position: number })[];
+  sources: (CandidateSource & { position: number; sourcePage?: number })[];
 };
 
 export function selectSeeds(signals: PreferenceSignals): Seed[] {
@@ -87,16 +87,24 @@ export function candidateSources(
 
 // Pages are passed in plan order, never completion order. No final ranking here.
 export function mergeCandidates(
-  pages: readonly { source: CandidateSource; items: readonly MovieSummary[] }[],
+  pages: readonly {
+    source: CandidateSource;
+    items: readonly MovieSummary[];
+    sourcePage?: number;
+  }[],
 ): Candidate[] {
   const candidates = new Map<number, Candidate>();
-  for (const { source, items } of pages) {
+  for (const { source, items, sourcePage } of pages) {
     const seen = new Set<number>();
     for (const [index, movie] of items.slice(0, 20).entries()) {
       if (seen.has(movie.id)) continue;
       seen.add(movie.id);
       const candidate = candidates.get(movie.id) ?? { movie, sources: [] };
-      candidate.sources.push({ ...source, position: index + 1 });
+      candidate.sources.push({
+        ...source,
+        position: index + 1,
+        ...(sourcePage ? { sourcePage } : {}),
+      });
       candidates.set(movie.id, candidate);
     }
   }

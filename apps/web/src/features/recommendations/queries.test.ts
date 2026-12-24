@@ -63,6 +63,7 @@ const result: RecommendationResponse = {
   limit: 12,
   mode: 'generic',
   completeness: 'complete',
+  nextSourcePage: 1,
 };
 const clients: QueryClient[] = [];
 function setup() {
@@ -101,6 +102,12 @@ it('uses account/generation/limit keys and approved stale/refetch policies', () 
     12,
   ]);
   expect(recommendationOptions(deps).staleTime).toBe(120000);
+  expect(recommendationOptions(deps, 24, [12, 1]).queryKey).toEqual(
+    recommendationOptions(deps, 24, [1, 12]).queryKey,
+  );
+  expect(recommendationOptions(deps, 24, [1]).queryKey).not.toEqual(
+    recommendationOptions(deps, 24, [2]).queryKey,
+  );
   expect(recommendationOptions(deps).refetchOnWindowFocus).toBe(false);
   expect(genrePreferenceOptions(deps).queryKey).toEqual([
     'private',
@@ -133,6 +140,8 @@ it('invalidates recommendations for successful single/bulk Library and Rating wr
     12,
   );
   client.setQueryData(otherKey, result);
+  const variantKey = recommendationKeys.list(deps.scope, 24, [4]);
+  client.setQueryData(variantKey, { ...result, limit: 24 });
   const base = {
     tmdbMovieId: 1,
     inWatchlist: false,
@@ -154,6 +163,12 @@ it('invalidates recommendations for successful single/bulk Library and Rating wr
   ).toEqual([2]);
   expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false);
+  expect(client.getQueryState(variantKey)?.isInvalidated).toBe(true);
+  expect(
+    client
+      .getQueryData<RecommendationResponse>(variantKey)
+      ?.items.map((item) => item.movie.id),
+  ).toEqual([2]);
   client.setQueryData(key, result);
   vi.mocked(libraryClient.remove).mockResolvedValue({ removedCount: 1 });
   await executeRemoval(libraryDeps, { collection: 'favorites', scope: 'all' });
@@ -200,6 +215,10 @@ it('cleans all private recommendation/preference data and rejects late responses
   const { client, store, deps, key } = setup();
   client.setQueryData(recommendationKeys.preferences(deps.scope), {
     genreIds: [18],
+  });
+  client.setQueryData(recommendationKeys.list(deps.scope, 24, [1, 2]), {
+    ...result,
+    limit: 24,
   });
   const pending = deferred<RecommendationResponse>();
   vi.mocked(recommendationsClient.recommendations).mockReturnValue(
@@ -248,4 +267,17 @@ it('invalidates current identity only on a current-scope 401', async () => {
     client.fetchQuery(genrePreferenceOptions(deps)),
   ).rejects.toBeDefined();
   expect(store.getState().auth.scope.userId).toBeNull();
+});
+
+it('includes source windows in account-scoped keys without losing canonical exclusions', () => {
+  const { deps } = setup();
+  expect(recommendationOptions(deps, 24, [2, 1], 2).queryKey).toEqual(
+    recommendationOptions(deps, 24, [1, 2], 2).queryKey,
+  );
+  expect(recommendationOptions(deps, 24, [1, 2], 2).queryKey).not.toEqual(
+    recommendationOptions(deps, 24, [1, 2], 1).queryKey,
+  );
+  expect(recommendationOptions(deps, 24, [], 3).queryKey.slice(0, 4)).toEqual(
+    recommendationKeys.root(deps.scope),
+  );
 });

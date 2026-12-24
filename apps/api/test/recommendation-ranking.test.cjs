@@ -77,6 +77,216 @@ const close = (actual, expected) =>
 const reason = (film, preference = empty, seeds = []) =>
   recommendationReason(film, rankingComponents(film, preference, seeds));
 
+const ids = (result) => result.items.map((item) => item.movie.id);
+test('exclusions are applied after full-pool scoring and before selection without refilling or weakening eligibility', () => {
+  const fixture = explorationInput([
+    related(101),
+    related(102),
+    related(103),
+    broad(201),
+    broad(202),
+  ]);
+  const excluded = new Set([1, 101]);
+  const before = structuredClone(fixture);
+  const result = rankRecommendations(fixture, 12, excluded);
+  assert.deepEqual(ids(result), [2, 3, 4, 5, 6, 7, 8, 9, 102, 103, 201, 202]);
+  assert.deepEqual(fixture, before);
+  assert.deepEqual(rankRecommendations(fixture, 12, excluded), result);
+  assert.deepEqual(
+    rankRecommendations(
+      fixture,
+      24,
+      new Set(fixture.items.map((item) => item.movie.id)),
+    ).items,
+    [],
+  );
+  const relatedOnly = input([candidate(1), related(101)], {
+    seeds: [seed(1000)],
+  });
+  const removed = rankRecommendations(relatedOnly, 12, new Set([101]));
+  assert.equal(
+    removed.mode,
+    'personalized',
+    'full-pool R activation survives post-score exclusion',
+  );
+  assert.deepEqual(removed.items[0].reason, { code: 'GENERIC' });
+});
+const dominantPool = () =>
+  Array.from({ length: 30 }, (_, i) =>
+    candidate(i + 1, [], { genreIds: [18] }),
+  );
+const related = (id, changes = {}) =>
+  candidate(id, [{ kind: 'similar', seedMovieId: 1000, position: 1 }], {
+    genreIds: [28],
+    ...changes,
+  });
+const broad = (id, changes = {}) =>
+  candidate(id, [{ kind: 'popular', position: 1 }], {
+    genreIds: [35],
+    ...changes,
+  });
+const explorationInput = (extras, changes = {}) =>
+  input([...dominantPool(), ...extras], {
+    profile: profile([18]),
+    seeds: [seed(1000)],
+    ...changes,
+  });
+
+test('8+2+2 protects eight per batch, promotes two related and two broad, and keeps displaced films available', () => {
+  const fixture = explorationInput([
+    ...[101, 102, 103, 104].map((id) => related(id)),
+    ...[201, 202, 203, 204].map((id) => broad(id)),
+  ]);
+  const result = rankRecommendations(fixture, 24);
+  assert.deepEqual(
+    ids(result),
+    [
+      1, 2, 3, 4, 5, 6, 7, 8, 101, 102, 201, 202, 9, 10, 11, 12, 13, 14, 15, 16,
+      103, 104, 203, 204,
+    ],
+  );
+  assert.equal(new Set(ids(result)).size, 24);
+  assert.deepEqual(
+    rankRecommendations(
+      { ...fixture, items: [...fixture.items].reverse() },
+      24,
+    ),
+    result,
+  );
+  assert.deepEqual(rankRecommendations(fixture, 24), result);
+  assert.deepEqual(
+    ids(rankRecommendations(fixture, 12)),
+    ids(result).slice(0, 12),
+  );
+  assert.equal(result.items[8].reason.code, 'HIGH_RATING_SEED');
+  assert.equal(result.items[10].reason.code, 'POPULAR');
+});
+
+test('8+2+2 coverage is flexible: 10+1+1 occurs only when one suitable film per source is available', () => {
+  for (const [relatedCount, broadCount] of [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [2, 2],
+    [3, 3],
+  ]) {
+    const relatedIds = Array.from({ length: relatedCount }, (_, i) => 101 + i);
+    const broadIds = Array.from({ length: broadCount }, (_, i) => 201 + i);
+    const result = rankRecommendations(
+      explorationInput([
+        ...relatedIds.map((id) => related(id)),
+        ...broadIds.map((id) => broad(id)),
+      ]),
+    );
+    const promoted = [...relatedIds.slice(0, 2), ...broadIds.slice(0, 2)];
+    assert.deepEqual(ids(result), [
+      ...Array.from({ length: 12 - promoted.length }, (_, i) => i + 1),
+      ...promoted,
+    ]);
+  }
+});
+
+test('behavioral-only personalization also permits the full 8+2+2 selection', () => {
+  const result = rankRecommendations(
+    explorationInput([related(101), related(102), broad(201), broad(202)], {
+      profile: profile([], [[2000, 10, [18]]]),
+    }),
+  );
+  assert.deepEqual(ids(result), [1, 2, 3, 4, 5, 6, 7, 8, 101, 102, 201, 202]);
+});
+
+test('overlapping source evidence satisfies both opportunities without duplicated movies or bonuses', () => {
+  const both = [101, 102].map((id) => ({
+    ...related(id),
+    sources: [...related(id).sources, { kind: 'trending', position: 1 }],
+  }));
+  const result = rankRecommendations(
+    explorationInput([...both, broad(201), broad(202)]),
+  );
+  assert.deepEqual(ids(result), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 101, 102]);
+  assert.equal(result.items[10].reason.code, 'HIGH_RATING_SEED');
+});
+
+test('qualifying protected films already cover opportunities and tied dominant genres use numeric ID', () => {
+  const anchors = [
+    related(101),
+    related(102),
+    broad(201, { genreIds: [28] }),
+    broad(202, { genreIds: [28] }),
+  ];
+  const fixture = explorationInput(anchors, { profile: profile([28, 18]) });
+  // Genre 18 wins the affinity tie; genre 28 films qualify and already lead on score.
+  const result = rankRecommendations(fixture);
+  assert.deepEqual(ids(result), [101, 102, 201, 202, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.ok(
+    result.items.every((item) => item.reason.code === 'EXPLICIT_GENRE'),
+  );
+  assert.deepEqual(
+    rankRecommendations({ ...fixture, profile: profile([18, 28]) }),
+    result,
+  );
+});
+
+test('unsuitable source, genre, quality and negative-affinity evidence cannot be promoted', () => {
+  const invalid = [
+    related(101, { genreIds: [] }),
+    related(102, { genreIds: [18, 28] }),
+    related(103, { genreIds: [35], voteAverage: 5, voteCount: 100 }),
+    related(104, { genreIds: [28] }),
+    candidate(105, [{ kind: 'similar', seedMovieId: 9999, position: 1 }], {
+      genreIds: [35],
+    }),
+    candidate(106, [{ kind: 'popular', position: 0 }], { genreIds: [35] }),
+    candidate(107, [], { genreIds: [35], voteAverage: 9, voteCount: 100 }),
+    broad(108, { genreIds: undefined }),
+  ];
+  const fixture = explorationInput(invalid, {
+    profile: profile([18], [[2000, 1, [28]]]),
+  });
+  assert.deepEqual(
+    ids(rankRecommendations(fixture)),
+    // A dominant-genre film can still lead on its original score; it is not
+    // eligible for promotion, but the amendment is not a global exclusion.
+    [102, ...Array.from({ length: 11 }, (_, i) => i + 1)],
+  );
+});
+
+test('scarce exploration fills from score order; partial and incomplete batches remain honest', () => {
+  const fixture = explorationInput([related(101)], { partial: true });
+  const result = rankRecommendations(fixture, 13);
+  assert.deepEqual(ids(result), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 101, 12]);
+  assert.equal(result.completeness, 'partial');
+  assert.deepEqual(
+    ids(rankRecommendations(fixture, 11)),
+    Array.from({ length: 11 }, (_, i) => i + 1),
+  );
+  const sparse = {
+    ...fixture,
+    items: [...fixture.items.slice(0, 8), related(101)],
+  };
+  assert.deepEqual(
+    ids(rankRecommendations(sparse, 24)),
+    [1, 2, 3, 4, 5, 6, 7, 8, 101],
+  );
+});
+
+test('generic and negative-only modes retain strict score ordering across complete batches', () => {
+  for (const preference of [empty, profile([], [[2000, 1, [28]]])]) {
+    const fixture = explorationInput([broad(201), broad(202)], {
+      profile: preference,
+      seeds: [],
+    });
+    const result = rankRecommendations(fixture, 24);
+    assert.deepEqual(ids(result), [
+      201,
+      202,
+      ...Array.from({ length: 22 }, (_, i) => i + 1),
+    ]);
+    assert.equal(result.mode, preference.mode);
+  }
+});
+
 test('movie affinity uses max plus distinct-genre average, includes neutral genres and preserves negatives', () => {
   const selected = profile([18]);
   close(
@@ -472,6 +682,7 @@ test('limits, sparse/empty results and partial completeness preserve determinist
     limit: 24,
     mode: 'generic',
     completeness: 'partial',
+    nextSourcePage: 1,
   });
   assert.equal(rankRecommendations(input([candidate(1)])).items.length, 1);
   for (const value of [0, 25, -1, 1.5, NaN, Infinity, '12', null])
@@ -520,4 +731,41 @@ test('existing merged provenance feeds ranking unchanged and input/per-source or
     },
   };
   assert.deepEqual(rankRecommendations(reordered), result);
+});
+
+test('continuation distinguishes unused candidates, unsearched pages, partial retries and bounded exhaustion', () => {
+  const items = Array.from({ length: 30 }, (_, i) => candidate(i + 1));
+  const pool = input(items, { sourcePage: 2, hasNextSourcePage: true });
+  assert.equal(rankRecommendations(pool, 24).nextSourcePage, 2);
+  const exclude = new Set(Array.from({ length: 24 }, (_, i) => i + 1));
+  assert.equal(rankRecommendations(pool, 24, exclude).nextSourcePage, 3);
+  assert.equal(
+    rankRecommendations(
+      { ...pool, sourcePage: 3, hasNextSourcePage: false },
+      24,
+      exclude,
+    ).nextSourcePage,
+    null,
+  );
+  assert.equal(
+    rankRecommendations({ ...pool, items: [], partial: true }, 24)
+      .nextSourcePage,
+    2,
+  );
+  assert.equal(
+    rankRecommendations({ ...pool, items: [], partial: false }, 24)
+      .nextSourcePage,
+    3,
+  );
+  const nextPage = {
+    ...pool,
+    items: pool.items.map((c) => ({
+      ...c,
+      sources: c.sources.map((s) => ({ ...s, sourcePage: 2 })),
+    })),
+  };
+  assert.deepEqual(
+    rankRecommendations(pool, 24).items,
+    rankRecommendations(nextPage, 24).items,
+  );
 });

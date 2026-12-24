@@ -110,14 +110,20 @@ export class TmdbAdapter {
     return this.read('/genre/movie/list', tmdbGenresSchema, options);
   }
 
-  similar(movieId: number, options: ReadOptions = {}) {
+  similar(movieId: number, options: ReadOptions & { page?: number } = {}) {
     if (!Number.isInteger(movieId) || movieId < 1 || movieId > 2147483647)
+      throw new TmdbError('INVALID_REQUEST');
+    if (
+      !Number.isInteger(options.page ?? 1) ||
+      (options.page ?? 1) < 1 ||
+      (options.page ?? 1) > 3
+    )
       throw new TmdbError('INVALID_REQUEST');
     return this.read(
       `/movie/${movieId}/similar`,
       tmdbDiscoveryMoviesSchema,
       options,
-      { page: 1 },
+      { page: options.page ?? 1 },
     );
   }
 

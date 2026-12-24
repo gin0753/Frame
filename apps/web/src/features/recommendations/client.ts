@@ -8,17 +8,35 @@ import {
 import { privateRequest, LibraryError } from '../library/client';
 
 export const recommendationsClient = {
-  async recommendations(limit: number, userId: string, signal: AbortSignal) {
-    const query = recommendationQuerySchema.safeParse({ limit: String(limit) });
+  async recommendations(
+    limit: number,
+    userId: string,
+    signal: AbortSignal,
+    excludeIds: readonly number[] = [],
+    sourcePage = 1,
+  ) {
+    const query = recommendationQuerySchema.safeParse({
+      limit: String(limit),
+      sourcePage: String(sourcePage),
+      ...(excludeIds.length
+        ? { excludeIds: [...excludeIds].sort((a, b) => a - b).join(',') }
+        : {}),
+    });
     if (!query.success) throw new LibraryError('validation');
     const result = recommendationResponseSchema.safeParse(
       await privateRequest(
-        `/api/v1/me/recommendations?limit=${query.data.limit}`,
+        `/api/v1/me/recommendations?limit=${query.data.limit}${query.data.excludeIds ? `&excludeIds=${query.data.excludeIds}` : ''}${sourcePage > 1 ? `&sourcePage=${sourcePage}` : ''}`,
         signal,
         userId,
       ),
     );
-    if (!result.success || result.data.limit !== limit)
+    if (
+      !result.success ||
+      result.data.limit !== limit ||
+      (result.data.nextSourcePage !== null &&
+        result.data.nextSourcePage < sourcePage) ||
+      result.data.items.some((item) => excludeIds.includes(item.movie.id))
+    )
       throw new LibraryError('unavailable');
     return result.data;
   },
