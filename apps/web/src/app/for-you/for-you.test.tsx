@@ -322,7 +322,7 @@ it('loads public discovery for confirmed anonymous visitors without personal rea
   vi.stubGlobal('fetch', fetcher);
   view();
   await screen.findByRole('heading', { name: 'Film 9' });
-  expect(screen.getAllByText('Trending this week')).toHaveLength(3);
+  expect(screen.getAllByText('Trending on TMDB')).toHaveLength(3);
   expect(
     screen.getByText('A closer look at films to discover.'),
   ).toBeInTheDocument();

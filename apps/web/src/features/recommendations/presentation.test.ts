@@ -52,7 +52,7 @@ it.each<[RecommendationReason, string]>([
     { code: 'HIGH_RATING_SEED', tmdbMovieId: 1, title: null },
     'Related to a film you highly rated',
   ],
-  [{ code: 'TRENDING' }, 'Trending this week'],
+  [{ code: 'TRENDING' }, 'Trending on TMDB'],
   [{ code: 'POPULAR' }, 'Popular with TMDB audiences'],
   [{ code: 'AUDIENCE_QUALITY' }, 'Well received by TMDB audiences'],
   [{ code: 'GENERIC' }, 'A film to explore'],

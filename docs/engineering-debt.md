@@ -1,6 +1,15 @@
 # Engineering debt and integration gates
 
-Updated 16 December 2026. This is the maintained current-status companion to the frozen product, architecture, API and roadmap documents. Conditional progression is not performance certification or a release waiver.
+Updated 27 December 2026. This is the maintained current-status companion to the frozen product, architecture, API and roadmap documents. Conditional progression is not performance certification or a release waiver.
+
+### Stage 10 recommendation engineering tasks
+
+Owner accepted [Stage 9.4](recommendations-integration.md) as **PASS WITH CONDITIONS** on 27 December 2026. The following tasks are deferred to Stage 10; neither Stage 9.5 nor Stage 10 implementation is authorized by this acceptance.
+
+- **Library membership request optimization:** reduce avoidable membership reads during For You film and batch selection by evaluating existing batching and account-scoped query reuse. Verify the resulting request counts while preserving confirmed membership accuracy, mutation feedback/recovery, account retirement and data isolation. Do not infer Library state solely from recommendation eligibility or add new caching infrastructure.
+- **Maximum-source performance verification:** exercise the full approved plan (up to four Discover, three Similar, one Trending and one Popular operation, with bounded signal enrichment) using real Browser/API/PostgreSQL/TMDB. Measure actual transport counts, logical/physical concurrency, latency, completion/partial/unavailable outcomes and cancellation/recovery against existing budgets and deadlines. Distinguish request limits from guaranteed throughput, preserve the frozen algorithm, and propose any needed policy change separately rather than silently relaxing limits.
+
+Reuse existing mechanisms and verification evidence. No additional cost, dependency or infrastructure is authorized. Production activation, provider rights/retention, security, deployment and other existing release gates remain unchanged.
 
 ### Stage 7 closure — CLOSED — PASS WITH CONDITIONS
 

@@ -31,7 +31,7 @@ export function recommendationReason(
         ? `Because you highly rated ${reason.title}`
         : 'Related to a film you highly rated';
     case 'TRENDING':
-      return 'Trending this week';
+      return 'Trending on TMDB';
     case 'POPULAR':
       return 'Popular with TMDB audiences';
     case 'AUDIENCE_QUALITY':
