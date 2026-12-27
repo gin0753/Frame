@@ -95,7 +95,7 @@ test(
       assert.equal(a.profile.positiveTotal, 8);
       assert.equal(a.profile.negativeTotal, 0);
       assert.ok(
-        a.profile.genres.some((g) => g.genreId === 878 && g.hybrid === 0.6),
+        a.profile.genres.some((g) => g.genreId === 878 && g.hybrid === 1),
       );
       assert.ok(
         !requests.includes(2),

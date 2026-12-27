@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
@@ -21,8 +21,10 @@ import {
 import type { Genre, RecommendationResponse } from '@frame/contracts';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
+import { ToastNotice } from '@/components/ui/deletion-notice';
 import atmosphere from '@/components/visual/catalog-atmosphere.module.css';
 import { LibraryError } from '@/features/library/client';
+import { MembershipActions } from '@/features/library/membership-actions';
 import { useAuth } from '@/features/auth/provider';
 import {
   useRecommendations,
@@ -41,86 +43,223 @@ import { MovieArtwork } from '@/features/movies/components/movie-artwork';
 import { useMotionPreference } from '@/state/motion-preference';
 import s from './for-you.module.css';
 
-function Preferences({ genres }: { genres: readonly Genre[] }) {
+function Preferences({
+  genres,
+  dictionaryUnavailable,
+  retryDictionary,
+}: {
+  genres: readonly Genre[];
+  dictionaryUnavailable: boolean;
+  retryDictionary: () => void;
+}) {
   const preferences = useGenrePreferences();
   const ids = preferences.data?.genreIds;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<number[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const dismissNotice = useCallback(() => setNotice(''), []);
+  const savingRef = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const pending = saving || preferences.pending;
+  function changeOpen(next: boolean) {
+    if (savingRef.current || preferences.pending) return;
+    setOpen(next);
+    setError('');
+    if (next) {
+      setDraft([...(ids ?? [])]);
+      setNotice('');
+    }
+  }
+  async function save() {
+    if (savingRef.current || preferences.pending || !ids) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      await preferences.save({ genreIds: draft });
+      if (!mounted.current) return;
+      setOpen(false);
+      setNotice(
+        draft.length
+          ? 'Genre preferences saved.'
+          : 'Genre preferences cleared.',
+      );
+    } catch {
+      if (mounted.current)
+        setError(
+          'Could not save your preferences. Your saved genres are unchanged. Try again.',
+        );
+    } finally {
+      savingRef.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  }
+  const choices = [
+    ...genres,
+    ...draft
+      .filter((id) => !genres.some((genre) => genre.id === id))
+      .map((id) => ({ id, name: 'Genre ID ' + id })),
+  ];
   return (
-    <Dialog.Root>
+    <Dialog.Root open={open} onOpenChange={changeOpen} modal={false}>
       <div className={s.preferenceAnchor}>
         <div className={`${s.taste} ${s.preferences}`}>
           <div>
             <span className={s.tasteLabel}>
               YOUR GENRE PREFERENCES · OPTIONAL
             </span>
-            <div className={s.tasteChips}>
-              {ids?.map((id) => (
-                <span key={id}>
-                  {genres.find((genre) => genre.id === id)?.name ??
-                    `Genre ID ${id}`}
-                </span>
-              ))}
+            <div
+              className={s.savedGenres}
+              tabIndex={0}
+              role="region"
+              aria-label="Saved genre preferences"
+            >
+              <div className={s.tasteChips}>
+                {ids?.map((id) => (
+                  <span key={id}>
+                    {genres.find((genre) => genre.id === id)?.name ??
+                      'Genre ID ' + id}
+                  </span>
+                ))}
+              </div>
+              {(!ids?.length ||
+                preferences.isPending ||
+                preferences.isError) && (
+                <p className={s.preferenceSummary}>
+                  {preferences.isPending
+                    ? 'Loading saved genres…'
+                    : preferences.isError
+                      ? 'Saved genres could not be loaded.'
+                      : 'No genres selected.'}
+                </p>
+              )}
             </div>
-            {(!ids?.length || preferences.isPending || preferences.isError) && (
-              <p className={s.preferenceSummary}>
-                {preferences.isPending
-                  ? 'Loading saved genres…'
-                  : preferences.isError
-                    ? 'Saved genres could not be loaded.'
-                    : 'No genres selected.'}
-              </p>
-            )}
-          </div>
-          <Dialog.Trigger className={s.editTaste}>
-            <SlidersHorizontal size={15} aria-hidden="true" /> Genre preferences
-          </Dialog.Trigger>
-        </div>
-        <Dialog.Content className={s.preferencePanel}>
-          <Dialog.Title>Your genre preferences</Dialog.Title>
-          <Dialog.Description>
-            Your saved interests help shape your selection. Genre preferences
-            are optional.
-          </Dialog.Description>
-          <p>
-            {ids?.length
-              ? ids
-                  .map(
-                    (id) =>
-                      genres.find((genre) => genre.id === id)?.name ??
-                      `Genre ID ${id}`,
-                  )
-                  .join(' · ')
-              : preferences.isError
-                ? 'Your saved preferences are temporarily unavailable.'
-                : preferences.isPending
-                  ? 'Loading saved genres…'
-                  : 'No genres selected.'}
-          </p>
-          <p>Editing preferences will be available soon.</p>
-          <div className={s.preferenceActions}>
             {preferences.isError && (
               <Button
-                type="button"
-                className="rounded-md"
+                variant="ghost"
+                className="rounded-md px-2 text-xs"
                 onClick={() => void preferences.refetch()}
                 disabled={preferences.isFetching}
               >
-                {preferences.isFetching ? 'Retrying' : 'Try again'}
+                Retry saved genres
               </Button>
             )}
-            <Button variant="secondary" className="rounded-md" asChild>
-              <Link href="/discover">
-                Explore genres in Discover{' '}
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-            </Button>
           </div>
+          <Dialog.Trigger
+            ref={triggerRef}
+            className={s.editTaste}
+            disabled={!ids || pending}
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" /> Genre preferences
+          </Dialog.Trigger>
+        </div>
+        <Dialog.Content
+          className={s.preferencePanel}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus({ preventScroll: true });
+          }}
+          onEscapeKeyDown={(event) => {
+            if (pending) event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            if (pending) event.preventDefault();
+          }}
+        >
+          <Dialog.Title>What draws you in?</Dialog.Title>
+          <Dialog.Description>
+            Choose up to three genres. You can also leave this empty.
+          </Dialog.Description>
           <Dialog.Close
             className={s.preferenceClose}
             aria-label="Close genre preferences"
+            disabled={pending}
           >
-            <X size={18} />
+            <X size={19} />
           </Dialog.Close>
+          {dictionaryUnavailable && (
+            <p role="status">
+              The genre dictionary is unavailable. You can still clear saved
+              preferences.{' '}
+              <button className={s.dictionaryRetry} onClick={retryDictionary}>
+                Retry genres
+              </button>
+            </p>
+          )}
+          <fieldset className={s.genreChoices} disabled={pending}>
+            <legend className="sr-only">
+              Preferred movie genres, maximum three
+            </legend>
+            {choices.map((genre) => (
+              <button
+                key={genre.id}
+                type="button"
+                aria-pressed={draft.includes(genre.id)}
+                disabled={
+                  !draft.includes(genre.id) &&
+                  (draft.length === 3 || dictionaryUnavailable)
+                }
+                onClick={() =>
+                  setDraft((current) =>
+                    current.includes(genre.id)
+                      ? current.filter((id) => id !== genre.id)
+                      : current.length < 3
+                        ? [...current, genre.id]
+                        : current,
+                  )
+                }
+              >
+                {genre.name}
+              </button>
+            ))}
+          </fieldset>
+          <Button
+            variant="ghost"
+            className={`${s.clearGenres} rounded-md px-2 text-xs`}
+            disabled={pending || !draft.length}
+            onClick={() => setDraft([])}
+          >
+            Clear all
+          </Button>
+          <p className={s.genreStatus} role={error ? 'alert' : 'status'}>
+            {error ||
+              (pending
+                ? 'Saving preferences…'
+                : 'Your choices guide recommendations; they are not filters.')}
+          </p>
+          <div className={s.preferenceActions}>
+            <span className={s.genreCounter} aria-live="polite">
+              {draft.length} of 3 selected
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              className="rounded-md"
+              disabled={pending}
+              onClick={() => changeOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="rounded-md"
+              disabled={pending || (draft.length > 0 && dictionaryUnavailable)}
+              onClick={() => void save()}
+            >
+              {pending ? 'Saving…' : 'Save preferences'}
+            </Button>
+          </div>
         </Dialog.Content>
+        {notice && <ToastNotice title={notice} onDismiss={dismissNotice} />}
       </div>
     </Dialog.Root>
   );
@@ -330,6 +469,12 @@ function ForYouContent() {
             <Preferences
               key={`preferences:${scope.userId}:${scope.generation}`}
               genres={dictionary.data?.items ?? []}
+              dictionaryUnavailable={
+                dictionary.isPending ||
+                dictionary.isError ||
+                !dictionary.data?.items.length
+              }
+              retryDictionary={() => void dictionary.refetch()}
             />
           ) : state.status === 'unauthenticated' ? (
             <p className={`${s.preferenceSummary} ${s.preferences}`}>
@@ -338,23 +483,6 @@ function ForYouContent() {
             </p>
           ) : null}
         </div>
-        {data && query.isFetching && (
-          <p className={s.stateBanner} role="status">
-            Refreshing your selection…
-          </p>
-        )}
-        {data && data.items.length > 0 && query.isError && (
-          <p className={s.stateBanner} role="alert">
-            Your selection could not be refreshed. Showing the last available
-            films. <button onClick={retry}>Try again</button>.
-          </p>
-        )}
-        {data?.completeness === 'partial' && data.items.length > 0 && (
-          <p className={s.stateBanner} role="status">
-            Some sources could not be loaded. Explore the available films or{' '}
-            <button onClick={retry}>try again</button>.
-          </p>
-        )}
         {data?.items.length ? (
           <Lens
             key={
@@ -367,6 +495,7 @@ function ForYouContent() {
             onNewSelection={() => void newSelection()}
             selectionPending={selectionStatus === 'pending'}
             selectionVersion={selectionVersion}
+            refreshing={query.isFetching}
             selectionDisabled={
               query.isFetching ||
               selectionStatus === 'pending' ||
@@ -453,6 +582,18 @@ function ForYouContent() {
             </div>
           </section>
         )}
+        {data && data.items.length > 0 && query.isError && (
+          <p className={s.stateBanner} role="alert">
+            Your selection could not be refreshed. Showing the last available
+            films. <button onClick={retry}>Try again</button>.
+          </p>
+        )}
+        {data?.completeness === 'partial' && data.items.length > 0 && (
+          <p className={s.stateBanner} role="status">
+            Some sources could not be loaded. Explore the available films or{' '}
+            <button onClick={retry}>try again</button>.
+          </p>
+        )}
         {data?.items.length && selectionStatus !== 'idle' ? (
           <p
             className={s.selectionNotice}
@@ -506,6 +647,7 @@ function Lens({
   selectionPending,
   selectionDisabled,
   selectionVersion,
+  refreshing,
 }: {
   data: RecommendationResponse;
   genres: readonly Genre[];
@@ -513,11 +655,20 @@ function Lens({
   selectionPending: boolean;
   selectionDisabled: boolean;
   selectionVersion: number;
+  refreshing: boolean;
 }) {
   const [selectedId, setSelectedId] = useState(data.items[0]?.movie.id);
   const [batchIndex, setBatchIndex] = useState(0);
   const [version, setVersion] = useState(selectionVersion);
   const listRef = useRef<HTMLDivElement>(null);
+  const selectionButton = useRef<HTMLButtonElement>(null);
+  const restoreSelectionFocus = useRef(false);
+  useEffect(() => {
+    if (selectionPending || !restoreSelectionFocus.current) return;
+    restoreSelectionFocus.current = false;
+    if (!selectionDisabled && document.activeElement === document.body)
+      selectionButton.current?.focus({ preventScroll: true });
+  }, [selectionPending, selectionDisabled]);
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [selectionVersion]);
@@ -598,11 +749,18 @@ function Lens({
             <div className={s.featureActions}>
               <Link
                 className={s.primary}
+                id="for-you-explore-film"
                 prefetch={false}
                 href={`/movies/${film.movie.id}`}
               >
                 Explore film <ArrowRight size={16} aria-hidden="true" />
               </Link>
+              <MembershipActions
+                movieId={film.movie.id}
+                title={film.movie.title}
+                presentation="watchlist"
+                focusFallbackId="for-you-explore-film"
+              />
             </div>
           </div>
         </div>
@@ -611,7 +769,12 @@ function Lens({
         <div className={s.lensPanelHead}>
           <h2>Your selection</h2>
           <span role="status">
-            {start + 1}–{Math.min(start + 12, items.length)} of {items.length}
+            <span className={s.refreshStatus}>
+              {refreshing ? 'Refreshing…' : ''}
+            </span>
+            <span>
+              {start + 1}–{Math.min(start + 12, items.length)} of {items.length}
+            </span>
           </span>
         </div>
         <div
@@ -676,7 +839,12 @@ function Lens({
             variant="secondary"
             type="button"
             className="rounded-md px-3 text-xs"
-            onClick={onNewSelection}
+            ref={selectionButton}
+            onClick={(event) => {
+              restoreSelectionFocus.current =
+                document.activeElement === event.currentTarget;
+              onNewSelection();
+            }}
             disabled={selectionDisabled}
             aria-busy={selectionPending}
           >

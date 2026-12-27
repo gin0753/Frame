@@ -281,3 +281,71 @@ it('includes source windows in account-scoped keys without losing canonical excl
     recommendationKeys.root(deps.scope),
   );
 });
+
+it.each(['inWatchlist', 'isFavorite', 'isWatched'] as const)(
+  'confirmed %s changes invalidate every owner window, while another account remains fresh',
+  async (field) => {
+    const { client, deps } = setup();
+    const key = recommendationKeys.list(deps.scope, 24, [5, 6], 3);
+    const other = recommendationKeys.list(
+      { ...deps.scope, userId: 'other' },
+      24,
+      [5, 6],
+      3,
+    );
+    client.setQueryData(key, { ...result, limit: 24 });
+    client.setQueryData(other, { ...result, limit: 24 });
+    const member = {
+      tmdbMovieId: 1,
+      inWatchlist: false,
+      isFavorite: false,
+      isWatched: false,
+      viewedOn: null,
+    };
+    client.setQueryData(libraryKeys.member(deps.scope, 1), member);
+    vi.mocked(libraryClient.patch).mockResolvedValue({
+      ...member,
+      [field]: true,
+    });
+    await executePatch({ ...deps, batch: createMembershipBatcher() }, 1, {
+      [field]: true,
+    });
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(
+      client
+        .getQueryData<RecommendationResponse>(key)
+        ?.items.map((item) => item.movie.id),
+    ).toEqual([2]);
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  },
+);
+
+it('preference persistence cancels an in-flight New Selection and preserves confirmed preferences if the next save fails', async () => {
+  const { client, deps } = setup();
+  const variant = recommendationOptions(deps, 24, [1], 2);
+  const pending = deferred<RecommendationResponse>();
+  vi.mocked(recommendationsClient.recommendations).mockReturnValue(
+    pending.promise,
+  );
+  const selection = client.fetchQuery(variant).catch((error) => error);
+  await vi.waitFor(() =>
+    expect(recommendationsClient.recommendations).toHaveBeenCalled(),
+  );
+  const signal = vi.mocked(recommendationsClient.recommendations).mock
+    .calls[0][2];
+  vi.mocked(recommendationsClient.save).mockResolvedValue({ genreIds: [18] });
+  await executeGenrePreferences(deps, { genreIds: [18] });
+  expect(signal.aborted).toBe(true);
+  pending.resolve({ ...result, limit: 24 });
+  await selection;
+  expect(client.getQueryData(variant.queryKey)).toBeUndefined();
+  vi.mocked(recommendationsClient.save).mockRejectedValue(
+    new LibraryError('unavailable'),
+  );
+  await expect(
+    executeGenrePreferences(deps, { genreIds: [] }),
+  ).rejects.toBeDefined();
+  expect(
+    client.getQueryData(recommendationKeys.preferences(deps.scope)),
+  ).toEqual({ genreIds: [18] });
+});

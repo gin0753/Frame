@@ -556,6 +556,48 @@
 .preferences {
   text-align: right;
 }
+.taste.preferences {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.taste.preferences > div {
+  min-width: 0;
+}
+.preferences .tasteLabel {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.savedGenres {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #56585b transparent;
+}
+.lensPanelHead > span {
+  text-align: right;
+}
+.lensPanelHead > span > span {
+  display: block;
+}
+.refreshStatus {
+  min-height: 16px;
+}
+.savedGenres .tasteChips {
+  flex-wrap: nowrap;
+  margin: 0 0 0 auto;
+}
+.savedGenres .tasteChips span {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.savedGenres .preferenceSummary {
+  margin: 0 0 0 auto;
+}
 .preferenceAnchor {
   position: relative;
   flex: 0 1 440px;
@@ -629,6 +671,13 @@
   .tasteChips {
     justify-content: flex-start;
   }
+  .savedGenres .tasteChips,
+  .savedGenres .preferenceSummary {
+    margin-left: 0;
+  }
+  .curatedHeader > div:first-child > p:last-child {
+    min-height: 2lh;
+  }
 }
 @media (max-width: 700px) {
   .preferencePanel {
@@ -682,4 +731,94 @@
   width: 90px;
   height: auto;
   vertical-align: middle;
+}
+
+/* G2 uses the accepted highlight-only chips and the existing adaptive panel. */
+.preferencePanel {
+  max-height: min(620px, 60dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #56585b transparent;
+}
+.genreChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.genreChoices button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #58504a;
+  border-radius: 3px;
+  padding: 9px 12px;
+  background: #222123;
+  color: #e4dad1;
+  font-size: 12px;
+}
+.genreChoices button[aria-pressed='true'] {
+  color: #f1c8a9;
+  background: #3a2c23;
+  border-color: #ca9772;
+}
+.genreChoices button:disabled:not([aria-pressed='true']) {
+  opacity: 0.45;
+}
+.genreChoices button:focus-visible,
+.dictionaryRetry:focus-visible {
+  outline: 2px solid #e8b78f;
+  outline-offset: 3px;
+}
+.clearGenres {
+  margin-top: 12px;
+}
+.preferencePanel .genreStatus {
+  min-height: 45px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.preferencePanel .genreStatus[role='alert'] {
+  color: #efad9f;
+}
+.genreCounter {
+  margin-right: auto;
+  color: #b8a89c;
+  font-size: 11px;
+}
+.preferencePanel .preferenceActions {
+  justify-content: flex-end;
+  position: sticky;
+  bottom: -26px;
+  margin: 0 -26px -26px;
+  padding: 14px 26px 20px;
+  background: #19191b;
+  border-top: 1px solid var(--stroke);
+}
+.dictionaryRetry {
+  color: #e8b48d;
+  text-decoration: underline;
+}
+.featureActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .preferencePanel {
+    max-height: calc(100dvh - 32px);
+  }
+  .genreCounter {
+    flex-basis: 100%;
+  }
+  .preferencePanel .preferenceActions > button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+  .preferencePanel .preferenceActions {
+    bottom: -24px;
+    margin: 0 -24px -24px;
+    padding: 14px 24px 20px;
+  }
 }

@@ -143,21 +143,36 @@ function selectBatches(
   profile: Profile,
   limit: number,
 ) {
-  const dominant = [...profile.genres]
-    .filter((genre) => genre.hybrid > 0)
-    .sort((a, b) => b.hybrid - a.hybrid || a.genreId - b.genreId)[0];
-  if (profile.mode !== 'personalized' || !dominant)
+  if (
+    profile.mode !== 'personalized' ||
+    !profile.genres.some((genre) => genre.hybrid > 0)
+  )
     return scored.slice(0, limit);
-
-  const suitable = ({ candidate, components }: ScoredCandidate) => {
-    const genres = candidate.movie.genreIds ?? [];
-    return (
-      genres.some((id) => Number.isInteger(id) && id > 0 && id <= 2147483647) &&
-      !genres.includes(dominant.genreId) &&
-      components.G >= 0 &&
-      components.Q >= 0.6
-    );
+  const genreCounts = (batch: readonly ScoredCandidate[]) => {
+    const counts = new Map<number, number>();
+    for (const item of batch) {
+      for (const id of new Set(item.candidate.movie.genreIds ?? [])) {
+        if (Number.isInteger(id) && id > 0 && id <= 2147483647)
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+    }
+    return counts;
   };
+  const explicit = profile.genres
+    .filter((genre) => genre.explicit > 0 && genre.hybrid > 0)
+    .sort((a, b) => a.genreId - b.genreId);
+  // Promotion only: ordinary score-based eligibility is unchanged. Do not
+  // compensate for a negative genre signal merely to meet a diversity target.
+  const genreSuitable = ({ candidate, components }: ScoredCandidate) =>
+    components.G >= 0 &&
+    components.Q >= 0.6 &&
+    !components.matchingGenres.some((genre) => genre.hybrid < 0) &&
+    explicit.some((genre) => candidate.movie.genreIds?.includes(genre.genreId));
+  const genreCount = (batch: readonly ScoredCandidate[], genreId: number) =>
+    batch.filter(
+      (item) =>
+        genreSuitable(item) && item.candidate.movie.genreIds?.includes(genreId),
+    ).length;
   const selected: ScoredCandidate[] = [];
   let remaining = [...scored];
   while (selected.length < limit && remaining.length) {
@@ -166,6 +181,29 @@ function selectBatches(
       selected.push(...remaining.slice(0, size));
       break;
     }
+    // Measure the provisional output, not its preference-profile affinities.
+    // Fix this source-opportunity reference for the batch while later exchanges
+    // measure all actual output genres, including overlapping genre tags.
+    const dominant = [...genreCounts(remaining.slice(0, 12))].sort(
+      ([aId, aCount], [bId, bCount]) => bCount - aCount || aId - bId,
+    )[0]?.[0];
+    const suitable = ({ candidate, components }: ScoredCandidate) => {
+      const genres = candidate.movie.genreIds ?? [];
+      return (
+        genres.some(
+          (id) => Number.isInteger(id) && id > 0 && id <= 2147483647,
+        ) &&
+        (dominant === undefined || !genres.includes(dominant)) &&
+        components.G >= 0 &&
+        components.Q >= 0.6
+      );
+    };
+    const sourceCount = (
+      batch: readonly ScoredCandidate[],
+      feature: 'R' | 'P',
+    ) =>
+      batch.filter((item) => suitable(item) && item.components[feature] > 0)
+        .length;
     const batch = remaining.slice(0, 8);
     const ids = new Set(batch.map((item) => item.candidate.movie.id));
     for (const feature of ['R', 'P'] as const) {
@@ -190,6 +228,82 @@ function selectBatches(
       if (!ids.has(item.candidate.movie.id)) {
         batch.push(item);
         ids.add(item.candidate.movie.id);
+      }
+    }
+    batch.sort(compareScores);
+    if (explicit.length) {
+      // Keep the protected eight and achieved 8+2+2 opportunities. Only the
+      // four flexible positions can change; every replacement uses score order.
+      const exchange = (improves: (next: ScoredCandidate[]) => boolean) => {
+        const currentCounts = genreCounts(batch);
+        for (const replacement of remaining) {
+          if (
+            ids.has(replacement.candidate.movie.id) ||
+            !genreSuitable(replacement)
+          )
+            continue;
+          for (let index = batch.length - 1; index >= 8; index--) {
+            const next = [...batch];
+            next[index] = replacement;
+            if (
+              !improves(next) ||
+              explicit.some(
+                (genre) =>
+                  genreCount(next, genre.genreId) <
+                  Math.min(2, genreCount(batch, genre.genreId)),
+              ) ||
+              (['R', 'P'] as const).some(
+                (feature) =>
+                  sourceCount(next, feature) <
+                  Math.min(2, sourceCount(batch, feature)),
+              ) ||
+              [...genreCounts(next)].some(
+                ([id, count]) =>
+                  count > Math.max(7, currentCounts.get(id) ?? 0),
+              )
+            )
+              continue;
+            ids.delete(batch[index].candidate.movie.id);
+            ids.add(replacement.candidate.movie.id);
+            batch[index] = replacement;
+            batch.sort(compareScores);
+            return true;
+          }
+        }
+        return false;
+      };
+      // Address the least represented explicit genre first; full metadata lets
+      // a multi-genre film satisfy several interests without extra slots.
+      const underrepresented = [...explicit].sort(
+        (a, b) =>
+          genreCount(batch, a.genreId) - genreCount(batch, b.genreId) ||
+          a.genreId - b.genreId,
+      );
+      for (const genre of underrepresented) {
+        while (
+          genreCount(batch, genre.genreId) < 2 &&
+          exchange(
+            (next) =>
+              genreCount(next, genre.genreId) >
+              genreCount(batch, genre.genreId),
+          )
+        ) {
+          /* Every successful exchange reduces a bounded coverage deficit. */
+        }
+      }
+      // Address actual overrepresented genres, most frequent first with ID ties.
+      // Never solve one concentration by worsening another above seven films.
+      // Each successful exchange strictly decreases total excess above seven.
+      while (true) {
+        const concentrated = [...genreCounts(batch)]
+          .filter(([, count]) => count > 7)
+          .sort(([aId, aCount], [bId, bCount]) => bCount - aCount || aId - bId);
+        if (
+          !concentrated.some(([id, count]) =>
+            exchange((next) => (genreCounts(next).get(id) ?? 0) < count),
+          )
+        )
+          break;
       }
     }
     selected.push(...batch.sort(compareScores));

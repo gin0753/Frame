@@ -152,7 +152,7 @@ export function calculateGenreAffinity(
         behavior,
         hybrid:
           hasExplicit && hasBehavior
-            ? 0.6 * selected + 0.4 * behavior
+            ? selected - 0.4 * negative
             : hasExplicit
               ? selected
               : behavior,

@@ -25,6 +25,9 @@ const mock = vi.hoisted(() => ({
   errorCode: 'CATALOG_UNAVAILABLE',
   preferenceError: false,
   preferenceRetry: vi.fn(),
+  savedGenres: [878] as number[],
+  preferenceSave: vi.fn(),
+  membership: vi.fn(),
   retry: vi.fn(),
   recommendationRead: vi.fn(),
   requestSelection: vi.fn(),
@@ -59,12 +62,24 @@ vi.mock('@/features/recommendations/hooks', () => ({
     };
   },
   useGenrePreferences: () => ({
-    data: { genreIds: [878] },
+    data: { genreIds: mock.savedGenres },
+    pending: false,
+    save: mock.preferenceSave,
     isPending: false,
     isError: mock.preferenceError,
     isFetching: false,
     refetch: mock.preferenceRetry,
   }),
+}));
+vi.mock('@/features/library/membership-actions', () => ({
+  MembershipActions: (props: {
+    movieId: number;
+    title: string;
+    presentation: string;
+  }) => {
+    mock.membership(props);
+    return <button aria-label="Watchlist">Watchlist</button>;
+  },
 }));
 vi.mock('@/components/layout/header', () => ({ Header: () => <header /> }));
 vi.mock('@/state/motion-preference', () => ({
@@ -131,6 +146,15 @@ beforeEach(() => {
   mock.errorCode = 'CATALOG_UNAVAILABLE';
   mock.preferenceError = false;
   mock.preferenceRetry.mockClear();
+  mock.savedGenres = [878];
+  mock.preferenceSave.mockReset();
+  mock.preferenceSave.mockImplementation(
+    async (input: { genreIds: number[] }) => {
+      mock.savedGenres = [...input.genreIds].sort((a, b) => a - b);
+      return { genreIds: mock.savedGenres };
+    },
+  );
+  mock.membership.mockClear();
   mock.retry.mockClear();
   mock.recommendationRead.mockClear();
   mock.requestSelection.mockReset();
@@ -149,7 +173,9 @@ afterEach(() => vi.unstubAllGlobals());
 it('preserves server order, selects first, switches locally and uses Movie Details', async () => {
   view();
   const panel = screen.getByRole('region', { name: 'Browse recommendations' });
-  const choices = within(panel).getAllByRole('button');
+  const choices = within(panel)
+    .getAllByRole('button')
+    .filter((button) => button.hasAttribute('aria-pressed'));
   expect(choices[0]).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('heading', { name: 'Film 9' })).toBeInTheDocument();
   await waitFor(() =>
@@ -201,7 +227,11 @@ it('retains usable results during refresh and partial failures', () => {
   mock.fetching = true;
   mock.data!.completeness = 'partial';
   view();
-  expect(screen.getByText('Refreshing your selection…')).toBeInTheDocument();
+  expect(
+    within(
+      screen.getByRole('region', { name: 'Browse recommendations' }),
+    ).getByRole('status'),
+  ).toHaveTextContent('Refreshing…');
   expect(
     screen.getByText(/Some sources could not be loaded/),
   ).toBeInTheDocument();
@@ -232,16 +262,23 @@ it('uses neutral negative-only and generic copy', () => {
     screen.getByText('Start exploring. Your taste can shape what comes next.'),
   ).toBeInTheDocument();
 });
-it('shows saved genres in a read-only preference entry without save controls', async () => {
+it('opens confirmed preferences as a separate draft, cancels without saving and restores focus', async () => {
   view();
-  fireEvent.click(screen.getByRole('button', { name: 'Genre preferences' }));
+  await screen.findAllByText(
+    'Matches your selected interest in Science Fiction',
+  );
+  const trigger = screen.getByRole('button', { name: 'Genre preferences' });
+  await userEvent.click(trigger);
   const dialog = screen.getByRole('dialog');
   expect(
-    within(dialog).getByText('Editing preferences will be available soon.'),
-  ).toBeInTheDocument();
-  expect(
-    within(dialog).queryByRole('button', { name: 'Save' }),
-  ).not.toBeInTheDocument();
+    within(dialog).getByRole('button', { name: 'Science Fiction' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Clear all' }));
+  expect(within(dialog).getByText('0 of 3 selected')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(mock.savedGenres).toEqual([878]);
+  expect(mock.preferenceSave).not.toHaveBeenCalled();
+  await waitFor(() => expect(trigger).toHaveFocus());
 });
 
 it('uses the shared top-level container without a Sidebar', () => {
@@ -304,15 +341,8 @@ it('keeps preference failures local and uses the shared action buttons', () => {
   expect(
     screen.queryByRole('region', { name: 'Recommendation status' }),
   ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Genre preferences' }));
-  const dialog = screen.getByRole('dialog');
-  const retry = within(dialog).getByRole('button', { name: 'Try again' });
-  const discover = within(dialog).getByRole('link', {
-    name: 'Explore genres in Discover',
-  });
-  expect(retry.parentElement).toBe(discover.parentElement);
+  const retry = screen.getByRole('button', { name: 'Retry saved genres' });
   expect(retry).toHaveAttribute('data-slot', 'button');
-  expect(discover).toHaveAttribute('data-slot', 'button');
   fireEvent.click(retry);
   expect(mock.preferenceRetry).toHaveBeenCalledOnce();
 });
@@ -390,6 +420,7 @@ it('keeps current films while pending, blocks duplicate requests and resets to b
   view();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   const button = screen.getByRole('button', { name: 'New Selection' });
+  button.focus();
   fireEvent.click(button);
   fireEvent.click(button);
   expect(mock.requestSelection).toHaveBeenCalledOnce();
@@ -401,6 +432,7 @@ it('keeps current films while pending, blocks duplicate requests and resets to b
   finish(batchResponse(24, 25));
   await screen.findByRole('heading', { name: 'Film 25' });
   expect(screen.getByRole('button', { name: 'New Selection' })).toBe(button);
+  await waitFor(() => expect(button).toHaveFocus());
   expect(screen.getByText('1–12 of 24')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
 });
@@ -775,4 +807,146 @@ it('anonymous exhaustion advances to Popular pages two and three only on explici
   ]);
   expect(screen.getByRole('heading', { name: 'Film 41' })).toBeInTheDocument();
   expect(mock.requestSelection).not.toHaveBeenCalled();
+});
+
+it('supports three highlighted genre choices, preserves drafts/confirmed state on failure and retries persistence', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      Response.json({
+        items: [
+          { id: 878, name: 'Science Fiction' },
+          { id: 18, name: 'Drama' },
+          { id: 35, name: 'Comedy' },
+          { id: 28, name: 'Action' },
+        ],
+      }),
+    ),
+  );
+  view();
+  await screen.findAllByText(
+    'Matches your selected interest in Science Fiction',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Genre preferences' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Drama' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Comedy' }));
+  expect(within(dialog).getByRole('button', { name: 'Action' })).toBeDisabled();
+  expect(within(dialog).getByText('3 of 3 selected')).toBeInTheDocument();
+  expect(dialog.querySelector('button[aria-pressed="true"] svg')).toBeNull();
+  mock.preferenceSave.mockRejectedValueOnce(new Error('unavailable'));
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Save preferences' }),
+  );
+  await within(dialog).findByText(/Could not save your preferences/);
+  expect(mock.savedGenres).toEqual([878]);
+  expect(within(dialog).getByRole('button', { name: 'Drama' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Save preferences' }),
+  );
+  await screen.findByText('Genre preferences saved.');
+  expect(
+    screen.getByRole('button', { name: 'Dismiss notification' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText('Genre preferences saved.').closest('aside'),
+  ).toContainElement(
+    screen.getByRole('button', { name: 'Dismiss notification' }),
+  );
+  expect(mock.savedGenres).toEqual([18, 35, 878]);
+  fireEvent.click(screen.getByRole('button', { name: 'Genre preferences' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Clear all',
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+  await screen.findByText('Genre preferences cleared.');
+  expect(mock.savedGenres).toEqual([]);
+});
+
+it('locks duplicate saves and dismissal while pending, and permits clearing without a genre dictionary', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockRejectedValue(new Error('provider unavailable')),
+  );
+  let finish!: (value: { genreIds: number[] }) => void;
+  mock.preferenceSave.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  view();
+  fireEvent.click(screen.getByRole('button', { name: 'Genre preferences' }));
+  const dialog = screen.getByRole('dialog');
+  expect(
+    within(dialog).getByRole('button', { name: 'Save preferences' }),
+  ).toBeDisabled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Clear all' }));
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Save preferences' }),
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: /Saving/ }));
+  expect(mock.preferenceSave).toHaveBeenCalledOnce();
+  expect(mock.preferenceSave).toHaveBeenCalledWith({ genreIds: [] });
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  expect(dialog).toBeInTheDocument();
+  finish({ genreIds: [] });
+  await screen.findByText('Genre preferences cleared.');
+});
+
+it('reuses the Watchlist control for each selected movie and follows confirmed removal across the final batch', () => {
+  mock.data = batchResponse(13);
+  const instance = view();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(mock.membership).toHaveBeenLastCalledWith(
+    expect.objectContaining({ movieId: 13, presentation: 'watchlist' }),
+  );
+  mock.data = batchResponse(12);
+  instance.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <ForYou />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('heading', { name: 'Film 1' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+});
+
+it('retires an unsaved or pending genre editor on account switch without publishing late feedback', async () => {
+  let finish!: (value: { genreIds: number[] }) => void;
+  mock.preferenceSave.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const instance = view();
+  fireEvent.click(screen.getByRole('button', { name: 'Genre preferences' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+  mock.userId = 'other';
+  mock.generation++;
+  mock.savedGenres = [35];
+  instance.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <ForYou />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  finish({ genreIds: [] });
+  await waitFor(() =>
+    expect(
+      screen.queryByText('Genre preferences cleared.'),
+    ).not.toBeInTheDocument(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Genre preferences' }));
+  expect(
+    within(screen.getByRole('dialog')).getByText('1 of 3 selected'),
+  ).toBeInTheDocument();
+  expect(mock.savedGenres).toEqual([35]);
 });

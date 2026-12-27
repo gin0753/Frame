@@ -125,11 +125,11 @@ test('Discover covers all selected genres, deduplicates overlap and takes only p
   const preferences = history({
     profile: {
       genres: [
-        genre(878, 1, 0.1, 0.64),
-        genre(18, 1, 0, 0.6),
-        genre(28, 1, -0.1, 0.56),
-        genre(35, 0, 0.9, 0.36),
-        genre(14, 0, 0.5, 0.2),
+        genre(878, 1, 0.1, 1),
+        genre(18, 1, 0, 1),
+        genre(28, 1, -0.1, 0.96),
+        genre(35, 0, 0.9, 0),
+        genre(14, 0, 0.5, 0),
         genre(99, 0, -0.2, -0.08),
       ],
     },
@@ -138,7 +138,7 @@ test('Discover covers all selected genres, deduplicates overlap and takes only p
     candidateSources(preferences, [])
       .filter((s) => s.kind === 'discover')
       .map((s) => s.genreId),
-    [878, 18, 28, 35],
+    [18, 878, 28, 35],
   );
   assert.deepEqual(
     candidateSources(

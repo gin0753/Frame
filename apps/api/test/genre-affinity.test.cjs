@@ -143,8 +143,8 @@ test('explicit-only, combined, behavioral-only, negative-only and empty profiles
   assert.deepEqual(
     combined.genres.map((g) => [g.genreId, g.hybrid]),
     [
-      [18, 0.4],
-      [878, 0.6],
+      [18, 0],
+      [878, 1],
     ],
   );
   const behavior = calculateGenreAffinity(
@@ -172,11 +172,56 @@ test('explicit-only, combined, behavioral-only, negative-only and empty profiles
     movies([1, [18]]),
     valid,
   );
-  close(combinedNegative.genres[0].hybrid, 0.5);
+  close(combinedNegative.genres[0].hybrid, 0.9);
   assert.equal(combinedNegative.mode, 'personalized');
   const empty = calculateGenreAffinity([], [], new Map(), valid);
   assert.equal(empty.mode, 'generic');
   assert.deepEqual(empty.genres, []);
+});
+
+test('C2 gives selected genres equal positive importance, preserves the existing negative contribution and retains raw behavior', () => {
+  const signals = effectiveSignals(
+    [rating(1, 10), rating(2, 1), rating(3, 1)],
+    [],
+  );
+  const result = calculateGenreAffinity(
+    [878, 18, 28],
+    signals,
+    movies([1, [28]], [2, [18]], [3, [99]]),
+    null,
+  );
+  const byId = new Map(result.genres.map((genre) => [genre.genreId, genre]));
+  assert.equal(byId.get(28).positive, 1);
+  assert.equal(byId.get(878).positive, 0);
+  assert.equal(byId.get(28).hybrid, 1);
+  assert.equal(
+    byId.get(878).hybrid,
+    1,
+    'positive history does not prioritize a selected genre',
+  );
+  for (const id of [18, 99])
+    close(
+      byId.get(id).hybrid,
+      byId.get(id).explicit - 0.4 * byId.get(id).negative,
+    );
+  assert.ok(
+    byId.get(99).hybrid < 0,
+    'unselected negative genre remains negative',
+  );
+  assert.equal(
+    byId.get(28).behavior,
+    1,
+    'raw behavioral affinity is retained for source discovery',
+  );
+  assert.deepEqual(
+    calculateGenreAffinity(
+      [28, 18, 878],
+      [...signals].reverse(),
+      movies([3, [99]], [1, [28]], [2, [18]]),
+      null,
+    ),
+    result,
+  );
 });
 
 test('missing/empty metadata and neutral ratings contribute nothing and do not dilute explicit preferences', () => {

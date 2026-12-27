@@ -132,6 +132,364 @@ const explorationInput = (extras, changes = {}) =>
     ...changes,
   });
 
+const explicitPool = (selected = [12, 28, 80]) =>
+  input(
+    [
+      ...Array.from({ length: 40 }, (_, i) =>
+        candidate(
+          i + 1,
+          [{ kind: 'discover', genreId: 28, position: (i % 20) + 1 }],
+          { genreIds: [28], voteAverage: 8, voteCount: 500 },
+        ),
+      ),
+      ...Array.from({ length: 12 }, (_, i) =>
+        candidate(
+          101 + i,
+          [{ kind: 'discover', genreId: 12, position: i + 1 }],
+          { genreIds: [12], voteAverage: 8, voteCount: 500 },
+        ),
+      ),
+      ...Array.from({ length: 12 }, (_, i) =>
+        candidate(
+          201 + i,
+          [{ kind: 'discover', genreId: 80, position: i + 1 }],
+          { genreIds: [80], voteAverage: 8, voteCount: 500 },
+        ),
+      ),
+    ],
+    { profile: profile(selected, [[2000, 10, [28]]]) },
+  );
+const coverage = (items, genreId) =>
+  items.filter((item) => item.movie.genreIds.includes(genreId)).length;
+
+test('concentration measures actual output when equal C2 affinities would target a different genre', () => {
+  const fixture = explicitPool();
+  fixture.items = [
+    ...Array.from({ length: 30 }, (_, i) =>
+      candidate(i + 1, [], {
+        genreIds: i < 2 ? [28, 80] : i === 7 ? [12] : [28],
+        voteAverage: i < 8 ? 9 : 8,
+        voteCount: 1000,
+      }),
+    ),
+    ...Array.from({ length: 8 }, (_, i) =>
+      candidate(101 + i, [], {
+        genreIds: [12],
+        voteAverage: 7.5,
+        voteCount: 1000,
+      }),
+    ),
+    ...Array.from({ length: 8 }, (_, i) =>
+      candidate(201 + i, [], {
+        genreIds: [80],
+        voteAverage: 7.3,
+        voteCount: 1000,
+      }),
+    ),
+  ];
+  assert.equal(fixture.profile.genres.find((g) => g.genreId === 12).hybrid, 1);
+  const result = rankRecommendations(fixture, 12);
+  assert.deepEqual(
+    [28, 12, 80].map((id) => coverage(result.items, id)),
+    [7, 5, 2],
+  );
+  for (const id of [1, 2, 3, 4, 5, 6, 7, 8])
+    assert.ok(ids(result).includes(id), 'protected eight remain selected');
+});
+
+test('overlapping metadata cannot shift excess concentration to another genre and repeated tags count once', () => {
+  const fixture = explicitPool();
+  fixture.items = [
+    ...Array.from({ length: 20 }, (_, i) =>
+      candidate(i + 1, [], {
+        genreIds: i < 4 ? [28, 12, 12] : [28],
+        voteAverage: 8,
+        voteCount: 500,
+      }),
+    ),
+    ...Array.from({ length: 5 }, (_, i) =>
+      candidate(101 + i, [], {
+        genreIds: [12, 80],
+        voteAverage: 8,
+        voteCount: 500,
+      }),
+    ),
+    candidate(201, [], { genreIds: [80], voteAverage: 8, voteCount: 500 }),
+  ];
+  const result = rankRecommendations(fixture, 12);
+  assert.deepEqual(
+    [28, 12, 80].map((id) => coverage(result.items, id)),
+    [8, 7, 4],
+  );
+  assert.ok(ids(result).includes(201));
+  assert.ok(
+    !ids(result).includes(104),
+    'prefer a lower-scoring safe alternative over moving excess to Adventure',
+  );
+  assert.deepEqual(
+    rankRecommendations(
+      {
+        ...fixture,
+        items: fixture.items.map((item) => ({
+          ...item,
+          movie: { ...item.movie, genreIds: [...new Set(item.movie.genreIds)] },
+        })),
+      },
+      12,
+    ),
+    {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        movie: { ...item.movie, genreIds: [...new Set(item.movie.genreIds)] },
+      })),
+    },
+  );
+});
+
+test('8+2+2 source opportunities use the actual provisional dominant genre, not equal-affinity ID ties', () => {
+  const fixture = explicitPool([12, 28]);
+  fixture.seeds = [seed(1000)];
+  fixture.items = fixture.items.filter((item) => item.movie.id < 100);
+  fixture.items.push(
+    related(301, { genreIds: [28] }),
+    related(302, { genreIds: [80] }),
+    {
+      ...related(303, { genreIds: [80] }),
+      sources: [{ kind: 'similar', seedMovieId: 1000, position: 20 }],
+    },
+    broad(401, { genreIds: [12] }),
+    broad(402, { genreIds: [12] }),
+  );
+  const result = rankRecommendations(fixture, 12);
+  assert.ok([301, 302, 303, 401, 402].every((id) => ids(result).includes(id)));
+  assert.equal(coverage(result.items, 28), 8);
+  for (const id of [302, 303])
+    assert.equal(
+      result.items.find((item) => item.movie.id === id).reason.code,
+      'HIGH_RATING_SEED',
+    );
+});
+
+test('explicit diversity counters strong behavioral concentration using Discover-only alternatives in each full batch', () => {
+  const fixture = explicitPool();
+  assert.equal(fixture.profile.genres.find((g) => g.genreId === 28).hybrid, 1);
+  assert.equal(fixture.profile.genres.find((g) => g.genreId === 80).hybrid, 1);
+  const result = rankRecommendations(fixture, 24);
+  assert.deepEqual(
+    ids(result),
+    [
+      1, 2, 3, 4, 5, 6, 7, 8, 101, 102, 201, 202, 9, 10, 11, 12, 13, 14, 15, 16,
+      103, 104, 203, 204,
+    ],
+  );
+  for (const batch of [result.items.slice(0, 12), result.items.slice(12)]) {
+    assert.deepEqual(
+      [28, 12, 80].map((id) => coverage(batch, id)),
+      [8, 2, 2],
+    );
+    assert.ok(
+      batch.every(
+        (item) =>
+          item.reason.code === 'EXPLICIT_GENRE' &&
+          item.movie.genreIds.includes(item.reason.genreId),
+      ),
+    );
+  }
+});
+
+test('zero explicit preferences preserve behavioral/generic ordering; a sole explicit interest is not diluted with unrelated Discover films', () => {
+  for (const selected of [[], [28]]) {
+    const fixture = explicitPool(selected);
+    assert.deepEqual(
+      ids(rankRecommendations(fixture, 24)),
+      Array.from({ length: 24 }, (_, i) => i + 1),
+    );
+  }
+  const generic = { ...explicitPool(), profile: empty };
+  assert.deepEqual(
+    ids(rankRecommendations(generic, 24)),
+    Array.from({ length: 24 }, (_, i) => i + 1),
+  );
+});
+
+test('two explicit interests use the best alternatives and reduce dominant concentration as far as the protected eight allow', () => {
+  const fixture = explicitPool([28, 80]);
+  const result = rankRecommendations(fixture, 24);
+  for (const batch of [result.items.slice(0, 12), result.items.slice(12)]) {
+    assert.deepEqual(
+      [28, 80].map((id) => coverage(batch, id)),
+      [8, 4],
+    );
+  }
+  assert.deepEqual(ids(result).slice(8, 12), [201, 202, 203, 204]);
+});
+
+test('the soft seven-of-twelve target is reached when the protected eight leave room', () => {
+  const fixture = explicitPool();
+  fixture.profile = profile(
+    [12, 28, 80],
+    [
+      [2000, 10, [28, 12]],
+      [2001, 10, [28, 12, 80]],
+      [2002, 6, [28]],
+    ],
+  );
+  for (const item of fixture.items)
+    item.movie.voteAverage =
+      item.movie.id <= 7 || item.movie.id === 101
+        ? 10
+        : item.movie.genreIds.includes(28)
+          ? 8
+          : 7;
+  const result = rankRecommendations(fixture, 12);
+  assert.equal(coverage(result.items, 28), 7);
+  assert.ok(coverage(result.items, 12) >= 2 && coverage(result.items, 80) >= 2);
+  for (const id of [1, 2, 3, 4, 5, 6, 7, 101])
+    assert.ok(ids(result).includes(id));
+});
+
+test('full multi-genre metadata counts overlap once per interest without requiring separate films or relying on reason labels', () => {
+  const fixture = explicitPool();
+  fixture.items = fixture.items.filter((item) => item.movie.id < 100);
+  fixture.items.push(
+    ...[101, 102].map((id) =>
+      candidate(id, [], {
+        genreIds: [12, 80, 80],
+        voteAverage: 8,
+        voteCount: 500,
+      }),
+    ),
+  );
+  const result = rankRecommendations(fixture, 12);
+  assert.deepEqual(
+    [28, 12, 80].map((id) => coverage(result.items, id)),
+    [10, 2, 2],
+  );
+  assert.equal(
+    result.items.filter(
+      (item) =>
+        item.reason.code === 'EXPLICIT_GENRE' && item.reason.genreId === 80,
+    ).length,
+    0,
+  );
+  assert.equal(new Set(ids(result)).size, 12);
+});
+
+test('scarcity, poor quality, missing metadata and negative-affinity conflicts remain soft fallbacks, not promotion mandates', () => {
+  const fixture = explicitPool();
+  fixture.profile = profile(
+    [12, 28, 80],
+    [
+      [2000, 10, [28]],
+      [2001, 1, [53]],
+    ],
+  );
+  fixture.items = fixture.items.filter((item) => item.movie.id < 100);
+  fixture.items.push(
+    candidate(101, [], { genreIds: [12], voteAverage: 5, voteCount: 1000 }),
+    candidate(102, [], { genreIds: [12, 53], voteAverage: 8, voteCount: 500 }),
+    candidate(103),
+    candidate(201, [], { genreIds: [80], voteAverage: 8, voteCount: 500 }),
+  );
+  assert.ok(
+    rankingComponents(
+      fixture.items.find((item) => item.movie.id === 102),
+      fixture.profile,
+      [],
+    ).matchingGenres.some((g) => g.hybrid < 0),
+  );
+  const result = rankRecommendations(fixture, 12);
+  assert.deepEqual(
+    [28, 12, 80].map((id) => coverage(result.items, id)),
+    [11, 0, 1],
+  );
+  assert.ok(!ids(result).some((id) => [101, 102, 103].includes(id)));
+  assert.equal(result.items.length, 12);
+});
+
+test('explicit coverage retains achieved related/broad opportunities, with overlapping evidence covering both', () => {
+  const fixture = explicitPool();
+  fixture.seeds = [seed(1000)];
+  fixture.items.push(
+    ...[301, 302].map((id) => related(id, { genreIds: [80] })),
+    ...[401, 402].map((id) => broad(id, { genreIds: [12] })),
+  );
+  const result = rankRecommendations(fixture, 12);
+  assert.ok([301, 302, 401, 402].every((id) => ids(result).includes(id)));
+  assert.deepEqual(
+    [28, 12, 80].map((id) => coverage(result.items, id)),
+    [7, 3, 2],
+  );
+  fixture.items = fixture.items.filter((item) => item.movie.id < 100);
+  fixture.items.push(
+    ...[301, 302].map((id) => ({
+      ...related(id, { genreIds: [12, 80] }),
+      sources: [...related(id).sources, { kind: 'popular', position: 1 }],
+    })),
+  );
+  const overlap = rankRecommendations(fixture, 12);
+  assert.deepEqual(
+    [28, 12, 80].map((id) => coverage(overlap.items, id)),
+    [10, 2, 2],
+  );
+});
+
+test('explicit targets yield when all flexible slots are required for existing 8+2+2 opportunities', () => {
+  const fixture = explicitPool();
+  fixture.seeds = [seed(1000)];
+  fixture.items.push(
+    ...[301, 302].map((id) => related(id, { genreIds: [35] })),
+    ...[401, 402].map((id) => broad(id, { genreIds: [35] })),
+  );
+  const result = rankRecommendations(fixture, 12);
+  assert.ok([301, 302, 401, 402].every((id) => ids(result).includes(id)));
+  assert.deepEqual(
+    [28, 12, 80].map((id) => coverage(result.items, id)),
+    [8, 0, 0],
+  );
+});
+
+test('explicit diversity is deterministic, preserves input and prefix pagination, and applies New Selection exclusions before both batches', () => {
+  const fixture = { ...explicitPool(), sourcePage: 2, hasNextSourcePage: true };
+  const before = structuredClone(fixture);
+  const first = rankRecommendations(fixture, 24);
+  assert.deepEqual(
+    rankRecommendations(fixture, 12).items,
+    first.items.slice(0, 12),
+  );
+  const exclude = new Set(ids(first));
+  const next = rankRecommendations(fixture, 24, exclude);
+  assert.equal(next.items.length, 24);
+  assert.ok(ids(next).every((id) => !exclude.has(id)));
+  for (const batch of [next.items.slice(0, 12), next.items.slice(12)])
+    assert.deepEqual(
+      [28, 12, 80].map((id) => coverage(batch, id)),
+      [8, 2, 2],
+    );
+  assert.deepEqual(
+    rankRecommendations(
+      {
+        ...fixture,
+        items: [...fixture.items].reverse(),
+        profile: {
+          ...fixture.profile,
+          genres: [...fixture.profile.genres].reverse(),
+        },
+      },
+      24,
+      exclude,
+    ),
+    next,
+  );
+  assert.deepEqual(fixture, before);
+  assert.equal(next.nextSourcePage, 2);
+  assert.deepEqual(
+    rankRecommendations(fixture, 11).items.map((i) => i.movie.id),
+    Array.from({ length: 11 }, (_, i) => i + 1),
+  );
+});
+
 test('8+2+2 protects eight per batch, promotes two related and two broad, and keeps displaced films available', () => {
   const fixture = explorationInput([
     ...[101, 102, 103, 104].map((id) => related(id)),
@@ -208,7 +566,7 @@ test('overlapping source evidence satisfies both opportunities without duplicate
   assert.equal(result.items[10].reason.code, 'HIGH_RATING_SEED');
 });
 
-test('qualifying protected films already cover opportunities and tied dominant genres use numeric ID', () => {
+test('qualifying protected films already cover opportunities under actual provisional genre counts', () => {
   const anchors = [
     related(101),
     related(102),
@@ -216,7 +574,8 @@ test('qualifying protected films already cover opportunities and tied dominant g
     broad(202, { genreIds: [28] }),
   ];
   const fixture = explorationInput(anchors, { profile: profile([28, 18]) });
-  // Genre 18 wins the affinity tie; genre 28 films qualify and already lead on score.
+  // The provisional twelve contain eight genre-18 films; genre-28 anchors
+  // already lead on score and cover both source opportunities.
   const result = rankRecommendations(fixture);
   assert.deepEqual(ids(result), [101, 102, 201, 202, 1, 2, 3, 4, 5, 6, 7, 8]);
   assert.ok(
@@ -507,7 +866,7 @@ test('negative-only profiles demote disliked genres and never fabricate positive
   assert.ok(result.items.every((item) => item.reason.code === 'GENERIC'));
 });
 
-test('explicit genre reasons take priority, use real movie matches and resolve affinity ties by numeric genre ID', () => {
+test('explicit genre reasons use real matches, equal C2 positive affinities and numeric genre-ID ties', () => {
   const film = candidate(
     1,
     [
@@ -522,7 +881,7 @@ test('explicit genre reasons take priority, use real movie matches and resolve a
   });
   assert.deepEqual(
     reason(film, profile([18, 878], [[200, 10, [878]]]), [seed(100)]),
-    { code: 'EXPLICIT_GENRE', genreId: 878 },
+    { code: 'EXPLICIT_GENRE', genreId: 18 },
   );
   assert.deepEqual(
     reason(

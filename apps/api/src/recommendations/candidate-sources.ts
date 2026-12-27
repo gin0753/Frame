@@ -70,7 +70,8 @@ export function candidateSources(
     .sort((a, b) => b.hybrid - a.hybrid || a.genreId - b.genreId);
   const behavioral = signals.profile.genres
     .filter((g) => g.behavior > 0)
-    .sort((a, b) => b.hybrid - a.hybrid || a.genreId - b.genreId);
+    // C2 removes positive behavior from hybrid affinity, not source discovery.
+    .sort((a, b) => b.behavior - a.behavior || a.genreId - b.genreId);
   const genres = [
     ...new Set([...explicit, ...behavioral].map((g) => g.genreId)),
   ].slice(0, 4);

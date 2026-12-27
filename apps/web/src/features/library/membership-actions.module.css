@@ -165,7 +165,8 @@
 .detail {
   margin-top: 1.4rem;
 }
-.detail .buttons button {
+.detail .buttons button,
+.watchlist .buttons button {
   padding: 0.65rem 1rem;
   font-size: 0.85rem;
 }
