@@ -256,18 +256,8 @@
   min-height: 2.6em;
 }
 .actions > button {
-  border: 1px solid #ffffff40;
-  background: #1c1e22b3;
-  color: #eee6df;
   padding-inline: 1rem;
   font-size: 0.875rem;
-}
-.actions > button:not(:disabled):hover {
-  background: #ffffff18;
-}
-.actions > button:focus-visible {
-  outline: 2px solid #e8b78f;
-  outline-offset: 2px;
 }
 @media (min-width: 768px) {
   .actions {
@@ -293,8 +283,8 @@
 .genreWarning button:disabled {
   opacity: 0.6;
 }
-.actions button:disabled {
-  opacity: 0.4;
+.genreWarning button:hover:not(:disabled) {
+  color: var(--text-primary);
 }
 @media (max-width: 767px) {
   .main {

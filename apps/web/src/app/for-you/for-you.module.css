@@ -242,6 +242,10 @@
   font-size: 12px;
   min-height: 44px;
 }
+.editTaste:hover:not(:disabled),
+.dictionaryRetry:hover:not(:disabled) {
+  color: var(--text-primary);
+}
 .tasteNote {
   flex-basis: 100%;
   color: #cfc4bc;
@@ -351,19 +355,23 @@
   text-decoration: none;
 }
 .primary {
-  background: #e6b18b;
-  border-color: #e6b18b;
+  background: var(--accent-champagne);
+  border-color: var(--accent-champagne);
   color: #1d1815;
   font-weight: 650;
 }
 .save[aria-pressed='true'] {
-  color: #f4c6a3;
-  border-color: #d7a482;
+  color: var(--accent-champagne);
+  border-color: var(--accent-champagne);
 }
-.primary:hover,
-.preferences:hover,
-.save:hover {
-  filter: brightness(1.12);
+.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-champagne), white 8%);
+}
+.primary:active {
+  filter: brightness(0.95);
+}
+.save:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 
 .directionD2 .curatedHeader {
@@ -543,7 +551,7 @@
 .lensOption {
   cursor: pointer;
 }
-.lensOption:hover {
+.lensOption:hover:not(:disabled) {
   background: #ffffff07;
 }
 .lensOptionText > span {
@@ -609,14 +617,15 @@
   line-height: 1.6;
 }
 .preferencePanel {
+  color: var(--text-primary);
   position: absolute;
   top: calc(100% + 12px);
   right: 0;
   z-index: 45;
   width: min(470px, 100%);
-  background: #19191b;
-  border: 1px solid #ffffff22;
-  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
   padding: 26px;
   box-shadow: 0 18px 65px #0009;
 }
@@ -626,7 +635,7 @@
   margin-bottom: 14px;
 }
 .preferencePanel p {
-  color: #bfb4ab;
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.6;
   margin-bottom: 14px;
@@ -642,6 +651,9 @@
   height: 44px;
   display: grid;
   place-items: center;
+}
+.preferenceClose:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 .attribution {
   color: #9e9690;
@@ -752,24 +764,27 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  border: 1px solid #58504a;
+  border: 1px solid var(--stroke);
   border-radius: 3px;
   padding: 9px 12px;
-  background: #222123;
-  color: #e4dad1;
+  background: #ffffff05;
+  color: var(--text-primary);
   font-size: 12px;
 }
 .genreChoices button[aria-pressed='true'] {
-  color: #f1c8a9;
-  background: #3a2c23;
-  border-color: #ca9772;
+  color: var(--accent-champagne);
+  background: transparent;
+  border-color: var(--accent-champagne);
+}
+.genreChoices button:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 .genreChoices button:disabled:not([aria-pressed='true']) {
   opacity: 0.45;
 }
 .genreChoices button:focus-visible,
 .dictionaryRetry:focus-visible {
-  outline: 2px solid #e8b78f;
+  outline: 2px solid var(--accent-champagne);
   outline-offset: 3px;
 }
 .clearGenres {
@@ -781,11 +796,11 @@
   font-size: 12px;
 }
 .preferencePanel .genreStatus[role='alert'] {
-  color: #efad9f;
+  color: var(--text-primary);
 }
 .genreCounter {
   margin-right: auto;
-  color: #b8a89c;
+  color: var(--text-secondary);
   font-size: 11px;
 }
 .preferencePanel .preferenceActions {
@@ -794,11 +809,11 @@
   bottom: -26px;
   margin: 0 -26px -26px;
   padding: 14px 26px 20px;
-  background: #19191b;
+  background: var(--surface);
   border-top: 1px solid var(--stroke);
 }
 .dictionaryRetry {
-  color: #e8b48d;
+  color: var(--accent-champagne);
   text-decoration: underline;
 }
 .featureActions {

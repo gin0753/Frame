@@ -44,10 +44,15 @@
 .item {
   cursor: pointer;
 }
-.item[data-highlighted] {
+.item[data-highlighted]:not([data-disabled]) {
   background: var(--surface);
-  outline: 2px solid var(--accent);
+}
+.item:focus-visible:not([data-disabled]) {
+  outline: 2px solid var(--accent-champagne);
   outline-offset: -2px;
+}
+.item:active:not([data-disabled]) {
+  filter: brightness(0.95);
 }
 .item[data-disabled],
 .mobileAction:disabled {

@@ -33,9 +33,9 @@
     background-color 180ms ease;
 }
 .buttons button[aria-pressed='true'] {
-  color: #efc29a;
-  border-color: #d7a579b0;
-  background: #352b24f2;
+  color: var(--accent-champagne);
+  border-color: var(--accent-champagne);
+  background: color-mix(in srgb, var(--accent-champagne) 12%, var(--surface));
 }
 .buttons
   button[aria-pressed='true'][data-collection='watchlist']
@@ -81,19 +81,21 @@
 .overlayButtons button svg {
   position: relative;
 }
-.overlayButtons button:hover::before,
-.overlayButtons button[data-state='open']::before {
-  border-color: #e0af86;
-  background: #302925e6;
+.overlayButtons button:hover:not(:disabled)::before,
+.overlayButtons button[data-state='open']:not(:disabled)::before {
+  background: #282829e6;
 }
 .overlayButtons button[aria-pressed='true'] {
-  color: #efc29a;
+  color: var(--accent-champagne);
   border: 0;
   background: transparent;
 }
+.overlayButtons button[data-state='open'] {
+  color: var(--accent-champagne);
+}
 .overlayButtons button[aria-pressed='true']::before {
-  border-color: #d2b89f99;
-  background: #302a28d9;
+  border-color: var(--accent-champagne);
+  background: color-mix(in srgb, var(--accent-champagne) 12%, var(--surface));
 }
 .overlayButtons button:disabled {
   opacity: 0.55;
@@ -105,13 +107,17 @@
 }
 .buttons button:disabled {
   cursor: wait;
+  opacity: 0.55;
 }
 [data-membership='loading'] > .buttons,
 [data-membership='unknown'] > .buttons {
   opacity: 0.6;
 }
-.buttons button:hover {
-  border-color: #e0af86;
+.buttons button:hover:not(:disabled) {
+  background: #ffffff0c;
+}
+.overlayButtons button:hover:not(:disabled) {
+  background: transparent;
 }
 .buttons button:focus-visible,
 .guidance a:focus-visible,
@@ -206,6 +212,10 @@
   min-height: 44px;
   padding: 0.4rem 0.8rem;
   color: #edc49f;
+}
+.guidance a:hover,
+.guidance button:hover:not(:disabled) {
+  color: var(--text-primary);
 }
 @media (hover: hover) and (pointer: fine) {
   .compact .buttons button {

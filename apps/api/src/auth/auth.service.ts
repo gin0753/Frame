@@ -470,6 +470,9 @@ export class AuthService {
             create: { identityHash, deletedAt, expiresAt },
             update: { deletedAt, expiresAt },
           });
+        // No community replies exist in the foundation stage. Before replies
+        // are introduced, replace this with the approved placeholder lifecycle.
+        await tx.communityReview.deleteMany({ where: { userId } });
         await tx.user.delete({ where: { id: userId } });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },

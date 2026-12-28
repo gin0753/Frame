@@ -515,8 +515,8 @@
   font-size: 0.8rem;
   font-weight: 500;
 }
-.cta:active {
-  transform: scale(0.97);
+.cta:active:not(:disabled) {
+  filter: brightness(0.95);
 }
 .outline {
   position: absolute;
@@ -525,8 +525,8 @@
   border-radius: 6px;
   pointer-events: none;
 }
-.cta:hover .outline {
-  border-color: var(--accent);
+.cta:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 @media (min-width: 1024px) {
   .stage {

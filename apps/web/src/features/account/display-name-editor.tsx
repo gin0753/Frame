@@ -4,12 +4,19 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Check, Pencil } from 'lucide-react';
 import { displayNameSchema } from '@frame/contracts';
 import { Button } from '@/components/ui/button';
+import { Avatar } from '@/components/identity/avatar';
 import { useAuth } from '@/features/auth/provider';
 import { accountError } from './feedback';
 import styles from './account.module.css';
 import forms from './forms.module.css';
 
-export function DisplayNameEditor({ name }: { name: string }) {
+export function DisplayNameEditor({
+  name,
+  avatarUrl = null,
+}: {
+  name: string;
+  avatarUrl?: string | null;
+}) {
   const { updateProfile } = useAuth();
   const [editing, setEditing] = useState(false),
     [draft, setDraft] = useState(name),
@@ -119,12 +126,16 @@ export function DisplayNameEditor({ name }: { name: string }) {
     }
   }
   return (
-    <section className={styles.nameSection} aria-label="Display name">
+    <section className={styles.nameSection} aria-label="Private identity">
+      <h2>Private identity</h2>
+      <p className={styles.communityGuidance}>
+        Only visible to you. Independent of your public community name.
+      </p>
       <div className={styles.nameField} data-editing={editing}>
         {editing ? (
           <form onSubmit={save} noValidate aria-busy={busy}>
             <div className={forms.field}>
-              <label htmlFor="display-name">Display name</label>
+              <label htmlFor="display-name">Private display name</label>
               <input
                 ref={input}
                 id="display-name"
@@ -146,7 +157,7 @@ export function DisplayNameEditor({ name }: { name: string }) {
               />
             </div>
             <div className={forms.fieldFoot}>
-              <p id="name-help">How you’re known on FRAME.</p>
+              <p id="name-help">Your private account name.</p>
               <span>{Array.from(draft.trim()).length} / 100</span>
             </div>
             <div className={forms.formActions}>
@@ -155,7 +166,7 @@ export function DisplayNameEditor({ name }: { name: string }) {
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="tertiary"
                 disabled={busy}
                 onClick={cancel}
               >
@@ -165,8 +176,11 @@ export function DisplayNameEditor({ name }: { name: string }) {
           </form>
         ) : (
           <div className={styles.confirmedName}>
-            <span className={styles.label}>Display name</span>
-            <p>{name}</p>
+            <span className={styles.label}>Private display name</span>
+            <div className={styles.namePreview}>
+              <Avatar name={name} avatarUrl={avatarUrl} small />
+              <p>{name}</p>
+            </div>
             <button
               ref={edit}
               className={styles.textAction}
@@ -220,9 +234,11 @@ export function DisplayNameEditor({ name }: { name: string }) {
               Your display-name draft will be discarded.
             </Dialog.Description>
             <div className={forms.formActions}>
-              <Button onClick={() => setDestination(null)}>Keep editing</Button>
+              <Button variant="secondary" onClick={() => setDestination(null)}>
+                Keep editing
+              </Button>
               <Button
-                variant="ghost"
+                className={forms.deleteConfirm}
                 onClick={() => {
                   const next = destination;
                   setDestination(null);

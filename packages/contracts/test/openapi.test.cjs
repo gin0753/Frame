@@ -41,6 +41,9 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
     '/api/v1/auth/google',
     '/api/v1/auth/google/callback',
     '/api/v1/auth/google/availability',
+    '/api/v1/me/community-identity',
+    '/api/v1/movies/{tmdbMovieId}/community/reviews',
+    '/api/v1/community/reviews/{reviewId}',
   ]);
   for (const [route, statuses, schema] of [
     ['/api/v1/health', ['200', '500'], 'HealthResponse'],

@@ -60,6 +60,52 @@ export const displayNameSchema = z
   .describe(
     'Outer whitespace is trimmed before validation. Existing Zod string bounds count Unicode code points, not UTF-16 code units; OpenAPI does not model trimming.',
   );
+export const communityIdentitySchema = z.strictObject({
+  communityDisplayName: displayNameSchema.nullable(),
+});
+export const communityIdentityInputSchema = z.strictObject({
+  communityDisplayName: displayNameSchema,
+});
+export const communityReviewInputSchema = z.strictObject({
+  rating: z.number().int().min(1).max(10),
+  body: z.string().trim().min(1).max(5000),
+  spoiler: z.boolean(),
+});
+export const communityReviewParamsSchema = z.strictObject({
+  reviewId: z.uuid(),
+});
+export const communityListQuerySchema = z.strictObject({
+  sort: z.enum(['top', 'latest']).default('top'),
+  offset: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,5})$/)
+    .default('0'),
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]|10)$/)
+    .default('10'),
+});
+export const communityReviewSchema = z.strictObject({
+  id: z.uuid(),
+  rating: z.number().int().min(1).max(10),
+  body: z.string(),
+  spoiler: z.boolean(),
+  authorName: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  likeCount: z.number().int().nonnegative(),
+  isOwn: z.boolean(),
+});
+export const communityListSchema = z.strictObject({
+  items: z.array(communityReviewSchema),
+  viewerReview: communityReviewSchema.nullable(),
+  average: z.number().nullable(),
+  reviewCount: z.number().int().nonnegative(),
+  threadCount: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityDeleteSchema = z.strictObject({ deleted: z.boolean() });
 // Count UTF-8 bytes without a Node or browser-specific dependency.
 const utf8Length = (value: string) => {
   let bytes = 0;

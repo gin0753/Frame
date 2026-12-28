@@ -22,6 +22,15 @@ const {
   googleOAuthSourceSchema,
   libraryIdentityHeadersSchema,
   emptyQuerySchema,
+  communityIdentitySchema,
+  communityIdentityInputSchema,
+  communityReviewInputSchema,
+  communityReviewParamsSchema,
+  communityListQuerySchema,
+  communityListSchema,
+  communityReviewSchema,
+  communityDeleteSchema,
+  movieParamsSchema,
 } = require('@frame/contracts');
 
 function generateOpenApi() {
@@ -635,6 +644,94 @@ function generateOpenApi() {
       },
     },
   });
+  for (const entry of [
+    {
+      method: 'get',
+      path: '/api/v1/me/community-identity',
+      operationId: 'getCommunityIdentity',
+      response: communityIdentitySchema,
+    },
+    {
+      method: 'put',
+      path: '/api/v1/me/community-identity',
+      operationId: 'setCommunityIdentity',
+      request: communityIdentityInputSchema,
+      response: communityIdentitySchema,
+    },
+    {
+      method: 'get',
+      path: '/api/v1/movies/{tmdbMovieId}/community/reviews',
+      operationId: 'listCommunityReviews',
+      params: movieParamsSchema,
+      query: communityListQuerySchema,
+      response: communityListSchema,
+      anonymous: true,
+    },
+    {
+      method: 'post',
+      path: '/api/v1/movies/{tmdbMovieId}/community/reviews',
+      operationId: 'createCommunityReview',
+      params: movieParamsSchema,
+      request: communityReviewInputSchema,
+      response: communityReviewSchema,
+      status: 201,
+    },
+    {
+      method: 'patch',
+      path: '/api/v1/community/reviews/{reviewId}',
+      operationId: 'editCommunityReview',
+      params: communityReviewParamsSchema,
+      request: communityReviewInputSchema,
+      response: communityReviewSchema,
+    },
+    {
+      method: 'delete',
+      path: '/api/v1/community/reviews/{reviewId}',
+      operationId: 'deleteCommunityReview',
+      params: communityReviewParamsSchema,
+      request: z.strictObject({}),
+      response: communityDeleteSchema,
+    },
+  ]) {
+    registry.registerPath({
+      method: entry.method,
+      path: entry.path,
+      operationId: entry.operationId,
+      description:
+        'Community foundation is unavailable in production. Viewer-specific reads require a matching X-Frame-Expected-User-Id and session; reads without that header are anonymous even when a cookie exists. Mutations require the expected account header, exact Origin, JSON and X-Frame-Client. Top and Latest coincide until likes are implemented.',
+      security: entry.anonymous
+        ? [{}, { SessionCookie: [] }]
+        : [{ SessionCookie: [] }],
+      request: {
+        headers: entry.anonymous
+          ? libraryIdentityHeadersSchema.partial()
+          : libraryIdentityHeadersSchema,
+        ...(entry.params ? { params: entry.params } : {}),
+        ...(entry.query ? { query: entry.query } : {}),
+        ...(entry.request
+          ? {
+              body: {
+                required: true,
+                content: { 'application/json': { schema: entry.request } },
+              },
+            }
+          : {}),
+      },
+      responses: {
+        [entry.status || 200]: {
+          description: 'Community response.',
+          headers: privateHeaders,
+          content: { 'application/json': { schema: entry.response } },
+        },
+        ...Object.fromEntries(
+          [400, 401, 403, 404, 409, 429, 500, 502, 503].map((status) => [
+            status,
+            errorResponse('Request rejected or unavailable.'),
+          ]),
+        ),
+      },
+    });
+  }
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
     info: { title: 'FRAME API', version: '1.0.0' },

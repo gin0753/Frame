@@ -145,7 +145,7 @@ function Preferences({
             </div>
             {preferences.isError && (
               <Button
-                variant="ghost"
+                variant="tertiary"
                 className="rounded-md px-2 text-xs"
                 onClick={() => void preferences.refetch()}
                 disabled={preferences.isFetching}
@@ -223,7 +223,7 @@ function Preferences({
             ))}
           </fieldset>
           <Button
-            variant="ghost"
+            variant="tertiary"
             className={`${s.clearGenres} rounded-md px-2 text-xs`}
             disabled={pending || !draft.length}
             onClick={() => setDraft([])}

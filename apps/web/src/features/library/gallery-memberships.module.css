@@ -24,3 +24,6 @@
 .notice button:disabled {
   opacity: 0.6;
 }
+.notice button:hover:not(:disabled) {
+  color: var(--text-primary);
+}

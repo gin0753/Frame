@@ -114,8 +114,11 @@
   text-decoration: none;
   transition: background 0.18s;
 }
-.action:hover {
-  background: #45403c;
+.action:hover:not(:disabled) {
+  background: #ffffff0c;
+}
+.action:active:not(:disabled) {
+  filter: brightness(0.95);
 }
 .content {
   width: min(100% - 2 * var(--gutter), 76rem);

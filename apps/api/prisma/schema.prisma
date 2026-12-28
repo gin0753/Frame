@@ -17,6 +17,7 @@ model User {
   emailActionTokens         EmailActionToken[]
   passwordHash              String?
   displayName               String
+  communityDisplayName      String?
   preferredGenreIds         Int[]              @default([])
   createdAt                 DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt                 DateTime           @updatedAt @db.Timestamptz(3)
@@ -26,6 +27,29 @@ model User {
   reviews                   Review[]
   sessions                  Session[]
   identities                OAuthIdentity[]
+  communityReviews          CommunityReview[]
+}
+
+enum CommunityContentState {
+  PUBLISHED
+  HIDDEN
+  DELETED
+}
+
+model CommunityReview {
+  id          String                @id @default(uuid()) @db.Uuid
+  userId      String?               @db.Uuid
+  user        User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  tmdbMovieId Int
+  rating      Int?
+  body        String?
+  spoiler     Boolean               @default(false)
+  state       CommunityContentState @default(PUBLISHED)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, tmdbMovieId])
+  @@index([tmdbMovieId, state, createdAt, id])
 }
 
 model OAuthIdentity {

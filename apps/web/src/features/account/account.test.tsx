@@ -39,6 +39,9 @@ vi.mock('@/components/layout/footer', () => ({
 vi.mock('./account-atmosphere', () => ({
   AccountAtmosphere: () => <div data-testid="static-atmosphere" />,
 }));
+vi.mock('./community-profile', () => ({
+  CommunityProfile: () => <section aria-label="Community profile" />,
+}));
 beforeEach(() => {
   vi.resetAllMocks();
   context.state = { status: 'loading' };
@@ -55,7 +58,9 @@ it('protects identity while loading, signed out or unavailable and offers recove
   context.state = { status: 'unauthenticated' };
   rerender(<AccountPage view="profile" />);
   expect(context.replace).toHaveBeenCalledWith('/login');
-  expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
+  expect(
+    screen.queryByLabelText('Private display name'),
+  ).not.toBeInTheDocument();
 });
 it('renders canonical Google-only identity without a password setup control', () => {
   context.state = {
@@ -68,13 +73,30 @@ it('renders canonical Google-only identity without a password setup control', ()
       authentication: { providers: ['google'], canChangePassword: false },
     },
   };
-  render(<AccountPage view="account" />);
+  const view = render(<AccountPage view="account" />);
+  expect(screen.queryByRole('region', { name: 'Private identity' })).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Community profile' }),
+  ).toBeNull();
   expect(screen.getByText('A Person', { selector: 'h2' })).toBeInTheDocument();
   expect(screen.getByText('a@example.com')).toBeInTheDocument();
   expect(screen.getByText(/No FRAME password is set/)).toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Change password' }),
   ).not.toBeInTheDocument();
+  view.rerender(<AccountPage view="profile" />);
+  expect(
+    screen.getByRole('region', { name: 'Private identity' }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('region', { name: 'Community profile' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('region', { name: 'Account information' }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Sign-in & security' }),
+  ).toBeNull();
 });
 it('opens only the deletion dialog and submits the current password', async () => {
   context.state = {
@@ -156,7 +178,7 @@ it('edits Unicode names using code points, preserves the draft on failure and re
   context.updateProfile.mockRejectedValue(new AuthError('unavailable'));
   render(<DisplayNameEditor name="Confirmed" />);
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
-  const field = screen.getByRole('textbox', { name: 'Display name' });
+  const field = screen.getByRole('textbox', { name: 'Private display name' });
   expect(field).toHaveFocus();
   expect(field).not.toHaveAttribute('maxlength');
   fireEvent.change(field, { target: { value: '😀'.repeat(100) } });
@@ -184,7 +206,7 @@ it('keeps the accepted continuous field and prompts before discarding a dirty dr
   );
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
   await userEvent.type(
-    screen.getByRole('textbox', { name: 'Display name' }),
+    screen.getByRole('textbox', { name: 'Private display name' }),
     ' draft',
   );
   await userEvent.click(screen.getByRole('link', { name: 'Go to settings' }));
@@ -193,7 +215,9 @@ it('keeps the accepted continuous field and prompts before discarding a dirty dr
   );
   await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
   await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveFocus(),
+    expect(
+      screen.getByRole('textbox', { name: 'Private display name' }),
+    ).toHaveFocus(),
   );
 });
 it('prevents duplicate saves and leaves confirmed rendering to provider responses', async () => {
@@ -206,12 +230,17 @@ it('prevents duplicate saves and leaves confirmed rendering to provider response
   );
   const { rerender } = render(<DisplayNameEditor name="Confirmed" />);
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Display name' }), {
-    target: { value: '  Draft  ' },
-  });
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Private display name' }),
+    {
+      target: { value: '  Draft  ' },
+    },
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   fireEvent.submit(
-    screen.getByRole('textbox', { name: 'Display name' }).closest('form')!,
+    screen
+      .getByRole('textbox', { name: 'Private display name' })
+      .closest('form')!,
   );
   expect(context.updateProfile).toHaveBeenCalledOnce();
   rerender(<DisplayNameEditor name="Server confirmed" />);

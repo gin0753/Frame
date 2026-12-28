@@ -133,3 +133,22 @@ it('uses not-found for missing detail', async () => {
   vi.mocked(readDetail).mockResolvedValue({ status: 'missing' });
   await expect(Page(props)).rejects.toThrow('NOT_FOUND');
 });
+it('omits intentionally disabled community UI in production', async () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  try {
+    vi.mocked(readDetail).mockResolvedValue({ status: 'success', movie });
+    render(
+      <AuthProvider>
+        <LibraryProvider>{await Page(props)}</LibraryProvider>
+      </AuthProvider>,
+    );
+    expect(
+      screen.queryByRole('region', { name: 'Community reviews' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'A Film', level: 1 }),
+    ).toBeInTheDocument();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

@@ -205,7 +205,7 @@ export function PasswordDialog({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="tertiary"
                 disabled={busy}
                 onClick={() => changeOpen(false)}
               >

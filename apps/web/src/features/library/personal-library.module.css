@@ -158,9 +158,15 @@
   color: #e6ddd5;
   padding-inline: 0.85rem;
 }
-.headingActions button:hover,
-.selectionToolbar button:hover {
-  background: #d99c6714;
+.headingActions button:hover:not(:disabled) {
+  background: #ffffff0c;
+}
+.selectionToolbar button:hover:not(:disabled),
+.operationNotice button:hover:not(:disabled),
+.outage > button:hover:not(:disabled),
+.reset:hover:not(:disabled),
+.genreWarning button:hover:not(:disabled) {
+  color: var(--text-primary);
 }
 .headingActions button:disabled,
 .selectionToolbar button:disabled {
@@ -201,40 +207,40 @@
   cursor: default;
 }
 .selectionToolbar .doneSelection {
-  border: 1px solid #d99c674d;
-  background: #d99c6710;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
   padding-inline: 0.9rem;
 }
+.headingActions .destructiveAction,
 .selectionToolbar .destructiveAction {
-  color: #f3b8b2;
-  background: #943e3826;
-  border: 1px solid #ce777166;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 4px;
 }
-.headingActions .destructiveAction:hover,
-.headingActions .destructiveAction:active {
-  color: #f3b8b2;
-  background: #943e3845;
-  border-color: #ce777166;
+.headingActions .destructiveAction:hover:not(:disabled),
+.selectionToolbar .destructiveAction:hover:not(:disabled) {
+  color: color-mix(in srgb, var(--destructive) 60%, var(--text-primary));
+  background: transparent;
 }
-.selectionToolbar .destructiveAction:hover {
-  background: #943e3845;
+.selectionToolbar .doneSelection:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 .removalDialog .dateButtons .destructiveAction {
-  color: #fff5ed;
-  background: #874f40;
-  border: 1px solid #a76958;
+  color: var(--text-primary);
+  background: var(--destructive);
+  border: 1px solid var(--destructive);
   border-radius: 4px;
 }
 .removalDialog .dateButtons .destructiveAction:hover:not(:disabled) {
-  background: #9a5c4a;
+  background: var(--destructive-hover);
 }
 .removalDialog p.removalScope {
-  color: #e4d3c5;
+  color: var(--text-primary);
   margin-bottom: 0.75rem;
 }
 .removalDialog p.removalWarning {
-  color: #d4a29c;
+  color: var(--text-secondary);
   font-size: 0.8rem;
 }
 .removalDialog p {
@@ -316,8 +322,8 @@
   background: #1c1b1dc9;
   min-width: 0;
 }
-.filters label:hover {
-  border-color: #d99c6780;
+.filters label:hover:not(:has(:disabled)) {
+  background: #ffffff0c;
 }
 .filters label:focus-within {
   border-color: #e8b78f;
@@ -369,8 +375,12 @@
   border-radius: 4px;
 }
 .apply {
-  border: 1px solid #b58b6670;
-  background: #3d2d234d;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.apply:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 .reset {
   color: #d8b295;
@@ -542,7 +552,7 @@
   cursor: pointer;
 }
 .menuItem[data-state='checked'] {
-  color: #efc29a;
+  color: var(--accent-champagne);
   background: #d99c670c;
 }
 .menuIndicator {
@@ -552,9 +562,15 @@
   flex-shrink: 0;
   margin-left: auto;
 }
-.menuItem[data-highlighted] {
-  background: #d99c6724;
-  color: #f5d4bb;
+.menuItem[data-highlighted]:not([data-disabled]) {
+  background: #ffffff0c;
+  color: var(--text-primary);
+}
+.menuItem[data-state='checked'][data-highlighted] {
+  color: var(--accent-champagne);
+}
+.menuItem:active:not([data-disabled]) {
+  filter: brightness(0.95);
 }
 .menuItem[data-disabled] {
   opacity: 0.5;
@@ -810,11 +826,12 @@
 }
 .page a:focus-visible,
 .page button:focus-visible,
-.menuItem:focus-visible,
-.dateDialog button:focus-visible,
-.dateDialog input:focus-visible,
-.dateDialog select:focus-visible {
+.menuItem:focus-visible {
   outline: 2px solid #e8b78f;
+  outline-offset: 3px;
+}
+.dateDialog :focus-visible {
+  outline: 2px solid var(--accent-champagne);
   outline-offset: 3px;
 }
 .dialogOverlay {
@@ -834,10 +851,10 @@
   overflow: auto;
   padding: 1.6rem;
   border-radius: 6px;
-  background: #171719;
-  border: 1px solid #ffffff20;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
   box-shadow: 0 20px 80px #000b;
-  color: #f4f2ee;
+  color: var(--text-primary);
 }
 .dateDialog h2 {
   font-size: 1.5rem;
@@ -845,7 +862,7 @@
   padding-right: 1rem;
 }
 .dateDialog p {
-  color: #aaa;
+  color: var(--text-secondary);
   font-size: 0.85rem;
   line-height: 1.6;
   margin: 0.7rem 0 1.5rem;
@@ -856,9 +873,9 @@
   font-size: 0.8rem;
 }
 .dateDialog input {
-  background: #111;
-  border: 1px solid #ffffff33;
-  color: #eee;
+  background: var(--canvas);
+  border: 1px solid var(--stroke);
+  color: var(--text-primary);
   padding: 0.8rem;
 }
 .dateButtons {
@@ -871,13 +888,22 @@
 .dateButtons button {
   min-height: 44px;
   padding: 0.5rem 0.7rem;
-  color: #e8c09f;
+  color: var(--text-primary);
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
   font-size: 0.8rem;
 }
 .dateButtons button:last-child {
-  background: #d99c67;
-  color: #17110e;
-  border-radius: 3px;
+  background: var(--accent-champagne);
+  border-color: var(--accent-champagne);
+  color: var(--canvas);
+  border-radius: 4px;
+}
+.dateButtons button:hover:not(:disabled) {
+  background: #ffffff0c;
+}
+.dateButtons button:last-child:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-champagne), white 8%);
 }
 .dateDialog button:disabled {
   opacity: 0.45;
@@ -890,7 +916,12 @@
   height: 44px;
   display: grid;
   place-items: center;
-  color: #c8bbb0;
+  color: var(--text-secondary);
+}
+.dateClose:hover:not(:disabled),
+.calendarNav button:hover:not(:disabled) {
+  background: #ffffff0c;
+  color: var(--text-primary);
 }
 .calendarNav {
   display: flex;
@@ -903,7 +934,7 @@
   height: 44px;
   display: grid;
   place-items: center;
-  color: #e4c3a9;
+  color: var(--text-primary);
 }
 .calendarNav label {
   flex: 1;
@@ -912,9 +943,9 @@
 .calendarNav select {
   width: 100%;
   min-height: 44px;
-  background: #242121;
-  border: 1px solid #ffffff20;
-  color: #f0e8e2;
+  background: var(--canvas);
+  border: 1px solid var(--stroke);
+  color: var(--text-primary);
   border-radius: 4px;
   padding: 0 0.5rem;
 }
@@ -931,27 +962,27 @@
   font-size: 0.78rem;
 }
 .calendarGrid .weekday {
-  color: #b7aaa0;
+  color: var(--text-secondary);
   font-size: 0.67rem;
 }
 .calendarGrid button {
   border-radius: 50%;
-  color: #eee5df;
+  color: var(--text-primary);
 }
-.calendarGrid button:hover {
-  background: #d99c6728;
+.calendarGrid button:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 .calendarGrid button[aria-pressed='true'] {
-  background: #d99c67;
-  color: #1b1310;
+  background: var(--accent-champagne);
+  color: var(--canvas);
 }
 .calendarDialog .manualDate {
   margin-top: 1.2rem;
   grid-template-columns: 1fr auto;
-  color: #ded0c5;
+  color: var(--text-primary);
 }
 .manualDate span {
-  color: #b0a49b;
+  color: var(--text-secondary);
   font-size: 0.7rem;
 }
 .manualDate input {
@@ -960,7 +991,7 @@
   border-radius: 4px;
 }
 .calendarDialog .dateError {
-  color: #f0aaa1;
+  color: var(--text-primary);
   margin: 0.5rem 0 0;
 }
 @media (max-width: 1100px) {

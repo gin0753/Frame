@@ -8,6 +8,7 @@ import { useAuth } from '../auth/provider';
 import { authReturnDestination } from '../auth/return-destination';
 import { useLibraryMembership } from '../library/hooks';
 import { useRating } from './hooks';
+import { RatingScale } from './rating-scale';
 import styles from './rating.module.css';
 
 const subscribe = () => () => {};
@@ -56,7 +57,6 @@ function Control({
   const [open, setOpen] = useState(false);
   const segments = useRef<Array<HTMLButtonElement | null>>([]);
   const removeButton = useRef<HTMLButtonElement>(null);
-  const [preview, setPreview] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [guidance, setGuidance] = useState(false);
   const [offer, setOffer] = useState(false);
@@ -66,13 +66,11 @@ function Control({
   const score = fromHistory ? historyScore : (record?.score ?? null);
   const loading = !fromHistory && rating.isPending;
   const readError = !fromHistory && rating.isError;
-  const displayed = preview ?? score ?? 0;
   async function save(value: number | null) {
     setMessage('Saving…');
     setOffer(false);
     try {
       await rating.save(value);
-      setPreview(null);
       setMessage(
         value === null ? 'Rating removed.' : `Saved ${value} out of 10.`,
       );
@@ -83,7 +81,6 @@ function Control({
           document.getElementById(focusFallbackId)?.focus(),
         );
     } catch {
-      setPreview(null);
       setMessage('Your rating could not be confirmed. Please try again.');
     }
   }
@@ -132,7 +129,6 @@ function Control({
               className={styles.popover}
               align="start"
               sideOffset={9}
-              onCloseAutoFocus={() => setPreview(null)}
               onKeyDown={(event) => {
                 const buttons = [
                   ...segments.current,
@@ -144,70 +140,35 @@ function Control({
                 const index = buttons.indexOf(
                   document.activeElement as HTMLButtonElement,
                 );
-                if (
-                  event.key === 'Tab' ||
-                  event.key === 'ArrowRight' ||
-                  event.key === 'ArrowLeft' ||
-                  event.key === 'Home' ||
-                  event.key === 'End'
-                ) {
+                if (event.key === 'Tab') {
                   event.preventDefault();
                   const next =
-                    event.key === 'Home'
-                      ? 0
-                      : event.key === 'End'
-                        ? buttons.length - 1
-                        : (index +
-                            (event.key === 'ArrowLeft' ||
-                            (event.key === 'Tab' && event.shiftKey)
-                              ? -1
-                              : 1) +
-                            buttons.length) %
-                          buttons.length;
+                    (index + (event.shiftKey ? -1 : 1) + buttons.length) %
+                    buttons.length;
                   buttons[next]?.focus();
                 }
               }}
             >
-              <div className={styles.heading}>
-                <div>
-                  <span className={styles.eyebrow}>YOUR PRIVATE RATING</span>
-                  <h3>{score ? 'Change your rating' : 'How was it?'}</h3>
-                </div>
-                <strong>
-                  {displayed || '—'}
-                  <small> / 10</small>
-                </strong>
-              </div>
-              <div
-                className={styles.scale}
-                role="group"
-                aria-label="Choose a rating out of 10"
-                onMouseLeave={() => setPreview(null)}
-              >
-                {Array.from({ length: 10 }, (_, i) => (
-                  <button
-                    type="button"
-                    key={i}
-                    ref={(element) => {
-                      segments.current[i] = element;
-                    }}
-                    disabled={rating.pending}
-                    className={i < displayed ? styles.selected : ''}
-                    aria-label={`Rate ${i + 1} out of 10`}
-                    aria-pressed={score === i + 1}
-                    onMouseEnter={() => setPreview(i + 1)}
-                    onFocus={() => setPreview(i + 1)}
-                    onBlur={() => setPreview(null)}
-                    onClick={() => void save(i + 1)}
-                  >
-                    <span>{i + 1}</span>
-                  </button>
-                ))}
-              </div>
-              <div className={styles.scaleFoot}>
-                <span>Not for me</span>
-                <span>Exceptional</span>
-              </div>
+              <RatingScale
+                value={score}
+                disabled={rating.pending}
+                buttonRefs={segments}
+                onSelect={(value) => void save(value)}
+                header={(displayed) => (
+                  <div className={styles.heading}>
+                    <div>
+                      <span className={styles.eyebrow}>
+                        YOUR PRIVATE RATING
+                      </span>
+                      <h3>{score ? 'Change your rating' : 'How was it?'}</h3>
+                    </div>
+                    <strong>
+                      {displayed || '—'}
+                      <small> / 10</small>
+                    </strong>
+                  </div>
+                )}
+              />
               <div className={styles.bottom}>
                 <span role="status">{message || 'Select a score to save'}</span>
                 {score !== null && (
