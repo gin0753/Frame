@@ -25,6 +25,7 @@ import { ToastNotice } from '@/components/ui/deletion-notice';
 import atmosphere from '@/components/visual/catalog-atmosphere.module.css';
 import { LibraryError } from '@/features/library/client';
 import { MembershipActions } from '@/features/library/membership-actions';
+import { useLibraryMemberships } from '@/features/library/hooks';
 import { useAuth } from '@/features/auth/provider';
 import {
   useRecommendations,
@@ -684,6 +685,13 @@ function Lens({
       : Math.min(batchIndex, lastBatch);
   const start = batch * 12;
   const selected = data.items[selectedIndex >= 0 ? selectedIndex : start];
+  // Keep the small group around the selected row in the existing Query cache.
+  // The transport coalesces simultaneous misses; other pages remain untouched.
+  const groupStart =
+    Math.floor((selectedIndex >= 0 ? selectedIndex : start) / 3) * 3;
+  useLibraryMemberships(
+    data.items.slice(groupStart, groupStart + 3).map((item) => item.movie.id),
+  );
   // Reconcile same-account refreshes without retaining a removed film or batch.
   if (replaced || selectedId !== selected.movie.id || batchIndex !== batch) {
     setVersion(selectionVersion);

@@ -28,6 +28,7 @@ const mock = vi.hoisted(() => ({
   savedGenres: [878] as number[],
   preferenceSave: vi.fn(),
   membership: vi.fn(),
+  membershipGroup: vi.fn(),
   retry: vi.fn(),
   recommendationRead: vi.fn(),
   requestSelection: vi.fn(),
@@ -79,6 +80,12 @@ vi.mock('@/features/library/membership-actions', () => ({
   }) => {
     mock.membership(props);
     return <button aria-label="Watchlist">Watchlist</button>;
+  },
+}));
+vi.mock('@/features/library/hooks', () => ({
+  useLibraryMemberships: (ids: number[]) => {
+    mock.membershipGroup(ids);
+    return { items: [] };
   },
 }));
 vi.mock('@/components/layout/header', () => ({ Header: () => <header /> }));
@@ -405,6 +412,18 @@ function batchResponse(count: number, first = 1): RecommendationResponse {
     })),
   };
 }
+
+it('limits membership reads to the selected three-film group across batches', () => {
+  mock.data = batchResponse(24);
+  view();
+  expect(mock.membershipGroup).toHaveBeenLastCalledWith([1, 2, 3]);
+  fireEvent.click(screen.getByRole('button', { name: /Film 4/ }));
+  expect(mock.membershipGroup).toHaveBeenLastCalledWith([4, 5, 6]);
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(mock.membershipGroup).toHaveBeenLastCalledWith([13, 14, 15]);
+  fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+  expect(mock.membershipGroup).toHaveBeenLastCalledWith([1, 2, 3]);
+});
 
 it('keeps current films while pending, blocks duplicate requests and resets to batch one on replacement', async () => {
   mock.data = batchResponse(24);
