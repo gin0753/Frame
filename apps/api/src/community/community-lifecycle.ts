@@ -18,6 +18,11 @@ export async function removeReviewContent(
   tx: Prisma.TransactionClient,
   id: string,
 ) {
+  await tx.communityReport.deleteMany({ where: { reviewId: id } });
+  await tx.communityModerationAudit.updateMany({
+    where: { reviewId: id },
+    data: { reviewId: null },
+  });
   await tx.communityReviewLike.deleteMany({ where: { reviewId: id } });
   if (await tx.communityReply.count({ where: { reviewId: id } })) {
     await tx.communityReview.update({

@@ -10,26 +10,28 @@ datasource db {
 
 // Ratings, reviews and library memberships remain separate personal records.
 model User {
-  id                        String             @id @default(uuid()) @db.Uuid
-  email                     String             @unique
-  emailVerifiedAt           DateTime?          @db.Timestamptz(3)
-  emailVerificationRequired Boolean            @default(false)
-  emailActionTokens         EmailActionToken[]
-  passwordHash              String?
-  displayName               String
-  communityDisplayName      String?
-  preferredGenreIds         Int[]              @default([])
-  createdAt                 DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt                 DateTime           @updatedAt @db.Timestamptz(3)
-  deletedAt                 DateTime?          @db.Timestamptz(3)
-  libraryEntries            LibraryEntry[]
-  ratings                   Rating[]
-  reviews                   Review[]
-  sessions                  Session[]
-  identities                OAuthIdentity[]
-  communityReviews          CommunityReview[]
-  communityReplies          CommunityReply[]
-  communityReviewLikes      CommunityReviewLike[]
+  id                         String                     @id @default(uuid()) @db.Uuid
+  email                      String                     @unique
+  emailVerifiedAt            DateTime?                  @db.Timestamptz(3)
+  emailVerificationRequired  Boolean                    @default(false)
+  emailActionTokens          EmailActionToken[]
+  passwordHash               String?
+  displayName                String
+  communityDisplayName       String?
+  preferredGenreIds          Int[]                      @default([])
+  createdAt                  DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime                   @updatedAt @db.Timestamptz(3)
+  deletedAt                  DateTime?                  @db.Timestamptz(3)
+  libraryEntries             LibraryEntry[]
+  ratings                    Rating[]
+  reviews                    Review[]
+  sessions                   Session[]
+  identities                 OAuthIdentity[]
+  communityReviews           CommunityReview[]
+  communityReplies           CommunityReply[]
+  communityReviewLikes       CommunityReviewLike[]
+  communityReports           CommunityReport[]
+  communityModerationActions CommunityModerationAudit[]
 }
 
 enum CommunityContentState {
@@ -39,21 +41,24 @@ enum CommunityContentState {
 }
 
 model CommunityReview {
-  id          String                @id @default(uuid()) @db.Uuid
-  userId      String?               @db.Uuid
-  user        User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  id          String                     @id @default(uuid()) @db.Uuid
+  userId      String?                    @db.Uuid
+  user        User?                      @relation(fields: [userId], references: [id], onDelete: Restrict)
   tmdbMovieId Int
   rating      Int?
   body        String?
-  spoiler     Boolean               @default(false)
-  state       CommunityContentState @default(PUBLISHED)
-  createdAt   DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
+  spoiler     Boolean                    @default(false)
+  state       CommunityContentState      @default(PUBLISHED)
+  createdAt   DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime                   @updatedAt @db.Timestamptz(3)
   likes       CommunityReviewLike[]
   replies     CommunityReply[]
+  reports     CommunityReport[]
+  moderation  CommunityModerationAudit[]
 
   @@unique([userId, tmdbMovieId])
   @@index([tmdbMovieId, state, createdAt, id])
+  @@index([state, updatedAt, id])
 }
 
 model CommunityReviewLike {
@@ -68,19 +73,88 @@ model CommunityReviewLike {
 }
 
 model CommunityReply {
-  id        String                @id @default(uuid()) @db.Uuid
-  reviewId  String                @db.Uuid
-  review    CommunityReview       @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  userId    String                @db.Uuid
-  user      User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
-  body      String
-  spoiler   Boolean               @default(false)
-  state     CommunityContentState @default(PUBLISHED)
-  createdAt DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime              @updatedAt @db.Timestamptz(3)
+  id         String                     @id @default(uuid()) @db.Uuid
+  reviewId   String                     @db.Uuid
+  review     CommunityReview            @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  userId     String                     @db.Uuid
+  user       User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  body       String
+  spoiler    Boolean                    @default(false)
+  state      CommunityContentState      @default(PUBLISHED)
+  createdAt  DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime                   @updatedAt @db.Timestamptz(3)
+  reports    CommunityReport[]
+  moderation CommunityModerationAudit[]
 
   @@index([reviewId, state, createdAt, id])
+  @@index([state, updatedAt, id])
   @@index([userId, reviewId])
+}
+
+enum CommunityReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE
+  SPOILERS
+  OTHER
+}
+
+enum CommunityReportStatus {
+  PENDING
+  DISMISSED
+  RESOLVED
+}
+
+enum CommunityModerationAction {
+  DISMISS
+  HIDE
+  RESTORE
+}
+
+enum CommunityTargetKind {
+  REVIEW
+  REPLY
+}
+
+model CommunityReport {
+  id         String                @id @default(uuid()) @db.Uuid
+  reporterId String                @db.Uuid
+  reporter   User                  @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewId   String?               @db.Uuid
+  review     CommunityReview?      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  replyId    String?               @db.Uuid
+  reply      CommunityReply?       @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  reason     CommunityReportReason
+  details    String?
+  status     CommunityReportStatus @default(PENDING)
+  createdAt  DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime              @updatedAt @db.Timestamptz(3)
+
+  @@unique([reporterId, reviewId])
+  @@unique([reporterId, replyId])
+  @@index([status, createdAt, id])
+  @@index([reviewId, status])
+  @@index([replyId, status])
+}
+
+// No copies of content, report details, author identity, addresses or credentials.
+model CommunityModerationAudit {
+  id         String                    @id @default(uuid()) @db.Uuid
+  actorId    String?                   @db.Uuid
+  actor      User?                     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  reviewId   String?                   @db.Uuid
+  review     CommunityReview?          @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  replyId    String?                   @db.Uuid
+  reply      CommunityReply?           @relation(fields: [replyId], references: [id], onDelete: SetNull)
+  targetKind CommunityTargetKind
+  action     CommunityModerationAction
+  reason     CommunityReportReason?
+  createdAt  DateTime                  @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt, id])
+  @@index([reviewId])
+  @@index([replyId])
+  @@index([actorId])
 }
 
 model OAuthIdentity {
@@ -112,8 +186,8 @@ model OAuthTransaction {
 // Retains only identity digests briefly to reject pre-deletion OAuth callbacks.
 model DeletedIdentityBarrier {
   identityHash String   @id @db.Char(64)
-  deletedAt   DateTime @db.Timestamptz(3)
-  expiresAt   DateTime @db.Timestamptz(3)
+  deletedAt    DateTime @db.Timestamptz(3)
+  expiresAt    DateTime @db.Timestamptz(3)
 
   @@index([expiresAt])
 }

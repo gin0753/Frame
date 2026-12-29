@@ -19,6 +19,7 @@ import { journalClient } from '../ratings/client';
 import { CommunitySection } from './community-section';
 import { CommunityProfile } from '../account/community-profile';
 import { communityKeys } from './queries';
+import { markCommunityReported } from './engagement';
 
 vi.mock('./client', async (original) => ({
   ...(await original<typeof import('./client')>()),
@@ -32,6 +33,7 @@ vi.mock('./client', async (original) => ({
     replies: vi.fn(),
     saveReply: vi.fn(),
     removeReply: vi.fn(),
+    report: vi.fn(),
   },
 }));
 vi.mock('../ratings/client', () => {
@@ -58,6 +60,7 @@ const review: CommunityReview = {
   body: 'Secret ending <script>plain text</script>',
   spoiler: true,
   isOwn: false,
+  hasReported: false as const,
   likeCount: 0,
   state: 'PUBLISHED',
   isLiked: false,
@@ -137,6 +140,139 @@ it('shares one anonymous list and rating read, conceals spoilers, and renders pl
     screen.getByRole('link', { name: 'Sign in to write a review' }),
   ).toHaveAttribute('href', '/login?next=%2Fmovies%2F550');
 });
+
+it('marks reported reviews across cached sorts and replies immediately without extra reads', async () => {
+  authenticate();
+  const parent = { ...review, replyCount: 1 };
+  const reply = {
+    id: '44444444-4444-4444-8444-444444444444',
+    reviewId: review.id,
+    authorName: 'Another contributor',
+    body: 'Public reply',
+    spoiler: false,
+    isOwn: false,
+    hasReported: false,
+    createdAt: review.createdAt,
+    updatedAt: review.updatedAt,
+  };
+  const latestKey = [...communityKeys.movie(deps.scope, 550), 'latest'];
+  const otherScope = {
+    userId: '33333333-3333-4333-8333-333333333333',
+    generation: 9,
+  };
+  const otherKey = [...communityKeys.movie(otherScope, 550), 'top'];
+  const cached = { pages: [page([parent])], pageParams: [0] };
+  deps.client.setQueryData(latestKey, cached);
+  deps.client.setQueryData(otherKey, cached);
+  const journalKey = ['private', 'journal', deps.scope.userId];
+  deps.client.setQueryData(journalKey, { body: 'Private journal' });
+  vi.mocked(communityClient.list).mockResolvedValue(page([parent]));
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [reply],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  vi.mocked(communityClient.report).mockResolvedValue({ submitted: true });
+  mount();
+  const card = await screen.findByRole('article', {
+    name: 'Review by Public reader',
+  });
+  async function reportTarget(kind: 'review' | 'reply') {
+    fireEvent.click(
+      within(card).getByRole('button', { name: `Report ${kind}` }),
+    );
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: 'OTHER' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit report' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      within(card).getByRole('button', { name: `Reported ${kind}` }),
+    ).toBeDisabled();
+  }
+  await reportTarget('review');
+  expect(card).toHaveFocus();
+  expect(
+    deps.client.getQueryData<typeof cached>(latestKey)?.pages[0].items[0]
+      .hasReported,
+  ).toBe(true);
+  expect(
+    deps.client.getQueryData<typeof cached>(otherKey)?.pages[0].items[0]
+      .hasReported,
+  ).toBe(false);
+  fireEvent.click(within(card).getByRole('button', { name: '1 reply' }));
+  const replyCard = await within(card).findByRole('article', {
+    name: 'Reply by Another contributor',
+  });
+  await reportTarget('reply');
+  expect(replyCard).toHaveFocus();
+  expect(communityClient.list).toHaveBeenCalledTimes(1);
+  expect(communityClient.replies).toHaveBeenCalledTimes(1);
+  expect(deps.client.getQueryData(journalKey)).toEqual({
+    body: 'Private journal',
+  });
+});
+
+it('reconciles initial reads after reporting and ignores their completion after account retirement', async () => {
+  authenticate();
+  const latestKey = [...communityKeys.movie(deps.scope, 550), 'latest'];
+  type Cached = { pages: ReturnType<typeof page>[]; pageParams: number[] };
+  let finish!: (value: Cached) => void;
+  const pending = deps.client.fetchQuery({
+    queryKey: latestKey,
+    queryFn: () =>
+      new Promise<Cached>((resolve) => {
+        finish = resolve;
+      }),
+  });
+  await markCommunityReported(deps, 550, 'REVIEW', review.id);
+  finish({ pages: [page()], pageParams: [0] });
+  await pending;
+  await waitFor(() =>
+    expect(
+      deps.client.getQueryData<Cached>(latestKey)?.pages[0].items[0]
+        .hasReported,
+    ).toBe(true),
+  );
+  const topKey = [...communityKeys.movie(deps.scope, 550), 'top'];
+  const retiredRead = deps.client.fetchQuery({
+    queryKey: topKey,
+    queryFn: () =>
+      new Promise<Cached>((resolve) => {
+        finish = resolve;
+      }),
+  });
+  await markCommunityReported(deps, 550, 'REVIEW', review.id);
+  authenticate('33333333-3333-4333-8333-333333333333');
+  finish({ pages: [page()], pageParams: [0] });
+  await retiredRead;
+  expect(
+    deps.client.getQueryData<Cached>(topKey)?.pages[0].items[0].hasReported,
+  ).toBe(false);
+});
+
+it('renders persisted reported actions and retires them when the viewer changes', async () => {
+  authenticate();
+  vi.mocked(communityClient.list).mockResolvedValue(
+    page([{ ...review, hasReported: true }]),
+  );
+  const view = mount();
+  expect(
+    await screen.findByRole('button', { name: 'Reported review' }),
+  ).toBeDisabled();
+  authenticate('33333333-3333-4333-8333-333333333333');
+  vi.mocked(communityClient.list).mockResolvedValue(page());
+  view.rerender(
+    <QueryClientProvider client={deps.client}>
+      <CommunitySection {...props} />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Report review' }),
+  ).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Reported review' })).toBeNull();
+});
 it('uses real offsets and sort keys and deduplicates shifting offset pages', async () => {
   vi.mocked(communityClient.list).mockImplementation(
     async (_id, _sort, offset) =>
@@ -188,6 +324,7 @@ it('preserves individual and bulk spoiler choices through sorting and pagination
     authorName: 'Me',
     body: 'Own spoiler',
     isOwn: true,
+    hasReported: false as const,
   };
   const later = {
     ...review,
@@ -275,6 +412,7 @@ it('conceals the viewer spoiler review on later pages until explicitly revealed'
     authorName: 'Me',
     body: 'My spoiler review on another page',
     isOwn: true,
+    hasReported: false as const,
   };
   vi.mocked(communityClient.list).mockImplementation(
     async (_id, _sort, offset) =>
@@ -919,6 +1057,7 @@ it('loads replies lazily and applies global and individual spoilers to later rep
     reviewId: review.id,
     authorName: 'Reply author',
     isOwn: false,
+    hasReported: false as const,
     body: 'Hidden reply ending',
     spoiler: true,
     createdAt: review.createdAt,
@@ -969,6 +1108,7 @@ it('keeps a failed inline reply draft, validates it, and reuses safe deletion an
     reviewId: review.id,
     authorName: 'Public reader',
     isOwn: true,
+    hasReported: false as const,
     body: 'Own reply',
     spoiler: false,
     createdAt: review.createdAt,
@@ -1049,6 +1189,22 @@ it('keeps a failed inline reply draft, validates it, and reuses safe deletion an
     deps.scope.userId,
   );
   expect(journalClient.movie).not.toHaveBeenCalled();
+});
+
+it('explains hidden own reviews without exposing their content or offering duplicate publication', async () => {
+  authenticate();
+  vi.mocked(communityClient.list).mockResolvedValue({
+    ...page([]),
+    viewerReviewHidden: true,
+  });
+  mount();
+  expect(
+    await screen.findByRole('button', { name: 'Public review hidden' }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText(/Your public review is hidden by moderation/),
+  ).toBeVisible();
+  expect(screen.queryByText(review.body)).toBeNull();
 });
 
 it('opens Reply directly and protects only changed drafts when sorting', async () => {
@@ -1136,6 +1292,7 @@ it('disables invalid publication and announces success through the expiring shar
     reviewId: review.id,
     authorName: 'Public reader',
     isOwn: true,
+    hasReported: false as const,
     body: 'A public reply',
     spoiler: false,
     createdAt: review.createdAt,
@@ -1223,6 +1380,7 @@ it('hides edited reply actions and restores editing focus after cancellation and
     reviewId: review.id,
     authorName: 'Public reader',
     isOwn: true,
+    hasReported: false as const,
     body: 'Original reply',
     spoiler: false,
     createdAt: review.createdAt,
@@ -1323,6 +1481,7 @@ it('shows an anonymous deleted parent without a rating or like action while allo
     body: null,
     authorName: null,
     isOwn: false as const,
+    hasReported: false as const,
     isLiked: false as const,
     spoiler: false as const,
     likeCount: 0 as const,
@@ -1340,6 +1499,7 @@ it('shows an anonymous deleted parent without a rating or like action while allo
         reviewId: review.id,
         authorName: 'Public reader',
         isOwn: true,
+        hasReported: false as const,
         body: 'Surviving reply',
         spoiler: false,
         createdAt: review.createdAt,

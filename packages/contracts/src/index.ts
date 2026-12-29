@@ -97,6 +97,11 @@ export const communityPublishedReviewSchema = z.strictObject({
   isOwn: z.boolean(),
   state: z.literal('PUBLISHED'),
   isLiked: z.boolean(),
+  hasReported: z
+    .boolean()
+    .describe(
+      'Whether the matching authenticated viewer previously reported this content, including resolved or dismissed reports. Always false for anonymous reads.',
+    ),
   replyCount: z.number().int().nonnegative(),
 });
 export const communityDeletedReviewSchema =
@@ -108,6 +113,7 @@ export const communityDeletedReviewSchema =
     spoiler: z.literal(false),
     isOwn: z.literal(false),
     isLiked: z.literal(false),
+    hasReported: z.literal(false),
     likeCount: z.literal(0),
   });
 export const communityReviewSchema = z.discriminatedUnion('state', [
@@ -117,6 +123,12 @@ export const communityReviewSchema = z.discriminatedUnion('state', [
 export const communityListSchema = z.strictObject({
   items: z.array(communityReviewSchema),
   viewerReview: communityPublishedReviewSchema.nullable(),
+  viewerReviewHidden: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only the matching authenticated viewer can learn that their own review is hidden. No hidden text or rating is returned.',
+    ),
   average: z.number().nullable(),
   reviewCount: z.number().int().nonnegative(),
   threadCount: z.number().int().nonnegative(),
@@ -139,6 +151,11 @@ export const communityReplySchema = z.strictObject({
   spoiler: z.boolean(),
   authorName: z.string(),
   isOwn: z.boolean(),
+  hasReported: z
+    .boolean()
+    .describe(
+      'Whether the matching authenticated viewer previously reported this reply. Always false for anonymous reads.',
+    ),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -158,6 +175,87 @@ export const communityReplyMutationSchema = z.strictObject({
   reviewId: z.uuid(),
   replyCount: z.number().int().nonnegative(),
   threadDeleted: z.boolean(),
+});
+export const communityTargetKindSchema = z.enum(['REVIEW', 'REPLY']);
+export const communityTargetParamsSchema = z.strictObject({
+  kind: communityTargetKindSchema,
+  targetId: z.uuid(),
+});
+export const communityReportReasonSchema = z.enum([
+  'SPAM',
+  'HARASSMENT',
+  'INAPPROPRIATE',
+  'SPOILERS',
+  'OTHER',
+]);
+export const communityReportInputSchema = z.strictObject({
+  reason: communityReportReasonSchema,
+  details: z.string().trim().max(1000).optional(),
+});
+export const communityReportResultSchema = z.strictObject({
+  submitted: z.literal(true),
+});
+export const communityReportParamsSchema = z.strictObject({
+  reportId: z.uuid(),
+});
+export const communityModerationAccessSchema = z.strictObject({
+  allowed: z.literal(true),
+});
+export const communityModerationInputSchema = z.strictObject({
+  state: z.enum(['HIDDEN', 'PUBLISHED']),
+});
+export const communityModerationTargetSchema = z.strictObject({
+  id: z.uuid(),
+  kind: communityTargetKindSchema,
+  reviewId: z.uuid(),
+  movieId: z.number().int(),
+  parentState: z.enum(['PUBLISHED', 'HIDDEN', 'DELETED']),
+  state: z.enum(['PUBLISHED', 'HIDDEN']),
+  body: z.string(),
+  authorName: z.string(),
+  rating: z.number().nullable(),
+  spoiler: z.boolean(),
+});
+export const communityModerationReportSchema = z.strictObject({
+  id: z.uuid(),
+  reason: communityReportReasonSchema,
+  details: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  target: communityModerationTargetSchema,
+});
+export const communityModerationReportsSchema = z.strictObject({
+  items: z.array(communityModerationReportSchema),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityModerationHiddenQuerySchema =
+  communityReplyListQuerySchema.extend({ kind: communityTargetKindSchema });
+export const communityModerationHiddenSchema = z.strictObject({
+  items: z.array(communityModerationTargetSchema),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityModerationHistorySchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      action: z.enum(['DISMISS', 'HIDE', 'RESTORE']),
+      kind: communityTargetKindSchema,
+      targetId: z.uuid().nullable(),
+      administratorPresent: z.boolean(),
+      reason: communityReportReasonSchema.nullable(),
+      createdAt: z.iso.datetime(),
+    }),
+  ),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityModerationResultSchema = z.strictObject({
+  movieId: z.number().int(),
+  reviewId: z.uuid(),
 });
 // Count UTF-8 bytes without a Node or browser-specific dependency.
 const utf8Length = (value: string) => {

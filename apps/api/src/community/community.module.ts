@@ -9,11 +9,23 @@ import {
   OptionalSessionGuard,
 } from './community.controller';
 import { CommunityService } from './community.service';
+import { ModerationService } from './moderation.service';
+import { CommunityAdministratorGuard } from './moderation.guard';
+import {
+  CommunityReportController,
+  CommunityModerationController,
+} from './moderation.controller';
 @Module({
   imports: [AuthModule, CatalogModule, DatabaseModule],
-  controllers: [CommunityController],
+  controllers: [
+    CommunityController,
+    CommunityReportController,
+    CommunityModerationController,
+  ],
   providers: [
     CommunityService,
+    ModerationService,
+    CommunityAdministratorGuard,
     CommunityProductionGuard,
     OptionalSessionGuard,
     LibraryIdentityGuard,

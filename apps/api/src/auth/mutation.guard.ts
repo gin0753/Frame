@@ -37,6 +37,8 @@ export class MutationGuard implements CanActivate {
       | 'register'
       | 'profile'
       | 'library'
+      | 'community-report'
+      | 'community-moderation'
       | 'password-change'
       | 'email-verify'
       | 'email-reset'
@@ -50,7 +52,9 @@ export class MutationGuard implements CanActivate {
     if (
       (policy === 'profile' ||
         policy === 'password-change' ||
-        policy === 'library') &&
+        policy === 'library' ||
+        policy === 'community-report' ||
+        policy === 'community-moderation') &&
       !request.frameUser
     )
       throw new UnauthorizedException();
@@ -60,7 +64,9 @@ export class MutationGuard implements CanActivate {
     if (
       (policy === 'profile' ||
         policy === 'password-change' ||
-        policy === 'library') &&
+        policy === 'library' ||
+        policy === 'community-report' ||
+        policy === 'community-moderation') &&
       expectedUser !== undefined &&
       expectedUser !== request.frameUser!.id
     )
@@ -83,17 +89,28 @@ export class MutationGuard implements CanActivate {
             [`password-change:account:${request.frameUser!.id}`, 5],
             [`password-change:address:${address}`, 20],
           ]
-        : policy === 'library'
+        : policy === 'community-report' || policy === 'community-moderation'
           ? [
-              [`library:account:${request.frameUser!.id}`, 60],
-              [`library:address:${address}`, 180],
+              [
+                `${policy}:account:${request.frameUser!.id}`,
+                policy === 'community-report' ? 5 : 30,
+              ],
+              [
+                `${policy}:address:${address}`,
+                policy === 'community-report' ? 20 : 90,
+              ],
             ]
-          : policy === 'profile'
+          : policy === 'library'
             ? [
-                [`profile:account:${request.frameUser!.id}`, 10],
-                [`profile:address:${address}`, 30],
+                [`library:account:${request.frameUser!.id}`, 60],
+                [`library:address:${address}`, 180],
               ]
-            : [[`${address}:${policy}`, 5]];
+            : policy === 'profile'
+              ? [
+                  [`profile:account:${request.frameUser!.id}`, 10],
+                  [`profile:address:${address}`, 30],
+                ]
+              : [[`${address}:${policy}`, 5]];
     // Shared across registration and both action requests to prevent bypass by
     // switching endpoints. Existing individual limits remain in force.
     if (

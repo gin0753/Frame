@@ -38,6 +38,7 @@ export function CommunityReviewCard({
   return (
     <article
       className={s.review}
+      tabIndex={-1}
       aria-label={deleted ? 'Deleted review discussion' : `Review by ${name}`}
     >
       <div className={s.reviewHeader}>

@@ -8,6 +8,12 @@ import {
   communityReplyListSchema,
   communityReplyMutationSchema,
   communityReplySchema,
+  communityReportResultSchema,
+  communityModerationAccessSchema,
+  communityModerationReportsSchema,
+  communityModerationHiddenSchema,
+  communityModerationHistorySchema,
+  communityModerationResultSchema,
 } from '@frame/contracts';
 
 export type CommunityReview = ReturnType<typeof communityReviewSchema.parse>;
@@ -21,7 +27,7 @@ export class CommunityError extends Error {
     super('Community request failed');
   }
 }
-async function request<T>(
+async function communityRequest<T>(
   path: string,
   schema: { parse: (value: unknown) => T },
   userId: string,
@@ -54,16 +60,21 @@ export const communityClient = {
     userId: string,
     signal?: AbortSignal,
   ) =>
-    request(
+    communityRequest(
       `movies/${id}/community/reviews?sort=${sort}&offset=${offset}&limit=10`,
       communityListSchema,
       userId,
       signal,
     ),
   identity: (userId: string, signal?: AbortSignal) =>
-    request('me/community-identity', communityIdentitySchema, userId, signal),
+    communityRequest(
+      'me/community-identity',
+      communityIdentitySchema,
+      userId,
+      signal,
+    ),
   setIdentity: (userId: string, communityDisplayName: string) =>
-    request(
+    communityRequest(
       'me/community-identity',
       communityIdentitySchema,
       userId,
@@ -72,7 +83,7 @@ export const communityClient = {
       { communityDisplayName },
     ),
   save: (id: number, userId: string, input: ReviewInput, reviewId?: string) =>
-    request(
+    communityRequest(
       reviewId
         ? `community/reviews/${reviewId}`
         : `movies/${id}/community/reviews`,
@@ -83,7 +94,7 @@ export const communityClient = {
       input,
     ),
   remove: (id: string, userId: string) =>
-    request(
+    communityRequest(
       `community/reviews/${id}`,
       communityDeleteSchema,
       userId,
@@ -91,7 +102,7 @@ export const communityClient = {
       'DELETE',
     ),
   like: (id: string, userId: string, liked: boolean) =>
-    request(
+    communityRequest(
       `community/reviews/${id}/like`,
       communityLikeSchema,
       userId,
@@ -99,7 +110,7 @@ export const communityClient = {
       liked ? 'PUT' : 'DELETE',
     ),
   replies: (id: string, offset: number, userId: string, signal?: AbortSignal) =>
-    request(
+    communityRequest(
       `community/reviews/${id}/replies?offset=${offset}&limit=10`,
       communityReplyListSchema,
       userId,
@@ -111,7 +122,7 @@ export const communityClient = {
     input: { body: string; spoiler: boolean },
     replyId?: string,
   ) =>
-    request(
+    communityRequest(
       replyId
         ? `community/replies/${replyId}`
         : `community/reviews/${reviewId}/replies`,
@@ -122,11 +133,85 @@ export const communityClient = {
       input,
     ),
   removeReply: (id: string, userId: string) =>
-    request(
+    communityRequest(
       `community/replies/${id}`,
       communityReplyMutationSchema,
       userId,
       undefined,
       'DELETE',
+    ),
+  report: (
+    kind: 'REVIEW' | 'REPLY',
+    id: string,
+    userId: string,
+    input: { reason: string; details?: string },
+  ) =>
+    communityRequest(
+      'community/reports/' + kind + '/' + id,
+      communityReportResultSchema,
+      userId,
+      undefined,
+      'POST',
+      input,
+    ),
+  moderationAccess: (userId: string, signal?: AbortSignal) =>
+    communityRequest(
+      'community/moderation/access',
+      communityModerationAccessSchema,
+      userId,
+      signal,
+    ),
+  moderationReports: (userId: string, offset: number, signal?: AbortSignal) =>
+    communityRequest(
+      'community/moderation/reports?offset=' + offset + '&limit=10',
+      communityModerationReportsSchema,
+      userId,
+      signal,
+    ),
+  moderationHidden: (
+    userId: string,
+    kind: 'REVIEW' | 'REPLY',
+    offset: number,
+    signal?: AbortSignal,
+  ) =>
+    communityRequest(
+      'community/moderation/hidden?kind=' +
+        kind +
+        '&offset=' +
+        offset +
+        '&limit=10',
+      communityModerationHiddenSchema,
+      userId,
+      signal,
+    ),
+  moderationHistory: (userId: string, offset: number, signal?: AbortSignal) =>
+    communityRequest(
+      'community/moderation/history?offset=' + offset + '&limit=10',
+      communityModerationHistorySchema,
+      userId,
+      signal,
+    ),
+  moderate: (
+    userId: string,
+    kind: 'REVIEW' | 'REPLY',
+    id: string,
+    state: 'HIDDEN' | 'PUBLISHED',
+  ) =>
+    communityRequest(
+      'community/moderation/targets/' + kind + '/' + id,
+      communityModerationResultSchema,
+      userId,
+      undefined,
+      'PATCH',
+      { state },
+    ),
+  dismissReport: (userId: string, id: string) =>
+    communityRequest(
+      'community/moderation/reports/' + id + '/dismiss',
+      communityModerationResultSchema,
+      userId,
+      undefined,
+      'POST',
+      {},
     ),
 };

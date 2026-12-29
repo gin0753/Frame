@@ -314,6 +314,13 @@
   flex: 1;
   min-width: 0;
 }
+.discussionActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 .replyThread {
   padding: 0.5rem 0 0 0.75rem;
   border-left: 1px solid var(--stroke);

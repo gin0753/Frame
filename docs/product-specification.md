@@ -2,6 +2,10 @@
 
 **Status:** Stage 0.3 architecture baseline · **Date:** 2026-10-23 · **Scope:** V1 only
 
+## Community implementation status
+
+Stage 9.5E reporting and administrator moderation are implemented and locally verified, pending Owner acceptance; see [Community moderation](community-moderation.md) for contracts, privacy/lifecycle semantics, evidence and remaining release risks. Reports do not automatically hide content. Hidden reviews are excluded from public threads and FRAME ratings, and hidden replies from visible counts. All community production routes and UI remain disabled; this status authorizes neither Stage 9.5F nor deployment.
+
 ## 1. Product promise
 
 FRAME is a premium cinematic **movie discovery and personal movie journal**. A visitor can discover a film, understand what it is, save it, record a rating/review after watching, and receive relevant movie suggestions. FRAME **does not stream films** and is not a social network.

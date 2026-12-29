@@ -23,6 +23,7 @@ import { updateCommunityReviews } from './engagement';
 import { ReplyEditor, type ReplyEditorHandle } from './reply-editor';
 import { SpoilerContent } from './spoiler-content';
 import { CommunityConfirmation } from './community-confirmation';
+import { ReportAction } from './report-action';
 import modal from '../reviews/review.module.css';
 import s from './community.module.css';
 
@@ -175,31 +176,43 @@ export function ReplyThread({
   }
   return (
     <div className={s.discussion}>
-      <button
-        type="button"
-        ref={toggle}
-        className={s.engagementAction}
-        aria-expanded={open}
-        aria-controls={contentId}
-        disabled={(!!editing && !!identity.data?.communityDisplayName) || busy}
-        onClick={() => {
-          if (count === 0 && review.state === 'PUBLISHED') {
-            setOpen(true);
-            if (authenticated) setEditing('new');
-          } else setOpen((value) => !value);
-        }}
-      >
-        <MessageCircle size={15} aria-hidden="true" />{' '}
-        {count === 0
-          ? 'Reply'
-          : `${count} ${count === 1 ? 'reply' : 'replies'}`}
-        {count > 0 &&
-          (open ? (
-            <ChevronUp size={13} aria-hidden="true" />
-          ) : (
-            <ChevronDown size={13} aria-hidden="true" />
-          ))}
-      </button>
+      <div className={s.discussionActions}>
+        <button
+          type="button"
+          ref={toggle}
+          className={s.engagementAction}
+          aria-expanded={open}
+          aria-controls={contentId}
+          disabled={
+            (!!editing && !!identity.data?.communityDisplayName) || busy
+          }
+          onClick={() => {
+            if (count === 0 && review.state === 'PUBLISHED') {
+              setOpen(true);
+              if (authenticated) setEditing('new');
+            } else setOpen((value) => !value);
+          }}
+        >
+          <MessageCircle size={15} aria-hidden="true" />{' '}
+          {count === 0
+            ? 'Reply'
+            : `${count} ${count === 1 ? 'reply' : 'replies'}`}
+          {count > 0 &&
+            (open ? (
+              <ChevronUp size={13} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={13} aria-hidden="true" />
+            ))}
+        </button>
+        {review.state === 'PUBLISHED' && !review.isOwn && (
+          <ReportAction
+            kind="REVIEW"
+            targetId={review.id}
+            movieId={movieId}
+            hasReported={review.hasReported}
+          />
+        )}
+      </div>
       <div
         ref={content}
         id={contentId}
@@ -224,6 +237,7 @@ export function ReplyThread({
           <article
             key={reply.id}
             className={s.reply}
+            tabIndex={-1}
             aria-label={`Reply by ${reply.authorName}`}
           >
             <div className={s.replyHeading}>
@@ -254,6 +268,16 @@ export function ReplyThread({
                 revealed={disclosure.overrides[reply.id] ?? disclosure.all}
                 disclose={(value) => disclose(reply.id, value)}
               />
+            )}
+            {!reply.isOwn && review.state === 'PUBLISHED' && (
+              <div className={s.replyActions}>
+                <ReportAction
+                  kind="REPLY"
+                  targetId={reply.id}
+                  movieId={movieId}
+                  hasReported={reply.hasReported}
+                />
+              </div>
             )}
             {reply.isOwn &&
               !(editing && editing !== 'new' && editing.id === reply.id) && (

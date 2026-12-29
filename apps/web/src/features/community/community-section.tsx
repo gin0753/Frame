@@ -87,15 +87,22 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
           <button
             type="button"
             className={s.primary}
-            disabled={!summary || query.isError}
+            disabled={!summary || query.isError || summary.viewerReviewHidden}
+            aria-describedby={
+              summary?.viewerReviewHidden
+                ? `community-${movieId}-moderation`
+                : undefined
+            }
             onClick={(event) => {
               opener.current = event.currentTarget;
               setEditor(true);
             }}
           >
-            {summary?.viewerReview
-              ? 'Edit your public review'
-              : 'Write a public review'}
+            {summary?.viewerReviewHidden
+              ? 'Public review hidden'
+              : summary?.viewerReview
+                ? 'Edit your public review'
+                : 'Write a public review'}
           </button>
         )}
       </div>
@@ -157,6 +164,11 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
           </p>
         ) : !authenticated ? (
           <p role="status">Checking your account…</p>
+        ) : summary?.viewerReviewHidden ? (
+          <p id={`community-${movieId}-moderation`}>
+            Your public review is hidden by moderation. Another review for this
+            movie cannot be published.
+          </p>
         ) : null}
       </div>
       <div className={s.toolbar}>

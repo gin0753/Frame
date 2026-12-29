@@ -47,6 +47,13 @@ test('OpenAPI validates, is deterministic and identifies auth routes', async () 
     '/api/v1/community/reviews/{reviewId}/like',
     '/api/v1/community/reviews/{reviewId}/replies',
     '/api/v1/community/replies/{replyId}',
+    '/api/v1/community/reports/{kind}/{targetId}',
+    '/api/v1/community/moderation/access',
+    '/api/v1/community/moderation/reports',
+    '/api/v1/community/moderation/hidden',
+    '/api/v1/community/moderation/history',
+    '/api/v1/community/moderation/targets/{kind}/{targetId}',
+    '/api/v1/community/moderation/reports/{reportId}/dismiss',
   ]);
   for (const [route, statuses, schema] of [
     ['/api/v1/health', ['200', '500'], 'HealthResponse'],

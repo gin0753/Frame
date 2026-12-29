@@ -18,8 +18,17 @@ import type { Prisma } from '../generated/prisma/client';
 type ReviewInput = { rating: number; body: string; spoiler: boolean };
 type ReplyInput = { body: string; spoiler: boolean };
 const author = { select: { communityDisplayName: true } };
+const viewerReports = (viewerId?: string) => ({
+  where: { reporterId: { in: viewerId ? [viewerId] : [] } },
+  select: { id: true },
+});
+const replyInclude = (viewerId?: string) => ({
+  user: author,
+  reports: viewerReports(viewerId),
+});
 const reviewInclude = (viewerId?: string) => ({
   user: author,
+  reports: viewerReports(viewerId),
   _count: {
     select: {
       likes: true,
@@ -35,7 +44,7 @@ type ReviewRow = Prisma.CommunityReviewGetPayload<{
   include: ReturnType<typeof reviewInclude>;
 }>;
 type ReplyRow = Prisma.CommunityReplyGetPayload<{
-  include: { user: typeof author };
+  include: ReturnType<typeof replyInclude>;
 }>;
 @Injectable()
 export class CommunityService {
@@ -81,6 +90,7 @@ export class CommunityService {
         likeCount: 0,
         isLiked: false,
         isOwn: false,
+        hasReported: false,
       };
     if (
       row.rating === null ||
@@ -98,6 +108,7 @@ export class CommunityService {
       likeCount: row._count.likes,
       isLiked: !!row.likes.length,
       isOwn: row.userId === viewerId,
+      hasReported: !!row.reports.length,
     };
   }
   private replyDto(row: ReplyRow, viewerId?: string) {
@@ -109,6 +120,7 @@ export class CommunityService {
       spoiler: row.spoiler,
       authorName: row.user.communityDisplayName,
       isOwn: row.userId === viewerId,
+      hasReported: !!row.reports.length,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -152,14 +164,20 @@ export class CommunityService {
           tx.communityReview.count({ where: visible }),
           viewerId
             ? tx.communityReview.findFirst({
-                where: { ...published, userId: viewerId },
+                where: {
+                  tmdbMovieId: movieId,
+                  userId: viewerId,
+                  state: { in: ['PUBLISHED', 'HIDDEN'] },
+                },
                 include: reviewInclude(viewerId),
               })
             : null,
         ]);
         return {
           items: rows.map((row) => this.dto(row, viewerId)),
-          viewerReview: own ? this.dto(own, viewerId) : null,
+          viewerReview:
+            own?.state === 'PUBLISHED' ? this.dto(own, viewerId) : null,
+          viewerReviewHidden: own?.state === 'HIDDEN',
           average:
             summary._avg.rating === null
               ? null
@@ -261,7 +279,7 @@ export class CommunityService {
         const [rows, total] = await Promise.all([
           tx.communityReply.findMany({
             where,
-            include: { user: author },
+            include: replyInclude(viewerId),
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             skip: offset,
             take: limit,
@@ -286,7 +304,7 @@ export class CommunityService {
       await this.requireName(tx, userId);
       const row = await tx.communityReply.create({
         data: { reviewId: id, userId, ...input },
-        include: { user: author },
+        include: replyInclude(userId),
       });
       return {
         reply: this.replyDto(row, userId),
@@ -314,7 +332,7 @@ export class CommunityService {
         ? await tx.communityReply.update({
             where: { id },
             data: input,
-            include: { user: author },
+            include: replyInclude(userId),
           })
         : null;
       if (!input) await tx.communityReply.delete({ where: { id } });

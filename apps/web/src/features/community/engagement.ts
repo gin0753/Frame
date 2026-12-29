@@ -3,8 +3,12 @@ import {
   useMutation,
   useIsMutating,
   type InfiniteData,
+  type QueryFilters,
 } from '@tanstack/react-query';
-import type { communityListSchema } from '@frame/contracts';
+import type {
+  communityListSchema,
+  communityReplyListSchema,
+} from '@frame/contracts';
 import type { RatingDeps } from '../ratings/queries';
 import {
   communityClient,
@@ -50,6 +54,60 @@ export function updateCommunityReviews(
     reviewFilter(deps, movieId),
     (data) => data && mapReviews(data, update),
   );
+}
+
+export async function markCommunityReported(
+  deps: RatingDeps,
+  movieId: number,
+  kind: 'REVIEW' | 'REPLY',
+  targetId: string,
+) {
+  assertCommunityCurrent(deps);
+  const filter: QueryFilters =
+    kind === 'REVIEW'
+      ? reviewFilter(deps, movieId)
+      : { queryKey: [...communityKeys.movie(deps.scope, movieId), 'replies'] };
+  const reads = deps.client
+    .getQueryCache()
+    .findAll(filter)
+    .filter((query) => query.state.data === undefined)
+    .map((query) => query.promise);
+  await deps.client.cancelQueries({
+    ...filter,
+    predicate: (query) =>
+      query.state.data !== undefined &&
+      (!filter.predicate || filter.predicate(query)),
+  });
+  const apply = () => {
+    if (!communityCurrent(deps)) return;
+    if (kind === 'REVIEW') {
+      updateCommunityReviews(deps, movieId, (row) =>
+        row.id === targetId && row.state === 'PUBLISHED'
+          ? { ...row, hasReported: true }
+          : row,
+      );
+    } else {
+      deps.client.setQueriesData<
+        InfiniteData<ReturnType<typeof communityReplyListSchema.parse>>
+      >(
+        filter,
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: page.items.map((row) =>
+                row.id === targetId ? { ...row, hasReported: true } : row,
+              ),
+            })),
+          },
+      );
+    }
+  };
+  apply();
+  // Initial reads may have started before the report committed. Reconcile them
+  // without cancelling their first load or issuing extra HTTP requests.
+  for (const read of reads) void read?.then(apply, () => {});
 }
 
 export function useCommunityLike(

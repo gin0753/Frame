@@ -2,6 +2,10 @@
 
 Stage 9.5C is accepted and frozen. Stage 9.5D adds review likes and single-level replies while retaining its visual language, public/private boundaries and production gates. Owner acceptance of this stage is pending. No reporting, moderation UI, nested replies, reply likes, recommendation changes or production activation is included.
 
+## Stage 9.5E status
+
+The final Stage 9.5D corrections passed the requested 32 focused tests before Owner authorized Stage 9.5E. [Community moderation](community-moderation.md) now records its implementation and verification, pending acceptance. Historical statements below that Stage 9.5E remained unauthorized are superseded by this update; Stage 9.5F and production activation remain unauthorized.
+
 ## Implementation
 
 The review list now uses real engagement counts. Like/unlike is idempotent, rejects self-likes, updates all cached review sorts/pages optimistically and restores the affected review's previous fields on failure. Scope checks prevent retired account generations from updating caches. Successful local likes do not reorder visible Top pages; the next read uses database ranking. Reply reads share the existing movie/session cache prefix, so public-name edits refresh review and reply names without invalidating Journal or recommendation queries.

@@ -1,12 +1,21 @@
 'use client';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
-import { Copy, Trash2, TriangleAlert } from 'lucide-react';
+import { Copy, Trash2, TriangleAlert, EyeOff } from 'lucide-react';
 import modal from '../reviews/review.module.css';
 import s from './community.module.css';
 
-export type ConfirmationKind = 'discard' | 'copy' | 'delete' | 'deleteReply';
+export type ConfirmationKind =
+  'discard' | 'copy' | 'delete' | 'deleteReply' | 'hide';
 const confirmations = {
+  hide: {
+    title: 'Hide this content?',
+    description:
+      'It will be removed from public view. Hidden reviews also suppress their discussion and FRAME rating. You can restore it later.',
+    action: 'Hide content',
+    icon: EyeOff,
+    destructive: true,
+  },
   discard: {
     title: 'Discard changes?',
     description: 'Your unsaved changes will be lost.',
@@ -45,12 +54,14 @@ export function CommunityConfirmation({
   cancel,
   accept,
   restoreFocus,
+  cancelLabel = 'Keep editing',
 }: {
   kind: ConfirmationKind;
   busy: boolean;
   cancel: () => void;
   accept: () => void;
   restoreFocus: () => void;
+  cancelLabel?: string;
 }) {
   const safeAction = useRef<HTMLButtonElement>(null);
   const content = confirmations[kind],
@@ -101,7 +112,7 @@ export function CommunityConfirmation({
               disabled={busy}
               onClick={cancel}
             >
-              Keep editing
+              {cancelLabel}
             </button>
             <button
               type="button"
