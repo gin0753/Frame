@@ -175,7 +175,9 @@ The intended deployment separates Next.js Web, NestJS API and PostgreSQL behind 
 
 ## Community moderation release gates
 
-[Stage 9.5E](community-moderation.md) is locally implemented and verified, pending Owner acceptance. Community remains production-disabled independently of the server-only administrator allowlist. No production feature switch, schema operation or deployment is authorized.
+Stage 9.5F's consolidated [community exit report and release checklist](community-integration.md#outstanding-release-checklist) records Owner acceptance of Stage 9.5A–F as locally complete and CLOSED, with F accepted as PASS WITH CONDITIONS on 29 December 2026. The actual production topology, address enforcement, verified-account eligibility, lifecycle/time-based retention, cross-client moderation freshness, independent backups and deployed access/performance/device checks remain unresolved release conditions. Production remains NO-GO; successful isolated recovery is not a production backup.
+
+[Community moderation](community-moderation.md) retains reporting, provisioning and lifecycle contracts. Community remains production-disabled independently of the server-only administrator allowlist. No production feature switch, schema operation or deployment is authorized.
 
 Before any separately authorized community release, verify the actual process/worker/instance topology and trusted client-address path. Current account/address limits are process-local, reset on restart and cannot guarantee shared enforcement across replicas. Raw socket addresses deliberately ignore untrusted forwarded headers; a proxy may group unrelated users. Validate the planned single-process deployment or implement reviewed shared/upstream enforcement before activation, without assuming the local proxy demonstrates production behavior.
 

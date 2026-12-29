@@ -9,7 +9,6 @@ import {
   communityReplyMutationSchema,
   communityReplySchema,
   communityReportResultSchema,
-  communityModerationAccessSchema,
   communityModerationReportsSchema,
   communityModerationHiddenSchema,
   communityModerationHistorySchema,
@@ -153,13 +152,6 @@ export const communityClient = {
       undefined,
       'POST',
       input,
-    ),
-  moderationAccess: (userId: string, signal?: AbortSignal) =>
-    communityRequest(
-      'community/moderation/access',
-      communityModerationAccessSchema,
-      userId,
-      signal,
     ),
   moderationReports: (userId: string, offset: number, signal?: AbortSignal) =>
     communityRequest(

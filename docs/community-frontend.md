@@ -10,6 +10,10 @@ The public composer reuses C2 Cinematic Modal styles and the existing segmented 
 
 The frontend omits the feature in production, matching the unchanged API production gate. Community read failures have an independent retry path. A narrow integration correction makes viewer-specific list reads require the expected-account header and a matching session; unscoped reads stay anonymous even when a cookie exists. This reuses the existing SessionGuard and LibraryIdentityGuard. OpenAPI and focused guard tests document and verify that boundary.
 
+## Stage 9.5F integration status
+
+Stage 9.5A–F is locally accepted and CLOSED: Owner accepted F as PASS WITH CONDITIONS on 29 December 2026. [Community integration and stage exit](community-integration.md) consolidates acceptance, final real-browser/API/PostgreSQL, security, performance and recovery evidence and the release checklist. Earlier pending-acceptance/unauthorized-substage statements describe historical boundaries. The accepted C visuals and disclosure model remain unchanged; production remains NO-GO and disabled, and subsequent stages require separate authorization.
+
 ## Verification evidence
 
 - Web TypeScript, focused ESLint and formatting checks; focused frontend tests cover anonymous reads, one shared summary/list request, offsets and sort keys, page deduplication, empty/error recovery, plain-text spoilers, public identity, explicit private copying, publication, failed drafts, deletion confirmation, account switching, late results, cache retirement and production omission. Existing private review modal, Movie Details and state tests are included.

@@ -129,19 +129,17 @@ export class ModerationService {
     return this.client().$transaction(
       async (tx) => {
         const where = { status: 'PENDING' as const };
-        const [rows, total] = await Promise.all([
-          tx.communityReport.findMany({
-            where,
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-            skip: offset,
-            take: limit,
-            include: {
-              review: { include: { user: author } },
-              reply: { include: replyInclude },
-            },
-          }),
-          tx.communityReport.count({ where }),
-        ]);
+        const rows = await tx.communityReport.findMany({
+          where,
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          skip: offset,
+          take: limit,
+          include: {
+            review: { include: { user: author } },
+            reply: { include: replyInclude },
+          },
+        });
+        const total = await tx.communityReport.count({ where });
         return {
           items: rows.map((row) => ({
             id: row.id,
@@ -165,16 +163,14 @@ export class ModerationService {
       async (tx) => {
         const where = { state: 'HIDDEN' as const };
         if (kind === 'REVIEW') {
-          const [rows, total] = await Promise.all([
-            tx.communityReview.findMany({
-              where,
-              include: { user: author },
-              orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-              skip: offset,
-              take: limit,
-            }),
-            tx.communityReview.count({ where }),
-          ]);
+          const rows = await tx.communityReview.findMany({
+            where,
+            include: { user: author },
+            orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+            skip: offset,
+            take: limit,
+          });
+          const total = await tx.communityReview.count({ where });
           return {
             items: rows.map((row) => this.reviewDto(row)),
             total,
@@ -182,16 +178,14 @@ export class ModerationService {
             limit,
           };
         }
-        const [rows, total] = await Promise.all([
-          tx.communityReply.findMany({
-            where,
-            include: replyInclude,
-            orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-            skip: offset,
-            take: limit,
-          }),
-          tx.communityReply.count({ where }),
-        ]);
+        const rows = await tx.communityReply.findMany({
+          where,
+          include: replyInclude,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          skip: offset,
+          take: limit,
+        });
+        const total = await tx.communityReply.count({ where });
         return {
           items: rows.map((row) => this.replyDto(row)),
           total,
@@ -205,14 +199,12 @@ export class ModerationService {
   async history(offset: number, limit: number) {
     return this.client().$transaction(
       async (tx) => {
-        const [rows, total] = await Promise.all([
-          tx.communityModerationAudit.findMany({
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            skip: offset,
-            take: limit,
-          }),
-          tx.communityModerationAudit.count(),
-        ]);
+        const rows = await tx.communityModerationAudit.findMany({
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: offset,
+          take: limit,
+        });
+        const total = await tx.communityModerationAudit.count();
         return {
           items: rows.map((row) => ({
             id: row.id,

@@ -4,7 +4,7 @@
 
 ## Community implementation status
 
-Stage 9.5E reporting and administrator moderation are implemented and locally verified, pending Owner acceptance; see [Community moderation](community-moderation.md) for contracts, privacy/lifecycle semantics, evidence and remaining release risks. Reports do not automatically hide content. Hidden reviews are excluded from public threads and FRAME ratings, and hidden replies from visible counts. All community production routes and UI remain disabled; this status authorizes neither Stage 9.5F nor deployment.
+Stages 9.5A–F are locally accepted, complete and CLOSED. [Community integration and stage exit](community-integration.md) records Stage 9.5F verification and Owner acceptance as PASS WITH CONDITIONS on 29 December 2026; [Community moderation](community-moderation.md) retains the reporting/provisioning contracts and lifecycle guide. Reports do not automatically hide content. Hidden reviews are excluded from public threads and FRAME ratings, and hidden replies from visible counts. All community production routes and UI remain disabled; no subsequent stage or deployment is authorized.
 
 ## 1. Product promise
 

@@ -1,10 +1,12 @@
 # Stage 9.5A — Community architecture baseline
 
-## Stage 9.5E implementation baseline
+## Stage 9.5F integration baseline
 
-Stage 9.5E moderation and abuse prevention are implemented and locally verified, pending Owner acceptance. [Community moderation](community-moderation.md) records reporting, the server-only verified-administrator allowlist, protected queues, transactional hide/restore/dismiss, minimal deletion-safe audits, API contracts and production limitations. This supersedes earlier deferral of moderation below. Production community routes and UI remain disabled; Stage 9.5F and deployment are not authorized.
+Stage 9.5A–F is locally accepted and CLOSED: Owner accepted F as PASS WITH CONDITIONS on 29 December 2026. [Community integration and stage exit](community-integration.md) is the maintained acceptance, integration/security/performance/recovery report. It supersedes earlier stage deferrals and pending-acceptance notes below; production remains NO-GO and disabled, and subsequent stages/deployment remain unauthorized. Measured whole-table engagement aggregates were replaced with batched page/own-review ID aggregates, and on-page own reviews are reused. Top ranking, visible counts, repeatable-read snapshots, lifecycle locks and API contracts are unchanged.
 
-## Stage 9.5D implementation baseline
+Reporting, administrator provisioning and transactional moderation/lifecycle contracts remain documented in [Community moderation](community-moderation.md).
+
+## Historical Stage 9.5D implementation baseline
 
 Stage 9.5C and its final interaction refinements are accepted and frozen. Stage 9.5D implements likes and single-level discussion against this baseline; its verification and Owner acceptance are recorded in [Community discussion](community-discussion.md). Earlier references below to future likes/replies or pending 9.5C acceptance are historical and superseded by this status. Reporting, administrator authorization and moderation remain deferred to 9.5E. Production community UI and routes remain disabled.
 

@@ -1,6 +1,10 @@
 # Stage 9.5E — Moderation and abuse prevention
 
-Implementation and local verification are complete; Owner acceptance is pending. The final Stage 9.5D corrections passed 32 focused tests before this stage began. This document supersedes earlier statements that Stage 9.5E was unauthorized or deferred. Stage 9.5F, production activation, committing, pushing and deployment remain unauthorized.
+This guide retains the reporting, administrator provisioning and moderation contracts, operational procedures and historical E verification. The final Stage 9.5D corrections passed 32 focused tests before E began. Current Owner acceptance and Stage 9.5 closure are recorded below; production access and deployment remain unauthorized.
+
+## Current stage-exit status
+
+Stage 9.5A–F is locally accepted and CLOSED: Owner accepted F as PASS WITH CONDITIONS on 29 December 2026. [Community integration and stage exit](community-integration.md) consolidates acceptance, final integration, performance, recovery, operational retention/freshness limitations and production-release checks. Historical deferral/pending-acceptance statements below are superseded. This document remains the canonical administrator-provisioning and moderation behavior guide; production remains NO-GO and no procedure here authorizes activation or a later stage.
 
 ## Delivered behavior
 

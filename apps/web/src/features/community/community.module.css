@@ -90,8 +90,7 @@
 }
 .entry a,
 .entry button,
-.feedback button,
-.textButton {
+.feedback button {
   color: #e5bf99;
   background: none;
   border: 0;
@@ -108,7 +107,6 @@
 .entry a:hover,
 .entry button:hover:not(:disabled),
 .feedback button:hover:not(:disabled),
-.textButton:hover:not(:disabled),
 .spoilerBar button:hover:not(:disabled) {
   color: var(--text-primary);
 }

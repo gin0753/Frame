@@ -202,6 +202,27 @@ test(
         201,
       );
       assert.equal(reply.reply.body, 'First reply');
+      for (const sort of ['top', 'latest']) {
+        const owner = await json(
+          `movies/7/community/reviews?sort=${sort}&limit=1`,
+          0,
+        );
+        assert.equal(owner.viewerReview.id, p1.id);
+        assert.equal(owner.viewerReview.likeCount, 2);
+        assert.equal(owner.viewerReview.replyCount, 1);
+      }
+      const editedWithEngagement = await json(
+        'community/reviews/' + p1.id,
+        0,
+        'PATCH',
+        {
+          rating: 8,
+          body: 'Edited review retaining engagement',
+          spoiler: false,
+        },
+      );
+      assert.equal(editedWithEngagement.likeCount, 2);
+      assert.equal(editedWithEngagement.replyCount, 1);
       const replyPath = 'community/replies/' + reply.reply.id;
       assert.equal(
         (

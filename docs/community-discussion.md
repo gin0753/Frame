@@ -1,10 +1,10 @@
 # Stage 9.5D — Likes and discussion
 
-Stage 9.5C is accepted and frozen. Stage 9.5D adds review likes and single-level replies while retaining its visual language, public/private boundaries and production gates. Owner acceptance of this stage is pending. No reporting, moderation UI, nested replies, reply likes, recommendation changes or production activation is included.
+Stage 9.5C is accepted and frozen. Stage 9.5D adds review likes and single-level replies while retaining its visual language, public/private boundaries and production gates. This document retains the D implementation and historical verification. Reporting and moderation are covered by [Community moderation](community-moderation.md); current accepted closure is recorded below. Nested replies and reply likes remain outside the approved scope.
 
-## Stage 9.5E status
+## Current integration status
 
-The final Stage 9.5D corrections passed the requested 32 focused tests before Owner authorized Stage 9.5E. [Community moderation](community-moderation.md) now records its implementation and verification, pending acceptance. Historical statements below that Stage 9.5E remained unauthorized are superseded by this update; Stage 9.5F and production activation remain unauthorized.
+Stage 9.5A–F is locally accepted and CLOSED as PASS WITH CONDITIONS by Owner on 29 December 2026. [Stage 9.5 integration](community-integration.md) supersedes historical pending-acceptance/deferred-stage statements below and records acceptance, final verification, measured query optimization and remaining release gates. Discussion semantics and the accepted UI remain frozen; production remains NO-GO and disabled, and the next stage requires separate authorization.
 
 ## Implementation
 

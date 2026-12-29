@@ -1,6 +1,6 @@
 # FRAME button interaction baseline — 28 December 2026
 
-The Owner requested a targeted interaction pass across Homepage, Discover, Search, For You, Movie Details, Library, Profile, Account settings and existing dialogs. This pass standardizes existing controls without changing page composition, business logic, authentication/privacy boundaries, APIs, database schema, recommendation rules or production community gates. Stage 9.5D remains unauthorized.
+The Owner requested a targeted interaction pass across Homepage, Discover, Search, For You, Movie Details, Library, Profile, Account settings and existing dialogs. This pass standardizes existing controls without changing page composition, business logic, authentication/privacy boundaries, APIs, database schema, recommendation rules or production community gates. This accepted interaction baseline remains frozen within [locally closed Stage 9.5](community-integration.md); production activation and the next stage remain unauthorized.
 
 ## Interaction behavior
 

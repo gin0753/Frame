@@ -29,12 +29,6 @@ const replyInclude = (viewerId?: string) => ({
 const reviewInclude = (viewerId?: string) => ({
   user: author,
   reports: viewerReports(viewerId),
-  _count: {
-    select: {
-      likes: true,
-      replies: { where: { state: 'PUBLISHED' as const } },
-    },
-  },
   likes: {
     where: { userId: { in: viewerId ? [viewerId] : [] } },
     select: { userId: true },
@@ -72,12 +66,16 @@ export class CommunityService {
       });
     });
   }
-  private dto(row: ReviewRow, viewerId?: string) {
+  private dto(
+    row: ReviewRow,
+    viewerId?: string,
+    counts = { likes: 0, replies: 0 },
+  ) {
     const common = {
       id: row.id,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
-      replyCount: row._count.replies,
+      replyCount: counts.replies,
     };
     if (row.state === 'DELETED')
       return {
@@ -105,11 +103,43 @@ export class CommunityService {
       body: row.body,
       spoiler: row.spoiler,
       authorName: row.user.communityDisplayName,
-      likeCount: row._count.likes,
+      likeCount: counts.likes,
       isLiked: !!row.likes.length,
       isOwn: row.userId === viewerId,
       hasReported: !!row.reports.length,
     };
+  }
+  private async reviewDtos(
+    tx: Prisma.TransactionClient,
+    rows: ReviewRow[],
+    viewerId?: string,
+  ) {
+    const ids = [...new Set(rows.map((row) => row.id))];
+    if (!ids.length) return [];
+    // Restrict aggregates to the page/own review. Prisma relation _count groups
+    // entire like/reply tables, even when fetching one author's own review.
+    const likes = await tx.communityReviewLike.groupBy({
+      by: ['reviewId'],
+      where: { reviewId: { in: ids } },
+      _count: { _all: true },
+    });
+    const replies = await tx.communityReply.groupBy({
+      by: ['reviewId'],
+      where: { reviewId: { in: ids }, state: 'PUBLISHED' },
+      _count: { _all: true },
+    });
+    const likeCounts = new Map(
+      likes.map((row) => [row.reviewId, row._count._all]),
+    );
+    const replyCounts = new Map(
+      replies.map((row) => [row.reviewId, row._count._all]),
+    );
+    return rows.map((row) =>
+      this.dto(row, viewerId, {
+        likes: likeCounts.get(row.id) ?? 0,
+        replies: replyCounts.get(row.id) ?? 0,
+      }),
+    );
   }
   private replyDto(row: ReplyRow, viewerId?: string) {
     if (!row.user.communityDisplayName) throw new ServiceUnavailableException();
@@ -142,41 +172,43 @@ export class CommunityService {
             { state: 'DELETED', replies: { some: { state: 'PUBLISHED' } } },
           ],
         };
-        const [rows, summary, threadCount, own] = await Promise.all([
-          tx.communityReview.findMany({
-            where: visible,
-            include: reviewInclude(viewerId),
-            orderBy: [
-              ...(sort === 'top'
-                ? [{ likes: { _count: 'desc' as const } }]
-                : []),
-              { createdAt: 'desc' },
-              { id: 'desc' },
-            ],
-            skip: offset,
-            take: limit,
-          }),
-          tx.communityReview.aggregate({
-            where: published,
-            _avg: { rating: true },
-            _count: { _all: true },
-          }),
-          tx.communityReview.count({ where: visible }),
-          viewerId
-            ? tx.communityReview.findFirst({
-                where: {
-                  tmdbMovieId: movieId,
-                  userId: viewerId,
-                  state: { in: ['PUBLISHED', 'HIDDEN'] },
-                },
-                include: reviewInclude(viewerId),
-              })
-            : null,
-        ]);
+        const rows = await tx.communityReview.findMany({
+          where: visible,
+          include: reviewInclude(viewerId),
+          orderBy: [
+            ...(sort === 'top' ? [{ likes: { _count: 'desc' as const } }] : []),
+            { createdAt: 'desc' },
+            { id: 'desc' },
+          ],
+          skip: offset,
+          take: limit,
+        });
+        const summary = await tx.communityReview.aggregate({
+          where: published,
+          _avg: { rating: true },
+          _count: { _all: true },
+        });
+        const threadCount = await tx.communityReview.count({ where: visible });
+        const own = viewerId
+          ? (rows.find((row) => row.userId === viewerId) ??
+            (await tx.communityReview.findFirst({
+              where: {
+                tmdbMovieId: movieId,
+                userId: viewerId,
+                state: { in: ['PUBLISHED', 'HIDDEN'] },
+              },
+              include: reviewInclude(viewerId),
+            })))
+          : null;
+        const ownPublished = own?.state === 'PUBLISHED' ? own : null;
+        const mapped = await this.reviewDtos(
+          tx,
+          ownPublished ? [...rows, ownPublished] : rows,
+          viewerId,
+        );
         return {
-          items: rows.map((row) => this.dto(row, viewerId)),
-          viewerReview:
-            own?.state === 'PUBLISHED' ? this.dto(own, viewerId) : null,
+          items: mapped.slice(0, rows.length),
+          viewerReview: ownPublished ? mapped[rows.length] : null,
           viewerReviewHidden: own?.state === 'HIDDEN',
           average:
             summary._avg.rating === null
@@ -233,14 +265,12 @@ export class CommunityService {
         await removeReviewContent(tx, id);
         return { deleted: true };
       }
-      return this.dto(
-        await tx.communityReview.update({
-          where: { id },
-          data: input,
-          include: reviewInclude(userId),
-        }),
-        userId,
-      );
+      const updated = await tx.communityReview.update({
+        where: { id },
+        data: input,
+        include: reviewInclude(userId),
+      });
+      return (await this.reviewDtos(tx, [updated], userId))[0];
     });
   }
   async like(userId: string, id: string, liked: boolean) {
@@ -276,16 +306,14 @@ export class CommunityService {
         });
         if (!parent) throw new NotFoundException();
         const where = { reviewId: id, state: 'PUBLISHED' as const };
-        const [rows, total] = await Promise.all([
-          tx.communityReply.findMany({
-            where,
-            include: replyInclude(viewerId),
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-            skip: offset,
-            take: limit,
-          }),
-          tx.communityReply.count({ where }),
-        ]);
+        const rows = await tx.communityReply.findMany({
+          where,
+          include: replyInclude(viewerId),
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          skip: offset,
+          take: limit,
+        });
+        const total = await tx.communityReply.count({ where });
         return {
           items: rows.map((row) => this.replyDto(row, viewerId)),
           total,
