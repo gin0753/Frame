@@ -316,3 +316,15 @@ it('provides authenticated identity and logout inside the mobile navigation', as
   expect(auth.logout).toHaveBeenCalledTimes(1);
   expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
 });
+
+it('marks For You current and preserves its sign-in return in the shared shell', () => {
+  render(<Header context="for-you" signInHref="/login?next=%2Ffor-you" />);
+  expect(screen.getByRole('link', { name: 'For You' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    '/login?next=%2Ffor-you',
+  );
+});

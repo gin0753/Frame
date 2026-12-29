@@ -26,7 +26,7 @@
   outline-offset: -1px;
 }
 .field input[aria-invalid='true'] {
-  border-color: #d69b8a;
+  border-color: var(--text-secondary);
 }
 .fieldFoot {
   display: flex;
@@ -53,20 +53,17 @@
   min-height: 46px;
   border-radius: 6px;
 }
-.formActions button:active:not(:disabled) {
-  transform: translateY(1px);
-}
 .formActions .deleteConfirm {
-  color: #fff5ed;
-  background: #874f40;
-  border: 1px solid #a76958;
+  color: var(--text-primary);
+  background: var(--destructive);
+  border: 1px solid var(--destructive);
 }
 .formActions .deleteConfirm:hover:not(:disabled) {
-  background: #9a5c4a;
+  background: var(--destructive-hover);
 }
 .error {
   margin-top: 0.8rem;
-  color: #efb4a3;
+  color: var(--text-primary);
   font-size: 0.875rem;
   line-height: 1.7;
 }
@@ -76,7 +73,7 @@
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  color: #c7d3b7;
+  color: var(--text-secondary);
   font-size: 0.8125rem;
   line-height: 1.6;
 }
@@ -121,8 +118,7 @@
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: #0009;
-  backdrop-filter: blur(4px);
+  background: #000b;
 }
 .dialog {
   position: fixed;
@@ -135,15 +131,18 @@
   overflow-y: auto;
   padding: 1.5rem;
   color: var(--text-primary);
-  background: linear-gradient(145deg, #20212666, #10111300 52%), var(--canvas);
-  border: 1px solid #ffffff24;
-  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
   box-shadow:
     0 24px 90px #0009,
     0 0 0 1px #0002;
 }
 .dialog button {
   font-family: inherit;
+}
+.dialog .field input {
+  background: var(--canvas);
 }
 .dialogTitle {
   font-size: 1.625rem;
@@ -162,8 +161,8 @@
   position: absolute;
   top: 1rem;
   right: 1rem;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 4px;

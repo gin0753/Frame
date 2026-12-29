@@ -60,6 +60,203 @@ export const displayNameSchema = z
   .describe(
     'Outer whitespace is trimmed before validation. Existing Zod string bounds count Unicode code points, not UTF-16 code units; OpenAPI does not model trimming.',
   );
+export const communityIdentitySchema = z.strictObject({
+  communityDisplayName: displayNameSchema.nullable(),
+});
+export const communityIdentityInputSchema = z.strictObject({
+  communityDisplayName: displayNameSchema,
+});
+export const communityReviewInputSchema = z.strictObject({
+  rating: z.number().int().min(1).max(10),
+  body: z.string().trim().min(1).max(5000),
+  spoiler: z.boolean(),
+});
+export const communityReviewParamsSchema = z.strictObject({
+  reviewId: z.uuid(),
+});
+export const communityListQuerySchema = z.strictObject({
+  sort: z.enum(['top', 'latest']).default('top'),
+  offset: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,5})$/)
+    .default('0'),
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]|10)$/)
+    .default('10'),
+});
+export const communityPublishedReviewSchema = z.strictObject({
+  id: z.uuid(),
+  rating: z.number().int().min(1).max(10),
+  body: z.string(),
+  spoiler: z.boolean(),
+  authorName: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  likeCount: z.number().int().nonnegative(),
+  isOwn: z.boolean(),
+  state: z.literal('PUBLISHED'),
+  isLiked: z.boolean(),
+  hasReported: z
+    .boolean()
+    .describe(
+      'Whether the matching authenticated viewer previously reported this content, including resolved or dismissed reports. Always false for anonymous reads.',
+    ),
+  replyCount: z.number().int().nonnegative(),
+});
+export const communityDeletedReviewSchema =
+  communityPublishedReviewSchema.extend({
+    state: z.literal('DELETED'),
+    rating: z.null(),
+    body: z.null(),
+    authorName: z.null(),
+    spoiler: z.literal(false),
+    isOwn: z.literal(false),
+    isLiked: z.literal(false),
+    hasReported: z.literal(false),
+    likeCount: z.literal(0),
+  });
+export const communityReviewSchema = z.discriminatedUnion('state', [
+  communityPublishedReviewSchema,
+  communityDeletedReviewSchema,
+]);
+export const communityListSchema = z.strictObject({
+  items: z.array(communityReviewSchema),
+  viewerReview: communityPublishedReviewSchema.nullable(),
+  viewerReviewHidden: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only the matching authenticated viewer can learn that their own review is hidden. No hidden text or rating is returned.',
+    ),
+  average: z.number().nullable(),
+  reviewCount: z.number().int().nonnegative(),
+  threadCount: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityDeleteSchema = z.strictObject({ deleted: z.boolean() });
+export const communityReplyInputSchema = z.strictObject({
+  body: z.string().trim().min(1).max(1000),
+  spoiler: z.boolean(),
+});
+export const communityReplyParamsSchema = z.strictObject({ replyId: z.uuid() });
+export const communityReplyListQuerySchema = communityListQuerySchema.omit({
+  sort: true,
+});
+export const communityReplySchema = z.strictObject({
+  id: z.uuid(),
+  reviewId: z.uuid(),
+  body: z.string(),
+  spoiler: z.boolean(),
+  authorName: z.string(),
+  isOwn: z.boolean(),
+  hasReported: z
+    .boolean()
+    .describe(
+      'Whether the matching authenticated viewer previously reported this reply. Always false for anonymous reads.',
+    ),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const communityReplyListSchema = z.strictObject({
+  items: z.array(communityReplySchema),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityLikeSchema = z.strictObject({
+  reviewId: z.uuid(),
+  likeCount: z.number().int().nonnegative(),
+  isLiked: z.boolean(),
+});
+export const communityReplyMutationSchema = z.strictObject({
+  reply: communityReplySchema.nullable(),
+  reviewId: z.uuid(),
+  replyCount: z.number().int().nonnegative(),
+  threadDeleted: z.boolean(),
+});
+export const communityTargetKindSchema = z.enum(['REVIEW', 'REPLY']);
+export const communityTargetParamsSchema = z.strictObject({
+  kind: communityTargetKindSchema,
+  targetId: z.uuid(),
+});
+export const communityReportReasonSchema = z.enum([
+  'SPAM',
+  'HARASSMENT',
+  'INAPPROPRIATE',
+  'SPOILERS',
+  'OTHER',
+]);
+export const communityReportInputSchema = z.strictObject({
+  reason: communityReportReasonSchema,
+  details: z.string().trim().max(1000).optional(),
+});
+export const communityReportResultSchema = z.strictObject({
+  submitted: z.literal(true),
+});
+export const communityReportParamsSchema = z.strictObject({
+  reportId: z.uuid(),
+});
+export const communityModerationAccessSchema = z.strictObject({
+  allowed: z.literal(true),
+});
+export const communityModerationInputSchema = z.strictObject({
+  state: z.enum(['HIDDEN', 'PUBLISHED']),
+});
+export const communityModerationTargetSchema = z.strictObject({
+  id: z.uuid(),
+  kind: communityTargetKindSchema,
+  reviewId: z.uuid(),
+  movieId: z.number().int(),
+  parentState: z.enum(['PUBLISHED', 'HIDDEN', 'DELETED']),
+  state: z.enum(['PUBLISHED', 'HIDDEN']),
+  body: z.string(),
+  authorName: z.string(),
+  rating: z.number().nullable(),
+  spoiler: z.boolean(),
+});
+export const communityModerationReportSchema = z.strictObject({
+  id: z.uuid(),
+  reason: communityReportReasonSchema,
+  details: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  target: communityModerationTargetSchema,
+});
+export const communityModerationReportsSchema = z.strictObject({
+  items: z.array(communityModerationReportSchema),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityModerationHiddenQuerySchema =
+  communityReplyListQuerySchema.extend({ kind: communityTargetKindSchema });
+export const communityModerationHiddenSchema = z.strictObject({
+  items: z.array(communityModerationTargetSchema),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityModerationHistorySchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      action: z.enum(['DISMISS', 'HIDE', 'RESTORE']),
+      kind: communityTargetKindSchema,
+      targetId: z.uuid().nullable(),
+      administratorPresent: z.boolean(),
+      reason: communityReportReasonSchema.nullable(),
+      createdAt: z.iso.datetime(),
+    }),
+  ),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityModerationResultSchema = z.strictObject({
+  movieId: z.number().int(),
+  reviewId: z.uuid(),
+});
 // Count UTF-8 bytes without a Node or browser-specific dependency.
 const utf8Length = (value: string) => {
   let bytes = 0;
@@ -307,7 +504,45 @@ export const authContracts = {
   },
 } as const;
 
+const preferredGenreIdsSchema = z
+  .array(z.number().int().positive().max(2147483647))
+  .max(3)
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    'Genre IDs must be unique',
+  );
+export const updateGenrePreferencesRequestSchema = z.strictObject({
+  genreIds: preferredGenreIdsSchema,
+});
+export const genrePreferencesResponseSchema = z.strictObject({
+  genreIds: preferredGenreIdsSchema.refine(
+    (ids) => ids.every((id, index) => index === 0 || ids[index - 1]! < id),
+    'Genre IDs must be in ascending order',
+  ),
+});
+export type UpdateGenrePreferencesRequest = z.infer<
+  typeof updateGenrePreferencesRequestSchema
+>;
+export type GenrePreferencesResponse = z.infer<
+  typeof genrePreferencesResponseSchema
+>;
+
 export const userContracts = {
+  getGenrePreferences: {
+    method: 'get',
+    path: '/api/v1/me/genre-preferences',
+    operationId: 'getGenrePreferences',
+    response: genrePreferencesResponseSchema,
+    successStatus: 200,
+  },
+  updateGenrePreferences: {
+    method: 'put',
+    path: '/api/v1/me/genre-preferences',
+    operationId: 'updateGenrePreferences',
+    request: updateGenrePreferencesRequestSchema,
+    response: genrePreferencesResponseSchema,
+    successStatus: 200,
+  },
   deletionChallenge: {
     method: 'post',
     path: '/api/v1/me/deletion-challenge',
@@ -373,6 +608,89 @@ export const movieSummarySchema = z.strictObject({
   attribution: z.strictObject({ provider: z.literal('tmdb'), sourceUrl: url }),
 });
 export type MovieSummary = z.infer<typeof movieSummarySchema>;
+export const recommendationQuerySchema = z.strictObject({
+  sourcePage: z
+    .string()
+    .regex(/^[1-3]$/)
+    .default('1'),
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]|1[0-9]|2[0-4])$/)
+    .default('12'),
+  excludeIds: z
+    .string()
+    .max(791)
+    .regex(/^(?:[1-9]\d{0,9}(?:,[1-9]\d{0,9}){0,71})?$/)
+    .refine((value) => {
+      const ids = value ? value.split(',').map(Number) : [];
+      return (
+        ids.every((id) => id <= 2147483647) && new Set(ids).size === ids.length
+      );
+    }, 'Exclude up to 72 unique valid movie IDs')
+    .optional()
+    .describe(
+      'Optional comma-separated unique positive movie IDs (maximum 72, IDs <= 2147483647); empty means none. Client sends ascending order. Applied after scoring, before selection.',
+    ),
+});
+export const recommendationReasonSchema = z.discriminatedUnion('code', [
+  z.strictObject({ code: z.literal('EXPLICIT_GENRE'), genreId: identity }),
+  z.strictObject({ code: z.literal('BEHAVIORAL_GENRE'), genreId: identity }),
+  z.strictObject({
+    code: z.literal('FAVORITE_SEED'),
+    tmdbMovieId: identity,
+    title: text.nullable(),
+  }),
+  z.strictObject({
+    code: z.literal('HIGH_RATING_SEED'),
+    tmdbMovieId: identity,
+    title: text.nullable(),
+  }),
+  ...(['TRENDING', 'POPULAR', 'AUDIENCE_QUALITY', 'GENERIC'] as const).map(
+    (code) => z.strictObject({ code: z.literal(code) }),
+  ),
+]);
+export const recommendationResponseSchema = z
+  .strictObject({
+    items: z
+      .array(
+        z.strictObject({
+          movie: movieSummarySchema,
+          reason: recommendationReasonSchema,
+        }),
+      )
+      .max(24),
+    limit: z.number().int().min(1).max(24),
+    mode: z.enum(['personalized', 'negative_only', 'generic']),
+    completeness: z.enum(['complete', 'partial']),
+    nextSourcePage: z
+      .number()
+      .int()
+      .min(1)
+      .max(3)
+      .nullable()
+      .describe(
+        'Current window for unused results or partial retry, next window when available, or null for bounded exhaustion. Does not guarantee eligible films.',
+      ),
+  })
+  .refine(
+    (value) =>
+      value.items.length <= value.limit &&
+      new Set(value.items.map((item) => item.movie.id)).size ===
+        value.items.length,
+    'Recommendation items must be unique and within the requested limit',
+  );
+export type RecommendationQuery = z.infer<typeof recommendationQuerySchema>;
+export type RecommendationReason = z.infer<typeof recommendationReasonSchema>;
+export type RecommendationResponse = z.infer<
+  typeof recommendationResponseSchema
+>;
+export const recommendationContract = {
+  method: 'get',
+  path: '/api/v1/me/recommendations',
+  operationId: 'getRecommendations',
+  query: recommendationQuerySchema,
+  response: recommendationResponseSchema,
+} as const;
 const person = z.strictObject({ id: identity, name: text });
 export const movieDetailSchema = movieSummarySchema.extend({
   genres: z.array(genreSchema),

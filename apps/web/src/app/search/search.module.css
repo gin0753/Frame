@@ -8,12 +8,6 @@
   line-height: 1.15;
   letter-spacing: -0.035em;
 }
-.description {
-  margin-top: 0.75rem;
-  font-size: 0.9375rem;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
 .form {
   max-width: 48rem;
   margin-top: 1.5rem;
@@ -197,7 +191,7 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
+  width: 44px;
   height: 44px;
   margin-inline: -0.5rem;
   border-radius: 4px;
@@ -206,8 +200,9 @@
 .controls .clear:disabled {
   visibility: hidden;
 }
-.controls .clear:hover {
-  color: #f3dfcc;
+.controls .clear:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: #ffffff0c;
 }
 .controls .clear:focus-visible {
   outline: 2px solid #e8b78f;
@@ -218,14 +213,14 @@
   display: flex;
   gap: 1rem;
   padding: 0.75rem 1.1rem;
-  border: 1px solid #e0ba9633;
+  border: 1px solid var(--stroke);
   border-radius: 5px;
-  background: #d0a17b21;
-  color: #f3dfcc;
+  background: var(--surface);
+  color: var(--text-primary);
   font-size: 0.85rem;
 }
-.controls .submit:hover {
-  background: #d0a17b38;
+.controls .submit:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 .controls .submit:focus-visible {
   outline: 2px solid #e8b78f;

@@ -34,6 +34,7 @@ it.each([
   ['Home', 'Home', '/'],
   ['Search', 'Search', '/search'],
   ['Discover', 'Discover', '/discover'],
+  ['For You', 'For You', '/for-you'],
   ['My library', 'Personal Library', '/library'],
 ])(
   'describes %s after 200ms without wrapping or changing its link',
@@ -80,7 +81,7 @@ it('keeps the existing account gate and missing-film destinations', () => {
   ).not.toBeInTheDocument();
   auth.authenticated = true;
   view.rerender(<Sidebar className="existing-rail" showLibrary={false} />);
-  expect(screen.getAllByRole('link')).toHaveLength(3);
+  expect(screen.getAllByRole('link')).toHaveLength(4);
 });
 it('does not schedule hover content on a device without hover capability', () => {
   vi.stubGlobal(

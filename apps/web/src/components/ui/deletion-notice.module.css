@@ -39,6 +39,7 @@
   border-radius: 4px;
   color: var(--text-secondary);
 }
-.dismiss:hover {
+.dismiss:hover:not(:disabled) {
   color: var(--text-primary);
+  background: #ffffff0c;
 }

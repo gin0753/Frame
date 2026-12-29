@@ -283,7 +283,7 @@ export function DiscoverFilters({
       </div>
       <div className={styles.actions}>
         <Button
-          variant="ghost"
+          variant="secondary"
           type="button"
           disabled={!canReset}
           onClick={() =>

@@ -21,6 +21,7 @@ export function authReturnDestination(search: string): string {
     )
   )
     return '/';
+  if (url.pathname === '/for-you' && !url.search) return '/for-you';
   const input = Object.fromEntries(url.searchParams);
   const valid =
     url.pathname === '/library'

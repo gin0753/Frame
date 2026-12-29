@@ -2,6 +2,10 @@
 
 **Status:** Stage 0.3 architecture baseline · **Date:** 2026-10-23 · **Scope:** V1 only
 
+## Community implementation status
+
+Stages 9.5A–F are locally accepted, complete and CLOSED. [Community integration and stage exit](community-integration.md) records Stage 9.5F verification and Owner acceptance as PASS WITH CONDITIONS on 29 December 2026; [Community moderation](community-moderation.md) retains the reporting/provisioning contracts and lifecycle guide. Reports do not automatically hide content. Hidden reviews are excluded from public threads and FRAME ratings, and hidden replies from visible counts. All community production routes and UI remain disabled; no subsequent stage or deployment is authorized.
+
 ## 1. Product promise
 
 FRAME is a premium cinematic **movie discovery and personal movie journal**. A visitor can discover a film, understand what it is, save it, record a rating/review after watching, and receive relevant movie suggestions. FRAME **does not stream films** and is not a social network.
@@ -42,9 +46,21 @@ FRAME is a premium cinematic **movie discovery and personal movie journal**. A v
 
 ## 5. Explicitly out of scope
 
-Streaming/playback; public reviews, comments, likes or social graph; follower notifications; paid subscriptions; mobile native apps; moderation console; multi-provider watch availability guarantees; scraping critic sites; AI chatbot; ML recommendations; rich-text review editor; editable movie metadata; multi-language content localization. Reconsider only through a separately approved change request; **V1 is frozen after Stage 15**.
+Streaming/playback; social follows or a public feed; follower notifications; paid subscriptions; mobile native apps; multi-provider watch availability guarantees; scraping critic sites; AI chatbot; ML recommendations; rich-text review editor; editable movie metadata; multi-language content localization. Reconsider only through a separately approved change request; **V1 is frozen after Stage 15**.
+
+**Owner-approved Stage 9.5 exception:** Movie Details will include independent public community reviews, likes on reviews, single-level replies, reporting and a protected lightweight moderation page. Public display names are explicitly configured independently of account identity. Public review ratings produce a separate FRAME average; private Journal records and the frozen recommendation algorithm remain independent. Implementation is staged and production activation remains gated on moderation and abuse prevention. See [Stage 9.5A architecture](community-architecture.md).
+
+**Stage 9.5D implementation:** Stage 9.5C is accepted and frozen. Likes now supply actual Top ranking; single-level replies load lazily in collapsed threads with chronological offset pagination. The same movie/session spoiler rules apply to reviews and replies. Deleted reviews become anonymous, non-rating placeholders only while replies survive; account deletion removes the account's authored content while preserving unrelated replies. New interactions are blocked on closed threads, with own-reply deletion retained. Production stays disabled; reporting and moderation remain deferred. See [discussion implementation and verification](community-discussion.md).
+
+**Owner-approved Stage 9.5C design refinement, 28 December 2026:** Community Reviews uses a subtle combined FRAME/TMDB rating panel, one eligible review count, single-column reviews and Top/Latest underline navigation. Private and public display names and their independent previews are managed in My profile, with public-name controls under Community profile; initial public-name setup remains available during first public publication. Account settings retains account information and security/deletion controls without duplicate identity editors. Movie Details has no name-editing action. A movie-scoped Show spoilers switch applies to all spoiler reviews and later pages, with individual Reveal/Hide overrides retained across sorting. All spoiler reviews start collapsed regardless of ownership, explicitly superseding the earlier own-review exception. Global changes reset individual overrides; changing movie/account resets disclosure synchronously and Watched status does not reveal content. Apply the same policy to replies in separately authorized Stage 9.5D. Top/Latest may coincide until likes exist; no engagement is fabricated. Production community features remain disabled. See the [approved interaction details](community-architecture.md#owner-approved-review-experience---28-december-2026) and [frontend verification record](community-frontend.md).
 
 ## 6. UX and visual baseline
+
+**Stage 9.1 Owner acceptance — 18 December 2026:** For You uses D2 — Refined Lens with G2 — Adaptive Popover / Mobile Sheet, Refined Gold highlight-only genre selection, interactive cinematic preview, visible explainable reasons, responsive layout and reduced motion. Optional account-level genre preferences and the accepted product/interaction details are recorded in the [Stage 9 design baseline](recommendations-design.md). This closes design/prototype work only; Stage 9.2 production implementation and activation remain separately gated. Earlier visual alternatives are development comparisons, not additional product layouts.
+
+**Stage 9.3B recommendation policy, Owner approved 27 December 2026:** optional genre choices have equal positive importance, with no hidden priority from selection order or positive behavioral reinforcement. Preserve the evaluated existing negative behavioral contribution (C2); users without explicit preferences retain behavioral recommendations. Preferences are signals, not hard filters or equal-count quotas. Keep transparent evidence-based reasons and the approved D2/G2 experience. A displayed primary reason is not the film's complete genre membership.
+
+For complete 12-film batches, preserve the highest-scoring eight and flexible 8+2+2 source opportunities. Aim softly for two suitable films per selected genre and approximately 60% maximum genre concentration using complete actual output metadata, including overlapping genres. Source coverage, negative signals, quality, protected films and scarce alternatives can prevent those targets. Do not move concentration to another genre or fabricate explanations to suggest balance. Scoring components, account exclusions, exploration limits, UI, API contracts and production gates remain unchanged; Stage 9.3B implementation remains subject to Owner acceptance.
 
 ### Premium consumer product design and frontend craftsmanship
 

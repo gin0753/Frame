@@ -36,7 +36,7 @@ type Props = {
   movieId: number;
   title: string;
   primary?: Collection;
-  presentation?: 'gallery' | 'compact' | 'detail';
+  presentation?: 'gallery' | 'compact' | 'detail' | 'watchlist';
   focusFallbackId?: string;
 };
 
@@ -139,7 +139,7 @@ function Actions({
     >
       <div
         className={
-          presentation === 'detail'
+          presentation === 'detail' || presentation === 'watchlist'
             ? ui.buttons
             : `${ui.overlayButtons} ${presentation === 'gallery' ? styles.finalActions : ui.buttons}`
         }
@@ -163,7 +163,9 @@ function Actions({
           ) : (
             <Icon size={17} aria-hidden="true" />
           )}
-          {presentation === 'detail' && <span>Watchlist</span>}
+          {(presentation === 'detail' || presentation === 'watchlist') && (
+            <span>Watchlist</span>
+          )}
         </button>
         {presentation === 'detail' &&
           (['favorites', 'watched'] as const).map((collection) => {
@@ -197,7 +199,7 @@ function Actions({
               </button>
             );
           })}
-        {presentation !== 'detail' && (
+        {presentation !== 'detail' && presentation !== 'watchlist' && (
           <Menu.Root
             modal={false}
             open={anonymous || unavailable ? false : menuOpen}

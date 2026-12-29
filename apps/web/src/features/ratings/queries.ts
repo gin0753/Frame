@@ -3,6 +3,7 @@ import type { JournalHistoryQuery } from '@frame/contracts';
 import type { AuthScope } from '../auth/slice';
 import { LibraryError } from '../library/client';
 import { ratingsClient } from './client';
+import { invalidateRecommendations } from '../recommendations/keys';
 
 type Scope = { userId: string; generation: number };
 export type RatingDeps = {
@@ -125,6 +126,14 @@ export function executeRating(
         } catch (e) {
           throw failure(deps, e);
         }
+      },
+      onSuccess: async () => {
+        if (current(deps))
+          await invalidateRecommendations(
+            deps.client,
+            deps.scope,
+            score === null ? [] : [id],
+          );
       },
       onSettled: async () => {
         if (!current(deps)) {

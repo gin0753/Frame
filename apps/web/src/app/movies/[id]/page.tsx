@@ -16,6 +16,7 @@ import { ReviewControl } from '@/features/reviews/review-control';
 import reviewStyles from '@/features/reviews/review.module.css';
 import ratingStyles from '@/features/ratings/rating.module.css';
 import styles from './detail.module.css';
+import { CommunitySection } from '@/features/community/community-section';
 
 type Props = { params: Promise<{ id: string }> };
 export const dynamic = 'force-dynamic';
@@ -232,6 +233,15 @@ export default async function MovieDetailPage({ params }: Props) {
                 ))}
               </ul>
             </section>
+          )}
+          {process.env.NODE_ENV !== 'production' && (
+            <CommunitySection
+              movieId={m.id}
+              title={m.title}
+              artwork={backdrop.src || undefined}
+              tmdbAverage={m.voteAverage}
+              tmdbCount={m.voteCount}
+            />
           )}
           <a className={styles.source} href={m.attribution.sourceUrl}>
             View this film on TMDB <ArrowUpRight size={14} aria-hidden="true" />

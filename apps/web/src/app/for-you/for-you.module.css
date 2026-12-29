@@ -1,0 +1,822 @@
+.page {
+  min-height: 100vh;
+  background: #101113;
+  color: var(--text-primary);
+}
+
+.curatedMain {
+  min-height: calc(100svh - 76px);
+}
+.curatedHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 42px 0 28px;
+}
+.curatedHeader > div:first-child {
+  min-width: 0;
+}
+.curatedHeader h1 {
+  font: 400 clamp(45px, 4.5vw, 68px)/1 var(--font-display);
+  letter-spacing: -0.03em;
+  margin: 13px 0 10px;
+}
+.curatedHeader h1 em {
+  color: #d6a47d;
+  font-weight: 400;
+}
+.curatedHeader > div:first-child > p:last-child {
+  color: #a9a7a6;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lens {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.8fr);
+  min-height: 620px;
+  background: #1b1918;
+  border: 1px solid #ffffff12;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.lensStage {
+  position: relative;
+  min-height: 620px;
+  overflow: hidden;
+  animation: lens-arrive 0.32s ease both;
+}
+.lensBackdrop,
+.lensGradient {
+  position: absolute;
+  inset: 0;
+}
+.lensGradient {
+  background:
+    linear-gradient(
+      0deg,
+      #101113fc 0%,
+      #101113dc 24%,
+      #10111366 58%,
+      #1011130d 90%
+    ),
+    linear-gradient(90deg, #10111366, transparent 80%);
+}
+.lensContent {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: clamp(25px, 4vw, 55px);
+  max-width: 600px;
+}
+.lensContent h2 {
+  font: 400 clamp(48px, 5vw, 76px)/0.98 var(--font-display);
+  letter-spacing: -0.03em;
+  margin: 17px 0 12px;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 20px #0005;
+}
+.lensMeta {
+  color: #e0d8d1;
+  font-size: 12px;
+}
+.lensSynopsis {
+  color: #cac3be;
+  font-size: 13px;
+  line-height: 1.7;
+  max-width: 440px;
+  margin-top: 17px;
+}
+.lensReason {
+  color: #eac09c;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 20px;
+}
+.lensReason svg {
+  flex: none;
+}
+.lensPanel {
+  padding: 32px 24px 22px;
+  min-width: 0;
+  background: #211d1b;
+  display: flex;
+  flex-direction: column;
+  max-height: 620px;
+  border-left: 1px solid #ffffff0c;
+}
+.lensPanelHead {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding-bottom: 16px;
+}
+.lensPanelHead h2 {
+  font: 400 34px/1.1 var(--font-display);
+  margin-top: 10px;
+}
+.lensPanelHead > span {
+  color: #ac9c91;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.lensList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-right: 4px;
+}
+.batchActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 57px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff0c;
+}
+.batchActions nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.selectionNotice {
+  margin-top: 14px;
+  color: #dfbda4;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.lensOption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: #ffffff13;
+  text-align: left;
+  color: #f4eee9;
+}
+.lensOption[aria-pressed='true'] {
+  background: #392e28;
+  border-color: #b88969;
+}
+.lensOption > svg {
+  flex: none;
+  color: #c1a18a;
+}
+.lensThumb {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 72px;
+  overflow: hidden;
+  background: #171719;
+}
+.lensOptionText {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+.lensOptionText strong {
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.lensOptionText small {
+  color: #a69b94;
+  font-size: 10px;
+}
+.lensOptionText > span {
+  color: #d4ad8f;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.taste {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.tasteLabel {
+  color: #a9a19a;
+  font-size: 9px;
+  letter-spacing: 0.13em;
+}
+.tasteChips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+.tasteChips span {
+  padding: 7px 9px;
+  background: #29221e;
+  border: 1px solid #574336;
+  color: #e5bc9b;
+  font-size: 11px;
+}
+.editTaste {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: #e1b394;
+  font-size: 12px;
+  min-height: 44px;
+}
+.editTaste:hover:not(:disabled),
+.dictionaryRetry:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.stateBanner {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #dfbda4;
+  background: #27211d;
+  border-left: 2px solid var(--accent);
+  padding: 12px 16px;
+  margin-bottom: 15px;
+}
+.stateBanner button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.previewState {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 350px;
+  padding: 38px 24px 48px;
+  text-align: center;
+}
+.stateAtmosphere {
+  z-index: -1;
+  opacity: 0.75;
+  mask-image: radial-gradient(ellipse 65% 65% at 50% 50%, #000, transparent);
+}
+.stateContent {
+  width: 100%;
+  max-width: 540px;
+}
+.stateIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  color: #e6b18b;
+  background: #d99c670b;
+  border: 1px solid #d99c6726;
+  border-radius: 50%;
+}
+.previewState h2 {
+  font: 400 clamp(34px, 3.4vw, 46px)/1.1 var(--font-display);
+  letter-spacing: -0.025em;
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+.previewState p {
+  max-width: 430px;
+  margin: 0 auto;
+  font-size: 14px;
+  color: #bcb1a8;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+.preferenceActions,
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.preferenceActions {
+  margin-top: 20px;
+}
+.preferenceActions > *,
+.stateActions > * {
+  max-width: 100%;
+}
+.stateActions {
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.featureActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 27px;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 43px;
+  border: 1px solid #ffffff45;
+  border-radius: 3px;
+  padding: 0 16px;
+  background: #191817b8;
+  color: #f5eee8;
+  font-size: 12px;
+  text-decoration: none;
+}
+.primary {
+  background: var(--accent-champagne);
+  border-color: var(--accent-champagne);
+  color: #1d1815;
+  font-weight: 650;
+}
+.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-champagne), white 8%);
+}
+.primary:active {
+  filter: brightness(0.95);
+}
+
+.directionD2 .curatedHeader {
+  padding: 24px 0 19px;
+}
+.directionD2 .curatedHeader h1 {
+  font-size: clamp(42px, 4vw, 56px);
+  margin: 9px 0 6px;
+}
+.directionD2 .lens {
+  grid-template-columns: minmax(0, 1.8fr) minmax(325px, 0.82fr);
+  min-height: 480px;
+  background: #151516;
+}
+.directionD2 .lensStage {
+  min-height: 480px;
+  animation: none;
+}
+.directionD2 .lensContent {
+  max-width: 600px;
+  padding: 32px 38px;
+}
+.directionD2 .motionOff .lensContent {
+  animation: none;
+}
+.directionD2 .lensContent h2 {
+  font-size: clamp(46px, 4.5vw, 64px);
+  line-height: 1;
+  margin: 12px 0 9px;
+}
+.directionD2 .lensSynopsis {
+  margin-top: 12px;
+  line-height: 1.55;
+}
+.directionD2 .lensReason {
+  margin-top: 13px;
+}
+.directionD2 .featureActions {
+  margin-top: 17px;
+}
+.directionD2 .lensPanel {
+  background: #171718;
+  padding: 23px 20px 18px;
+  max-height: 480px;
+  height: 480px;
+}
+.directionD2 .lensPanelHead h2 {
+  font-size: 29px;
+  margin-top: 6px;
+}
+.directionD2 .lensList {
+  scrollbar-width: thin;
+  scrollbar-color: #56585b transparent;
+}
+.directionD2 .lensOption {
+  position: relative;
+  border: 0;
+  border-bottom: 1px solid #ffffff10;
+  padding: 9px 12px;
+  gap: 13px;
+  align-items: center;
+}
+.directionD2 .lensOption[aria-pressed='true'] {
+  background: linear-gradient(90deg, #dba47c1c, #dba47c08);
+}
+.directionD2 .lensOption[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 2px;
+  background: #dba47c;
+}
+.directionD2 .lensThumb {
+  width: 47px;
+  height: 65px;
+  border-radius: 2px;
+  border: 1px solid #ffffff0c;
+}
+.directionD2 .lensOptionText {
+  gap: 4px;
+}
+.directionD2 .lensOptionText strong {
+  font-size: 13px;
+  line-height: 1.3;
+}
+.directionD2 .lensOptionText > span {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+@keyframes lens-text {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 1023px) {
+  .directionD2 .lens {
+    display: flex;
+    flex-direction: column;
+  }
+  .directionD2 .lensStage {
+    min-height: 430px;
+  }
+  .directionD2 .lensPanel {
+    height: clamp(360px, 64svh, 480px);
+    border-left: 0;
+    border-top: 1px solid #ffffff0c;
+  }
+  .directionD2 .lensList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    align-content: start;
+  }
+  .directionD2 .lensOption {
+    min-width: 0;
+  }
+}
+@media (max-width: 700px) {
+  .directionD2 .curatedHeader {
+    padding: 24px 0 20px;
+  }
+  .directionD2 .curatedHeader h1 {
+    font-size: 42px;
+  }
+  .directionD2 .lensStage {
+    min-height: 410px;
+  }
+  .directionD2 .lensContent {
+    padding: 23px;
+  }
+  .directionD2 .lensContent h2 {
+    font-size: 46px;
+  }
+  .directionD2 .lensList {
+    display: flex;
+    flex-direction: column;
+  }
+  .directionD2 .lensOption {
+    flex: none;
+    width: 100%;
+  }
+  .directionD2 .lensPanel {
+    padding: 20px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .directionD2 .lensContent {
+    animation: none;
+  }
+}
+
+.curatedMain {
+  padding-bottom: 48px;
+}
+.lensStage {
+  display: flex;
+  align-items: end;
+}
+.lensContent {
+  position: relative;
+  z-index: 1;
+}
+.lensSynopsis {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lensOption {
+  cursor: pointer;
+}
+.lensOption:hover:not(:disabled) {
+  background: #ffffff07;
+}
+.lensOptionText > span {
+  font-size: 11px;
+}
+.lensOption[aria-pressed='true'] {
+  border-color: transparent;
+  border-bottom-color: #ffffff10;
+}
+.preferences {
+  text-align: right;
+}
+.taste.preferences {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.taste.preferences > div {
+  min-width: 0;
+}
+.preferences .tasteLabel {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.savedGenres {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #56585b transparent;
+}
+.lensPanelHead > span {
+  text-align: right;
+}
+.lensPanelHead > span > span {
+  display: block;
+}
+.refreshStatus {
+  min-height: 16px;
+}
+.savedGenres .tasteChips {
+  flex-wrap: nowrap;
+  margin: 0 0 0 auto;
+}
+.savedGenres .tasteChips span {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.savedGenres .preferenceSummary {
+  margin: 0 0 0 auto;
+}
+.preferenceAnchor {
+  position: relative;
+  flex: 0 1 440px;
+  min-width: 0;
+}
+.preferenceSummary {
+  color: #bfb4ab;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.preferencePanel {
+  color: var(--text-primary);
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 45;
+  width: min(470px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  padding: 26px;
+  box-shadow: 0 18px 65px #0009;
+}
+.preferencePanel h2 {
+  padding-right: 40px;
+  font: 400 32px/1.1 var(--font-display);
+  margin-bottom: 14px;
+}
+.preferencePanel p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+.preferenceClose {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.preferenceClose:hover:not(:disabled) {
+  background: #ffffff0c;
+}
+.attribution {
+  color: #9e9690;
+  font-size: 11px;
+  margin-top: 24px;
+  line-height: 1.6;
+}
+.attribution a {
+  text-decoration: underline;
+}
+.motionOff .lensContent {
+  animation: none;
+}
+@media (max-width: 900px) {
+  .curatedHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+  .preferenceAnchor {
+    flex-basis: auto;
+  }
+  .preferences {
+    text-align: left;
+  }
+  .taste,
+  .tasteChips {
+    justify-content: flex-start;
+  }
+  .savedGenres .tasteChips,
+  .savedGenres .preferenceSummary {
+    margin-left: 0;
+  }
+  .curatedHeader > div:first-child > p:last-child {
+    min-height: 2lh;
+  }
+}
+@media (max-width: 700px) {
+  .preferencePanel {
+    position: fixed;
+    top: auto;
+    bottom: 16px;
+    left: 16px;
+    right: auto;
+    width: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    padding: 24px;
+  }
+  .previewState {
+    min-height: 330px;
+    padding: 28px 8px 38px;
+  }
+  .lensStage {
+    min-height: 410px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lensContent {
+    animation: none;
+  }
+}
+
+.filmCopy {
+  animation: lens-text 0.24s ease both;
+}
+.lensOption {
+  transition: background-color 0.18s ease;
+}
+.motionOff .filmCopy {
+  animation: none;
+}
+.motionOff .lensOption {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .filmCopy {
+    animation: none;
+  }
+  .lensOption {
+    transition: none;
+  }
+}
+
+.attributionLogo {
+  display: inline-block;
+  width: 90px;
+  height: auto;
+  vertical-align: middle;
+}
+
+/* G2 uses the accepted highlight-only chips and the existing adaptive panel. */
+.preferencePanel {
+  max-height: min(620px, 60dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #56585b transparent;
+}
+.genreChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.genreChoices button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--stroke);
+  border-radius: 3px;
+  padding: 9px 12px;
+  background: #ffffff05;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+.genreChoices button[aria-pressed='true'] {
+  color: var(--accent-champagne);
+  background: transparent;
+  border-color: var(--accent-champagne);
+}
+.genreChoices button:hover:not(:disabled) {
+  background: #ffffff0c;
+}
+.genreChoices button:disabled:not([aria-pressed='true']) {
+  opacity: 0.45;
+}
+.genreChoices button:focus-visible,
+.dictionaryRetry:focus-visible {
+  outline: 2px solid var(--accent-champagne);
+  outline-offset: 3px;
+}
+.clearGenres {
+  margin-top: 12px;
+}
+.preferencePanel .genreStatus {
+  min-height: 45px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.preferencePanel .genreStatus[role='alert'] {
+  color: var(--text-primary);
+}
+.genreCounter {
+  margin-right: auto;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.preferencePanel .preferenceActions {
+  justify-content: flex-end;
+  position: sticky;
+  bottom: -26px;
+  margin: 0 -26px -26px;
+  padding: 14px 26px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--stroke);
+}
+.dictionaryRetry {
+  color: var(--accent-champagne);
+  text-decoration: underline;
+}
+.featureActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .preferencePanel {
+    max-height: calc(100dvh - 32px);
+  }
+  .genreCounter {
+    flex-basis: 100%;
+  }
+  .preferencePanel .preferenceActions > button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+  .preferencePanel .preferenceActions {
+    bottom: -24px;
+    margin: 0 -24px -24px;
+    padding: 14px 24px 20px;
+  }
+}

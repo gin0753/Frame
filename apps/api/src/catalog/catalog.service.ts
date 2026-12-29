@@ -105,12 +105,14 @@ export class CatalogService {
                   'AUTHENTICATION',
                   'TIMEOUT',
                   'CANCELLED',
+                  'CAPACITY',
                 ].includes(error.category)
               ? 503
               : 502;
       if (status === 502 || status === 503) {
         const reasons = {
           CONFIGURATION: 'provider_configuration',
+          CAPACITY: 'coordination_capacity',
           AUTHENTICATION: 'provider_authentication',
           TIMEOUT: 'provider_timeout',
           CANCELLED: 'provider_cancelled',
@@ -163,17 +165,26 @@ export class CatalogService {
       }
     })();
   }
-  trending(timeWindow: 'day' | 'week', signal?: AbortSignal) {
+  trending(
+    timeWindow: 'day' | 'week',
+    signal?: AbortSignal,
+    suitableOnly = false,
+  ) {
     return this.read(
       (caller) =>
         this.coordinator.get(
-          catalogKey('trending', [timeWindow, 1]),
+          catalogKey('trending', [
+            timeWindow,
+            1,
+            ...(suitableOnly ? ['suitable-only'] : []),
+          ]),
           'trending',
           moviePageSchema,
           (shared) =>
             this.movieRead(
               (signal) => this.tmdb.trending(timeWindow, { signal }),
-              (movie, config) => normalizeMoviePage(movie, config, 1, true),
+              (movie, config) =>
+                normalizeMoviePage(movie, config, 1, true, false, suitableOnly),
               shared,
             ),
           caller,
@@ -181,17 +192,28 @@ export class CatalogService {
       signal,
     );
   }
-  popular(page: number, signal?: AbortSignal) {
+  popular(page: number, signal?: AbortSignal, suitableOnly = false) {
     return this.read(
       (caller) =>
         this.coordinator.get(
-          catalogKey('popular', [page]),
+          catalogKey('popular', [
+            page,
+            ...(suitableOnly ? ['suitable-only'] : []),
+          ]),
           'popular',
           moviePageSchema,
           (shared) =>
             this.movieRead(
               (signal) => this.tmdb.popular({ page, signal }),
-              (movie, config) => normalizeMoviePage(movie, config, page),
+              (movie, config) =>
+                normalizeMoviePage(
+                  movie,
+                  config,
+                  page,
+                  false,
+                  false,
+                  suitableOnly,
+                ),
               shared,
             ),
           caller,
@@ -220,7 +242,7 @@ export class CatalogService {
       signal,
     );
   }
-  discover(input: DiscoverQuery, signal?: AbortSignal) {
+  discover(input: DiscoverQuery, signal?: AbortSignal, suitableOnly = false) {
     const query = discoverQuerySchema.parse(input);
     const { genreId, yearFrom, yearTo, sort } = query;
     const page = Number(query.page);
@@ -236,6 +258,7 @@ export class CatalogService {
             'adult:false',
             'video:false',
             sort === 'rated' ? 'votes:100' : 'votes:unset',
+            ...(suitableOnly ? ['suitable-only'] : []),
           ]),
           'discover',
           moviePageSchema,
@@ -254,7 +277,14 @@ export class CatalogService {
                 return this.tmdb.discover(query, { signal });
               },
               (movie, config) =>
-                normalizeMoviePage(movie, config, page, false, true),
+                normalizeMoviePage(
+                  movie,
+                  config,
+                  page,
+                  false,
+                  true,
+                  suitableOnly,
+                ),
               shared,
             ),
           caller,
@@ -278,6 +308,25 @@ export class CatalogService {
   }
   genres(signal?: AbortSignal) {
     return this.read((caller) => this.readGenres(caller), signal);
+  }
+  similar(movieId: number, signal?: AbortSignal, page = 1) {
+    return this.read(
+      (caller) =>
+        this.coordinator.get(
+          catalogKey('similar', [movieId, page, 'suitable-only']),
+          'similar',
+          moviePageSchema,
+          (shared) =>
+            this.movieRead(
+              (signal) => this.tmdb.similar(movieId, { signal, page }),
+              (movie, config) =>
+                normalizeMoviePage(movie, config, page, false, true, true),
+              shared,
+            ),
+          caller,
+        ),
+      signal,
+    );
   }
   detail(id: number, signal?: AbortSignal) {
     return this.read(

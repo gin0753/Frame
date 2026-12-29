@@ -17,6 +17,9 @@
   --text-primary: #f4f2ee;
   --text-secondary: #a7a8ac;
   --accent: #d99c67;
+  --accent-champagne: #d7af89;
+  --destructive: #984c54;
+  --destructive-hover: #a05058;
   --stroke: rgb(244 242 238 / 12%);
   --container: 90rem;
   --gutter: clamp(1.25rem, 4.4vw, 5rem);
@@ -51,9 +54,13 @@
   }
   button:disabled {
     cursor: default;
+    opacity: 0.45;
+  }
+  button:not(:disabled):active {
+    filter: brightness(0.95);
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-champagne);
     outline-offset: 5px;
   }
   ::selection {
@@ -74,6 +81,15 @@
   }
 }
 @layer components {
+  /* Subtle Warm Charcoal, shared through FRAME's existing modal theme tokens. */
+  :where([role='dialog'], [role='alertdialog'], .frame-dialog-theme) {
+    --canvas: #151412;
+    --surface: #1c1b19;
+    --text-primary: #eee8df;
+    --text-secondary: #aaa49d;
+    --stroke: #38342f;
+    --accent: var(--accent-champagne);
+  }
   .container-shell {
     width: min(100% - var(--gutter) * 2, var(--container));
     margin-inline: auto;
@@ -152,7 +168,7 @@
   .dialog-overlay {
     position: fixed;
     inset: 0;
-    background: #05080cd9;
+    background: #000b;
     backdrop-filter: blur(8px);
     z-index: 40;
   }
@@ -535,6 +551,9 @@
     text-decoration: none;
     opacity: 0.6;
   }
+  .reset-filter:hover:not(:disabled) {
+    color: var(--text-primary);
+  }
   .genre-results {
     display: flex;
     gap: var(--rail-gap);
@@ -710,14 +729,14 @@
       color var(--motion-fast) var(--motion-ease),
       border-color var(--motion-fast) var(--motion-ease);
   }
-  .genre-filter:hover {
+  .genre-filter:hover:not(:disabled) {
     color: var(--text-primary);
-    border-color: var(--text-secondary);
+    background: #ffffff0c;
   }
   .genre-filter.genre-selected {
-    color: var(--text-primary);
-    border-color: var(--text-secondary);
-    background: #f4f2ee14;
+    color: var(--accent-champagne);
+    border-color: var(--accent-champagne);
+    background: color-mix(in srgb, var(--accent-champagne) 12%, var(--surface));
   }
   .genre-disclosure summary {
     display: flex;
@@ -1013,7 +1032,7 @@
   background: #101113cc;
 }
 @media (hover: hover) {
-  .site-header button[aria-haspopup='dialog']:hover {
+  .site-header button[aria-haspopup='dialog']:hover:not(:disabled) {
     background: var(--surface);
   }
 }
@@ -1088,10 +1107,10 @@
   width: 18px;
   background: var(--accent);
 }
-.hero-dot:hover span {
+.hero-dot:hover:not(:disabled) span {
   background: var(--text-primary);
 }
-.hero-dot[aria-current='true']:hover span {
+.hero-dot[aria-current='true']:hover:not(:disabled) span {
   background: var(--accent);
 }
 .hero-carousel-controls .hero-playback svg {

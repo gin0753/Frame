@@ -13,6 +13,8 @@ const path = z
   .optional();
 const movie = z.object({
   id,
+  adult: z.boolean().optional(),
+  video: z.boolean().optional(),
   title: text,
   release_date: z
     .union([z.iso.date(), z.literal('')])
@@ -133,7 +135,6 @@ export const tmdbImageConfigSchema = z.object({
   }),
 });
 export type TmdbMovies = z.infer<typeof tmdbMoviesSchema>;
-export type TmdbGenres = z.infer<typeof tmdbGenresSchema>;
 export type TmdbDetail = z.infer<typeof tmdbDetailSchema>;
 export type TmdbSummary = z.infer<typeof tmdbSummarySchema>;
 export type TmdbImageConfig = z.infer<typeof tmdbImageConfigSchema>;

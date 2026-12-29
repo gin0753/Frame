@@ -9,6 +9,7 @@ import {
 import type { AuthScope } from '../auth/slice';
 import { libraryClient, LibraryError } from './client';
 import type { LibraryScope, Membership, MembershipBatcher } from './batch';
+import { invalidateRecommendations } from '../recommendations/keys';
 
 export const libraryKeys = {
   root: (scope: LibraryScope) =>
@@ -233,6 +234,20 @@ export function executePatch(
           throw problem;
         }
       },
+      onSuccess: async () => {
+        if (!isCurrent(deps)) return;
+        const member = deps.client.getQueryData<Membership>(
+          libraryKeys.member(deps.scope, id),
+        );
+        await invalidateRecommendations(
+          deps.client,
+          deps.scope,
+          member &&
+            (member.isWatched || member.isFavorite || member.inWatchlist)
+            ? [id]
+            : [],
+        );
+      },
       onSettled: async () => {
         if (!isCurrent(deps)) return;
         await deps.client.invalidateQueries({
@@ -292,6 +307,10 @@ export function executeRemoval(
           } catch (error) {
             throw failure(deps, error);
           }
+        },
+        onSuccess: async () => {
+          if (isCurrent(deps))
+            await invalidateRecommendations(deps.client, deps.scope);
         },
         onSettled: async () => {
           if (!isCurrent(deps)) return;

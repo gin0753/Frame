@@ -230,6 +230,7 @@ export function ReviewModal({
                 <button
                   type="button"
                   ref={keep}
+                  className={s.secondary}
                   disabled={disabled}
                   onClick={() => {
                     setConfirm(null);
@@ -246,6 +247,7 @@ export function ReviewModal({
                   onClick={() =>
                     confirm === 'discard' ? finish() : void submit(true)
                   }
+                  className={`${s.primary} ${s.destructive}`}
                 >
                   {confirm === 'discard'
                     ? 'Discard changes'
@@ -259,7 +261,7 @@ export function ReviewModal({
                 {saved && (
                   <button
                     type="button"
-                    className={s.textButton}
+                    className={`${s.textButton} ${s.destructiveText}`}
                     disabled={disabled}
                     onClick={() => {
                       setStatus('');

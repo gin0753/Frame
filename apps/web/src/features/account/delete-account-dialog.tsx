@@ -91,7 +91,7 @@ export function DeleteAccountDialog({
   return (
     <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Trigger asChild>
-        <Button variant="secondary" className={styles.secondary}>
+        <Button variant="destructive" className={styles.secondary}>
           Delete account
         </Button>
       </Dialog.Trigger>

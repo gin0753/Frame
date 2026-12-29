@@ -23,14 +23,6 @@
 .dot {
   color: var(--accent);
 }
-.intro {
-  max-width: 90rem;
-  margin: 4.5rem auto 2rem;
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 2rem;
-}
 .eyebrow {
   color: var(--accent);
   font-size: 0.65rem;
@@ -38,68 +30,9 @@
   letter-spacing: 0.16em;
   line-height: 1.6;
 }
-.intro h1 {
-  margin-top: 0.8rem;
-  font-size: clamp(2rem, 3.3vw, 3.5rem);
-  letter-spacing: -0.04em;
-  line-height: 1.06;
-  font-weight: 550;
-}
-.intro h1 em,
 .visualCopy h2 em {
   font-family: var(--font-display);
   font-weight: 400;
-}
-.intro > p {
-  max-width: 25rem;
-  color: var(--text-secondary);
-  line-height: 1.7;
-  font-size: 0.875rem;
-}
-.toolbar {
-  max-width: 90rem;
-  margin: 0 auto 1rem;
-  display: flex;
-  gap: 1.5rem;
-  align-items: end;
-  flex-wrap: wrap;
-}
-.toolbar fieldset {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  gap: 0.25rem;
-}
-.toolbar legend {
-  color: var(--text-secondary);
-  font-size: 0.6rem;
-  letter-spacing: 0.14em;
-  margin-bottom: 0.5rem;
-}
-.toolbar button {
-  border: 1px solid transparent;
-  border-radius: 5px;
-  padding: 0.55rem 0.8rem;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-}
-.toolbar button[aria-pressed='true'] {
-  color: var(--text-primary);
-  border-color: var(--stroke);
-  background: var(--surface);
-}
-.reduce {
-  margin-left: auto;
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  min-height: 2.5rem;
-}
-.reduce input {
-  accent-color: var(--accent);
 }
 .stage {
   position: relative;
@@ -134,15 +67,6 @@
   place-items: center;
   padding: 3rem;
   background: #1c1e22;
-}
-.cssPanel {
-  transition: transform 500ms var(--motion-ease);
-}
-.stage[data-mode='register'] .cssPanel.visual {
-  transform: translateX(81.818%);
-}
-.stage[data-mode='register'] .cssPanel.formPanel {
-  transform: translateX(-122.222%);
 }
 .light {
   position: absolute;
@@ -299,20 +223,6 @@
   font-size: 0.6rem;
   letter-spacing: 0.12em;
 }
-.notes {
-  max-width: 90rem;
-  margin: 1.25rem auto 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  line-height: 1.6;
-}
-.notes strong {
-  color: var(--text-primary);
-}
-.stage[data-reduced='true'] .cssPanel,
 .stage[data-reduced='true'] .light {
   transition: none;
 }
@@ -322,16 +232,6 @@
   }
   .top > span {
     text-align: right;
-  }
-  .intro {
-    margin-top: 3rem;
-    display: block;
-  }
-  .intro > p {
-    margin-top: 1rem;
-  }
-  .reduce {
-    margin-left: 0;
   }
   .stage {
     display: flex;
@@ -358,40 +258,11 @@
   .formPanel {
     padding: 2.5rem 1.5rem;
   }
-  .intro {
-    margin-top: 2rem;
-  }
-  .toolbar {
-    gap: 0.75rem 1rem;
-  }
-  .notes {
-    display: block;
-  }
-  .notes p + p {
-    margin-top: 0.5rem;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cssPanel,
   .light {
     transition: none;
   }
-}
-@keyframes copyEnter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.copyEnter {
-  animation: copyEnter 350ms var(--motion-ease) both;
-}
-.stage[data-reduced='true'] .copyEnter {
-  animation: none;
 }
 
 /* Let the form set the desktop stage height, including errors and focus rings. */
@@ -515,8 +386,8 @@
   font-size: 0.8rem;
   font-weight: 500;
 }
-.cta:active {
-  transform: scale(0.97);
+.cta:active:not(:disabled) {
+  filter: brightness(0.95);
 }
 .outline {
   position: absolute;
@@ -525,8 +396,8 @@
   border-radius: 6px;
   pointer-events: none;
 }
-.cta:hover .outline {
-  border-color: var(--accent);
+.cta:hover:not(:disabled) {
+  background: #ffffff0c;
 }
 @media (min-width: 1024px) {
   .stage {

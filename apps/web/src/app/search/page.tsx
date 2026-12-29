@@ -77,6 +77,7 @@ export default async function SearchPage({
                 <Search size={20} aria-hidden="true" />
                 <SearchField value={query.q} invalid={invalid} />
                 <Button
+                  variant="secondary"
                   type="submit"
                   aria-label="Search"
                   className={styles.submit}

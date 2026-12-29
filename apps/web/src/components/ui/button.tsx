@@ -3,20 +3,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 export const buttonVariants = cva(
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] disabled:pointer-events-none disabled:opacity-40',
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--accent-champagne)] not-disabled:active:brightness-95 disabled:pointer-events-none disabled:opacity-40',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/85',
+        default:
+          'bg-[var(--accent-champagne)] text-primary-foreground not-disabled:hover:bg-[color-mix(in_srgb,var(--accent-champagne),white_8%)]',
         light:
-          'rounded-md bg-foreground text-background hover:bg-foreground/90',
+          'rounded-md bg-foreground text-background not-disabled:hover:bg-white',
         secondary:
-          'border border-border bg-surface text-foreground hover:bg-white/10',
-        ghost: 'text-foreground hover:bg-white/10',
+          'border border-border bg-surface text-foreground not-disabled:hover:bg-white/8',
+        tertiary: 'text-muted-foreground not-disabled:hover:text-foreground',
+        destructive:
+          'text-muted-foreground not-disabled:hover:text-[color-mix(in_srgb,var(--destructive)_60%,var(--text-primary))]',
+        ghost: 'text-foreground not-disabled:hover:bg-white/8',
         header:
-          'text-foreground hover:bg-white/10 disabled:text-muted-foreground disabled:opacity-100',
+          'text-foreground not-disabled:hover:bg-white/8 disabled:text-muted-foreground disabled:opacity-40',
         control:
-          'border border-white/30 bg-background/90 text-foreground hover:border-primary hover:bg-surface hover:text-primary focus-visible:border-primary focus-visible:bg-surface focus-visible:text-primary disabled:border-border disabled:bg-surface disabled:text-muted-foreground disabled:opacity-100',
+          'border border-border bg-background/90 text-foreground not-disabled:hover:bg-white/8 disabled:text-muted-foreground',
       },
       size: {
         default: 'px-5',

@@ -100,7 +100,14 @@ it('previews without submitting, saves the selected score, and offers a separate
   );
   const eight = await screen.findByRole('button', { name: 'Rate 8 out of 10' });
   fireEvent.mouseEnter(eight);
+  const scale = screen.getByRole('group', {
+    name: 'Choose a rating out of 10',
+  });
+  expect(scale.querySelectorAll('[class*="selected"]')).toHaveLength(8);
   expect(mocks.save).not.toHaveBeenCalled();
+  fireEvent.mouseLeave(scale);
+  expect(scale.querySelectorAll('[class*="selected"]')).toHaveLength(6);
+  fireEvent.pointerDown(eight, { pointerType: 'touch' });
   fireEvent.click(eight);
   await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(8));
   await screen.findByRole('button', { name: 'Mark as watched' });
@@ -132,6 +139,15 @@ it('moves keyboard focus through segments and restores it on Escape', async () =
   expect(
     screen.getByRole('button', { name: 'Rate 7 out of 10' }),
   ).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'End' });
+  expect(
+    screen.getByRole('button', { name: 'Rate 10 out of 10' }),
+  ).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Home' });
+  expect(
+    screen.getByRole('button', { name: 'Rate 1 out of 10' }),
+  ).toHaveFocus();
+  expect(mocks.save).not.toHaveBeenCalled();
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   await waitFor(() => expect(trigger).toHaveFocus());
 });

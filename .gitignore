@@ -21,3 +21,6 @@ tmp/
 !/docs/evidence/screenshots/stage-1.1/homepage/
 !/docs/evidence/screenshots/stage-1.1/homepage/393-homepage.png
 !/docs/evidence/screenshots/stage-1.1/homepage/1440-homepage.png
+
+# Local browser/runtime diagnostics; historical copies remain under ignored baselines.
+/debug.log

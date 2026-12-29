@@ -10,6 +10,7 @@ import {
 
 const links = [
   { href: '/discover', label: 'Discover' },
+  { href: '/for-you', label: 'For You' },
   { href: '#films', label: 'Films' },
 ];
 
@@ -17,7 +18,14 @@ export function Header({
   context = 'home',
   signInHref,
 }: {
-  context?: 'home' | 'search' | 'discover' | 'detail' | 'account' | 'library';
+  context?:
+    | 'home'
+    | 'search'
+    | 'discover'
+    | 'detail'
+    | 'account'
+    | 'library'
+    | 'for-you';
   signInHref?: string;
 }) {
   const account = useHeaderAccount();
@@ -30,6 +38,7 @@ export function Header({
       : links;
   const current = (href: string) =>
     (context === 'discover' && href === '/discover') ||
+    (context === 'for-you' && href === '/for-you') ||
     (context === 'library' && href === '/library');
   const searchPage = context === 'search';
   const secondary = context !== 'home';

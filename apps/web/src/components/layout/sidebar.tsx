@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Home, Search, Compass } from 'lucide-react';
+import { Home, Search, Compass, Sparkles } from 'lucide-react';
 import { DetailLibraryLink } from '@/features/library/detail-library-link';
 import { Tooltip } from '@/components/ui/tooltip';
 
@@ -26,6 +26,11 @@ export function Sidebar({
         <a href="/discover" aria-label="Discover">
           <Compass aria-hidden="true" />
         </a>
+      </Tooltip>
+      <Tooltip label="For You">
+        <Link href="/for-you" aria-label="For You">
+          <Sparkles aria-hidden="true" />
+        </Link>
       </Tooltip>
       {showLibrary && <DetailLibraryLink />}
     </nav>

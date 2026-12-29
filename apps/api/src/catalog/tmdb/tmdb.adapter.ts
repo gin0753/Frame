@@ -7,6 +7,7 @@ import {
 } from '@frame/contracts';
 import { tmdbConfig } from './tmdb.config';
 import { TmdbError } from './tmdb.error';
+import { takeProviderSlot } from '../provider-budget';
 import {
   tmdbDetailSchema,
   tmdbGenresSchema,
@@ -109,6 +110,23 @@ export class TmdbAdapter {
     return this.read('/genre/movie/list', tmdbGenresSchema, options);
   }
 
+  similar(movieId: number, options: ReadOptions & { page?: number } = {}) {
+    if (!Number.isInteger(movieId) || movieId < 1 || movieId > 2147483647)
+      throw new TmdbError('INVALID_REQUEST');
+    if (
+      !Number.isInteger(options.page ?? 1) ||
+      (options.page ?? 1) < 1 ||
+      (options.page ?? 1) > 3
+    )
+      throw new TmdbError('INVALID_REQUEST');
+    return this.read(
+      `/movie/${movieId}/similar`,
+      tmdbDiscoveryMoviesSchema,
+      options,
+      { page: options.page ?? 1 },
+    );
+  }
+
   imageConfiguration(options: ReadOptions = {}) {
     return this.read('/configuration', tmdbImageConfigSchema, options);
   }
@@ -144,8 +162,10 @@ export class TmdbAdapter {
       deadline.signal,
       ...(options.signal ? [options.signal] : []),
     ]);
+    let release: (() => void) | undefined;
     try {
       signal.throwIfAborted();
+      release = takeProviderSlot();
       this.#requests++;
       const response = await this.#fetch(url, {
         method: 'GET',
@@ -227,6 +247,7 @@ export class TmdbAdapter {
         (this.#failures[failure.category] ?? 0) + 1;
       throw failure;
     } finally {
+      release?.();
       clearTimeout(timer);
     }
   }

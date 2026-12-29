@@ -15,10 +15,39 @@ const {
   authContracts,
   emailContracts,
   userContracts,
+  recommendationContract,
   libraryContracts,
   journalContracts,
   googleOAuthContracts,
   googleOAuthSourceSchema,
+  libraryIdentityHeadersSchema,
+  emptyQuerySchema,
+  communityIdentitySchema,
+  communityIdentityInputSchema,
+  communityReviewInputSchema,
+  communityReviewParamsSchema,
+  communityListQuerySchema,
+  communityListSchema,
+  communityReviewSchema,
+  communityDeleteSchema,
+  communityLikeSchema,
+  communityReplyParamsSchema,
+  communityReplyInputSchema,
+  communityReplyListQuerySchema,
+  communityReplyListSchema,
+  communityReplyMutationSchema,
+  communityTargetParamsSchema,
+  communityReportInputSchema,
+  communityReportResultSchema,
+  communityModerationAccessSchema,
+  communityModerationReportsSchema,
+  communityModerationHiddenQuerySchema,
+  communityModerationHiddenSchema,
+  communityModerationHistorySchema,
+  communityModerationInputSchema,
+  communityModerationResultSchema,
+  communityReportParamsSchema,
+  movieParamsSchema,
 } = require('@frame/contracts');
 
 function generateOpenApi() {
@@ -329,6 +358,80 @@ function generateOpenApi() {
     });
   }
   const profile = userContracts.updateProfile;
+  registry.registerPath({
+    method: recommendationContract.method,
+    path: recommendationContract.path,
+    operationId: recommendationContract.operationId,
+    security: [{ SessionCookie: [] }],
+    description:
+      'Private owner-scoped recommendations. Requires the session, matching X-Frame-Expected-User-Id, Library isolation and independent Journal production guards. Default limit 12, maximum 24. Optional excludeIds is a comma-separated list of at most 72 unique valid movie IDs, filtered after scoring and before deterministic 8+2+2 selection without changing eligibility or scores. Empty and partial empty results are valid and describe only the bounded acquired pool, not catalog exhaustion; total provider failure or incomplete eligibility returns unavailable. No scores or internal provenance. Initial evaluation ceilings: 40 actual provider attempts, six physical concurrent attempts, 2.7s deadline; sourcePage defaults to 1 and is bounded to 1?3 for Discover, Similar and Popular; Trending remains page one. nextSourcePage indicates the current window still has results (or needs a partial retry), a subsequent window may be explored, or null for bounded exhaustion. One window is acquired per request; exclusions never trigger extra acquisition/refill and bounded acquisition is not guaranteed throughput.',
+    request: {
+      headers: libraryIdentityHeadersSchema,
+      query: recommendationContract.query,
+    },
+    responses: {
+      200: {
+        description:
+          'Ranked eligible items with evidence-based reasons, mode, completeness and limit.',
+        headers: privateHeaders,
+        content: {
+          'application/json': { schema: recommendationContract.response },
+        },
+      },
+      ...Object.fromEntries(
+        [400, 401, 500, 503].map((status) => [
+          status,
+          {
+            ...errorResponse('Sanitized private error.'),
+            headers: privateHeaders,
+          },
+        ]),
+      ),
+    },
+  });
+  for (const contract of [
+    userContracts.getGenrePreferences,
+    userContracts.updateGenrePreferences,
+  ]) {
+    registry.registerPath({
+      method: contract.method,
+      path: contract.path,
+      operationId: contract.operationId,
+      security: [{ SessionCookie: [] }],
+      description:
+        'Owner-scoped genre preferences. Requires matching X-Frame-Expected-User-Id and existing Library isolation and Journal production gates. PUT fully replaces zero to three unique valid movie genre IDs; nonempty updates use the Catalog dictionary. Empty clearing and GET require no provider. Responses use ascending IDs, preserving retired stored IDs until edited. PUT requires exact Origin, JSON and X-Frame-Client: web, and shares profile mutation limits (10/minute/account, 30/minute/address).',
+      request: {
+        headers: libraryIdentityHeadersSchema,
+        query: emptyQuerySchema,
+        ...(contract.method === 'put'
+          ? {
+              body: {
+                required: true,
+                content: { 'application/json': { schema: contract.request } },
+              },
+            }
+          : {}),
+      },
+      responses: {
+        200: {
+          description: 'Confirmed preferences in canonical ascending order.',
+          headers: privateHeaders,
+          content: { 'application/json': { schema: contract.response } },
+        },
+        ...Object.fromEntries(
+          [400, 401, 403, 429, 500, 502, 503].map((status) => [
+            status,
+            {
+              ...errorResponse(
+                'Sanitized error; provider failures retain CATALOG_UNAVAILABLE.',
+              ),
+              headers: privateHeaders,
+            },
+          ]),
+        ),
+      },
+    });
+  }
   const accountHeaders = z.object({
     'X-Frame-User': authContracts.me.response.shape.user.shape.id
       .optional()
@@ -558,6 +661,197 @@ function generateOpenApi() {
       },
     },
   });
+  for (const entry of [
+    {
+      method: 'get',
+      path: '/api/v1/me/community-identity',
+      operationId: 'getCommunityIdentity',
+      response: communityIdentitySchema,
+    },
+    {
+      method: 'put',
+      path: '/api/v1/me/community-identity',
+      operationId: 'setCommunityIdentity',
+      request: communityIdentityInputSchema,
+      response: communityIdentitySchema,
+    },
+    {
+      method: 'get',
+      path: '/api/v1/movies/{tmdbMovieId}/community/reviews',
+      operationId: 'listCommunityReviews',
+      params: movieParamsSchema,
+      query: communityListQuerySchema,
+      response: communityListSchema,
+      anonymous: true,
+    },
+    {
+      method: 'post',
+      path: '/api/v1/movies/{tmdbMovieId}/community/reviews',
+      operationId: 'createCommunityReview',
+      params: movieParamsSchema,
+      request: communityReviewInputSchema,
+      response: communityReviewSchema,
+      status: 201,
+    },
+    {
+      method: 'patch',
+      path: '/api/v1/community/reviews/{reviewId}',
+      operationId: 'editCommunityReview',
+      params: communityReviewParamsSchema,
+      request: communityReviewInputSchema,
+      response: communityReviewSchema,
+    },
+    {
+      method: 'delete',
+      path: '/api/v1/community/reviews/{reviewId}',
+      operationId: 'deleteCommunityReview',
+      params: communityReviewParamsSchema,
+      request: z.strictObject({}),
+      response: communityDeleteSchema,
+    },
+    {
+      method: 'put',
+      path: '/api/v1/community/reviews/{reviewId}/like',
+      operationId: 'likeCommunityReview',
+      params: communityReviewParamsSchema,
+      request: z.strictObject({}),
+      response: communityLikeSchema,
+    },
+    {
+      method: 'delete',
+      path: '/api/v1/community/reviews/{reviewId}/like',
+      operationId: 'unlikeCommunityReview',
+      params: communityReviewParamsSchema,
+      request: z.strictObject({}),
+      response: communityLikeSchema,
+    },
+    {
+      method: 'get',
+      path: '/api/v1/community/reviews/{reviewId}/replies',
+      operationId: 'listCommunityReplies',
+      params: communityReviewParamsSchema,
+      query: communityReplyListQuerySchema,
+      response: communityReplyListSchema,
+      anonymous: true,
+    },
+    {
+      method: 'post',
+      path: '/api/v1/community/reviews/{reviewId}/replies',
+      operationId: 'createCommunityReply',
+      params: communityReviewParamsSchema,
+      request: communityReplyInputSchema,
+      response: communityReplyMutationSchema,
+      status: 201,
+    },
+    {
+      method: 'patch',
+      path: '/api/v1/community/replies/{replyId}',
+      operationId: 'editCommunityReply',
+      params: communityReplyParamsSchema,
+      request: communityReplyInputSchema,
+      response: communityReplyMutationSchema,
+    },
+    {
+      method: 'delete',
+      path: '/api/v1/community/replies/{replyId}',
+      operationId: 'deleteCommunityReply',
+      params: communityReplyParamsSchema,
+      request: z.strictObject({}),
+      response: communityReplyMutationSchema,
+    },
+    {
+      method: 'post',
+      path: '/api/v1/community/reports/{kind}/{targetId}',
+      operationId: 'reportCommunityContent',
+      params: communityTargetParamsSchema,
+      request: communityReportInputSchema,
+      response: communityReportResultSchema,
+      status: 201,
+    },
+    {
+      method: 'get',
+      path: '/api/v1/community/moderation/access',
+      operationId: 'communityModerationAccess',
+      query: emptyQuerySchema,
+      response: communityModerationAccessSchema,
+    },
+    {
+      method: 'get',
+      path: '/api/v1/community/moderation/reports',
+      operationId: 'communityPendingReports',
+      query: communityReplyListQuerySchema,
+      response: communityModerationReportsSchema,
+    },
+    {
+      method: 'get',
+      path: '/api/v1/community/moderation/hidden',
+      operationId: 'communityHiddenContent',
+      query: communityModerationHiddenQuerySchema,
+      response: communityModerationHiddenSchema,
+    },
+    {
+      method: 'get',
+      path: '/api/v1/community/moderation/history',
+      operationId: 'communityModerationHistory',
+      query: communityReplyListQuerySchema,
+      response: communityModerationHistorySchema,
+    },
+    {
+      method: 'patch',
+      path: '/api/v1/community/moderation/targets/{kind}/{targetId}',
+      operationId: 'moderateCommunityContent',
+      params: communityTargetParamsSchema,
+      request: communityModerationInputSchema,
+      response: communityModerationResultSchema,
+    },
+    {
+      method: 'post',
+      path: '/api/v1/community/moderation/reports/{reportId}/dismiss',
+      operationId: 'dismissCommunityReport',
+      params: communityReportParamsSchema,
+      request: z.strictObject({}),
+      response: communityModerationResultSchema,
+    },
+  ]) {
+    registry.registerPath({
+      method: entry.method,
+      path: entry.path,
+      operationId: entry.operationId,
+      description:
+        'Community is unavailable in production. Viewer-specific reads require a matching X-Frame-Expected-User-Id and session; unscoped public reads remain anonymous. Mutations require exact Origin, JSON and X-Frame-Client. Reports require verified email, reject self/duplicate targets and never automatically hide content. Every moderation endpoint requires a verified session and the server-only administrator User ID allowlist, denied by default. Report limits are 5/account and 20/address per minute; moderation writes 30/account and 90/address. Top uses likes/creation/ID descending; Latest creation/ID descending. Replies are single-level chronological offset pages. Hidden parents suppress threads and averages; hidden replies do not count publicly. Deleted parents cannot be restored. Audit history contains no content copies or reporter details.',
+      security: entry.anonymous
+        ? [{}, { SessionCookie: [] }]
+        : [{ SessionCookie: [] }],
+      request: {
+        headers: entry.anonymous
+          ? libraryIdentityHeadersSchema.partial()
+          : libraryIdentityHeadersSchema,
+        ...(entry.params ? { params: entry.params } : {}),
+        ...(entry.query ? { query: entry.query } : {}),
+        ...(entry.request
+          ? {
+              body: {
+                required: true,
+                content: { 'application/json': { schema: entry.request } },
+              },
+            }
+          : {}),
+      },
+      responses: {
+        [entry.status || 200]: {
+          description: 'Community response.',
+          headers: privateHeaders,
+          content: { 'application/json': { schema: entry.response } },
+        },
+        ...Object.fromEntries(
+          [400, 401, 403, 404, 409, 429, 500, 502, 503].map((status) => [
+            status,
+            errorResponse('Request rejected or unavailable.'),
+          ]),
+        ),
+      },
+    });
+  }
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
     info: { title: 'FRAME API', version: '1.0.0' },

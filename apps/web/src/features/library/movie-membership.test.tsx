@@ -576,3 +576,52 @@ it('opens anonymous More guidance without a competing menu and restores keyboard
   await waitFor(() => expect(more).toHaveFocus());
   expect(libraryClient.memberships).not.toHaveBeenCalled();
 });
+
+it('reuses Watchlist-only actions without exposing duplicate menus or other collection controls', async () => {
+  window.history.replaceState(null, '', '/for-you');
+  render(
+    <App>
+      <MembershipActions movieId={7} title="Film 7" presentation="watchlist" />
+    </App>,
+  );
+  const button = await screen.findByRole('button', {
+    name: 'Add to Watchlist: Film 7',
+  });
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(button).toHaveTextContent('Watchlist');
+  expect(
+    screen.queryByRole('button', { name: /More collection actions/ }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: /Add to Favorites/ })).toBeNull();
+  button.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() =>
+    expect(libraryClient.patch).toHaveBeenCalledWith(
+      7,
+      { inWatchlist: true },
+      user.id,
+      expect.any(AbortSignal),
+    ),
+  );
+  await screen.findByRole('button', { name: 'Remove from Watchlist: Film 7' });
+});
+
+it('Watchlist-only anonymous guidance preserves the For You sign-in return destination', async () => {
+  window.history.replaceState(null, '', '/for-you');
+  vi.mocked(authClient.me).mockRejectedValue(new AuthError('unauthenticated'));
+  render(
+    <App>
+      <MembershipActions movieId={7} title="Film 7" presentation="watchlist" />
+    </App>,
+  );
+  const button = await screen.findByRole('button', {
+    name: 'Add to Watchlist: Film 7',
+  });
+  await waitFor(() => expect(button).toBeEnabled());
+  await userEvent.click(button);
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    '/login?next=%2Ffor-you',
+  );
+  expect(libraryClient.patch).not.toHaveBeenCalled();
+});
