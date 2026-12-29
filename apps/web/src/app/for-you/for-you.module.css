@@ -246,12 +246,6 @@
 .dictionaryRetry:hover:not(:disabled) {
   color: var(--text-primary);
 }
-.tasteNote {
-  flex-basis: 100%;
-  color: #cfc4bc;
-  font-size: 11px;
-  line-height: 1.5;
-}
 
 .stateBanner {
   font-size: 12px;
@@ -339,8 +333,7 @@
   gap: 10px;
   margin-top: 27px;
 }
-.primary,
-.save {
+.primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -360,18 +353,11 @@
   color: #1d1815;
   font-weight: 650;
 }
-.save[aria-pressed='true'] {
-  color: var(--accent-champagne);
-  border-color: var(--accent-champagne);
-}
 .primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent-champagne), white 8%);
 }
 .primary:active {
   filter: brightness(0.95);
-}
-.save:hover:not(:disabled) {
-  background: #ffffff0c;
 }
 
 .directionD2 .curatedHeader {
@@ -503,9 +489,6 @@
   }
   .directionD2 .lensStage {
     min-height: 410px;
-  }
-  .directionD2 .lensStage.longFilm {
-    min-height: 600px;
   }
   .directionD2 .lensContent {
     padding: 23px;

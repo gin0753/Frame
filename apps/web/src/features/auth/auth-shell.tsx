@@ -27,7 +27,6 @@ import { authReturnDestination } from './return-destination';
 import styles from './auth-shell.module.css';
 import { useAppDispatch } from '@/state/hooks';
 import { registrationEmailRemembered } from '@/state/feedback';
-const advanced = styles;
 
 type Mode = 'login' | 'register';
 type Field = 'displayName' | 'email' | 'password';
@@ -418,13 +417,13 @@ export function AuthShell({
         </Link>
         <span>YOUR WINDOW TO CINEMA</span>
       </div>
-      <div className={`${styles.stage} ${advanced.stage}`} data-mode={mode}>
+      <div className={styles.stage} data-mode={mode}>
         <motion.section
-          className={`${styles.panel} ${styles.visual} ${advanced.visual}`}
+          className={`${styles.panel} ${styles.visual}`}
           style={{ x: desktop ? overlayX : 0 }}
         >
           <motion.div
-            className={advanced.surface}
+            className={styles.surface}
             style={{
               scaleX: desktop ? expansion : 1,
               transformOrigin: 'center center',
@@ -432,7 +431,7 @@ export function AuthShell({
             aria-hidden="true"
           >
             <motion.div
-              className={`${styles.light} ${advanced.light}`}
+              className={styles.light}
               style={{ x: desktop ? lightX : 0 }}
             />
             <AuthAmbient
@@ -447,12 +446,12 @@ export function AuthShell({
             </span>
             <span>YOUR WINDOW TO CINEMA</span>
           </div>
-          <div className={`${styles.visualCopy} ${advanced.copy}`}>
-            <div className={advanced.sceneStack}>
+          <div className={`${styles.visualCopy} ${styles.copy}`}>
+            <div className={styles.sceneStack}>
               {scenes.map((scene) => (
                 <motion.div
                   key={scene}
-                  className={advanced.visualScene}
+                  className={styles.visualScene}
                   data-scene={scene}
                   style={sceneStyle(scene)}
                   aria-hidden={mode !== scene}
@@ -486,16 +485,16 @@ export function AuthShell({
             <button
               ref={buttonRef}
               type="button"
-              className={advanced.cta}
+              className={styles.cta}
               onClick={() => onMode(next)}
               aria-label={next === 'register' ? 'Create an account' : 'Sign in'}
             >
               <motion.span
-                className={advanced.outline}
+                className={styles.outline}
                 style={{ scaleX: desktop ? expansion : 1 }}
                 aria-hidden="true"
               />
-              <span className={advanced.ctaLabels} aria-hidden="true">
+              <span className={styles.ctaLabels} aria-hidden="true">
                 {scenes.map((scene) => (
                   <motion.span
                     key={scene}
@@ -522,12 +521,12 @@ export function AuthShell({
           </div>
         </motion.section>
         <motion.section
-          className={`${styles.panel} ${styles.formPanel} ${advanced.formPanel}`}
+          className={`${styles.panel} ${styles.formPanel}`}
           style={{ x: desktop ? formX : 0 }}
         >
           <div
             ref={formRef}
-            className={`${styles.formInner} ${advanced.sceneStack}`}
+            className={`${styles.formInner} ${styles.sceneStack}`}
           >
             {scenes.map((scene) => {
               const register = scene === 'register';
@@ -536,7 +535,7 @@ export function AuthShell({
               return (
                 <motion.div
                   key={scene}
-                  className={advanced.formScene}
+                  className={styles.formScene}
                   data-scene={scene}
                   style={sceneStyle(scene)}
                   inert={inactive || undefined}

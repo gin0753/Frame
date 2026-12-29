@@ -362,7 +362,6 @@
 .genre select {
   width: 100%;
 }
-.apply,
 .reset {
   min-height: 44px;
   display: inline-flex;
@@ -374,18 +373,9 @@
   font-size: 0.8rem;
   border-radius: 4px;
 }
-.apply {
-  border: 1px solid var(--stroke);
-  background: var(--surface);
-  color: var(--text-primary);
-}
-.apply:hover:not(:disabled) {
-  background: #ffffff0c;
-}
 .reset {
   color: #d8b295;
 }
-.help,
 .fetchStatus {
   font-size: 0.75rem;
   color: #b9afa7;

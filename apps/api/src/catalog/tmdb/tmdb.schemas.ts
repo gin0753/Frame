@@ -135,7 +135,6 @@ export const tmdbImageConfigSchema = z.object({
   }),
 });
 export type TmdbMovies = z.infer<typeof tmdbMoviesSchema>;
-export type TmdbGenres = z.infer<typeof tmdbGenresSchema>;
 export type TmdbDetail = z.infer<typeof tmdbDetailSchema>;
 export type TmdbSummary = z.infer<typeof tmdbSummarySchema>;
 export type TmdbImageConfig = z.infer<typeof tmdbImageConfigSchema>;

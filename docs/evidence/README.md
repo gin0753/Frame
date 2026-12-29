@@ -1,5 +1,19 @@
 # Visual reference and verification context
 
+## Maintained repository set
+
+The proposed ongoing portfolio policy is to retain production source, meaningful tests and reproducible verification utilities, applied migrations, development studies and licensed assets, architecture decisions, maintained feature/integration guides, release blockers and this evidence index. Keep the two representative historical Homepage screenshots below; do not add every test capture, intermediate design report, build log or fixture export to Git. Community acceptance is summarized in the [integration report](../community-integration.md), with the final design in the [frontend baseline](../community-frontend.md).
+
+Raw current and historical results, passing/failing/pilot screenshots, traces and detailed execution reports remain local at their original ignored paths. Reproducible collectors remain tracked. This is a minimal maintained set, not permission to discard historical evidence or replace unresolved blockers with a success summary.
+
+### Owner-approved repository cleanup archive, 29 December 2026
+
+The ignored `docs/baselines/repository-cleanup-2026-12-29/` archive preserves original bytes of the former engineering-debt diary, chronological community frontend report, obsolete Stage 8.3 code-diff handoff, tracked Chromium `debug.log`, original unsplit community tests and four disposable authoring/commit scripts. Its `manifest.json` records each original repository-relative path, byte count and SHA-256. The obsolete handoff and log leave the maintained repository; the current debt register and frontend baseline supersede their historical versions. The root debug log is ignored against recurrence.
+
+No old stage report, screenshot collection, provenance/license record or earlier evidence archive is pruned by this cleanup. Recover archived files to an empty review directory using manifest paths and verify hashes; do not run archived mutators or restore them over the checkout. The local archive is on the same disk and is not an independent backup. See the [current debt register](../engineering-debt.md) for unresolved recovery/retention obligations.
+
+## Representative visuals
+
 The public repository retains two representative production Homepage screenshots, not the execution history:
 
 | Viewport    | Reference                                                            | SHA-256                                                            |

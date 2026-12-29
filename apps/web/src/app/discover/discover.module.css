@@ -8,12 +8,6 @@
   line-height: 1.15;
   letter-spacing: -0.035em;
 }
-.description {
-  margin-top: 0.5rem;
-  font-size: 0.9375rem;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
 .form {
   margin-top: 1.25rem;
   display: grid;
