@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import Loading from './loading';
+import Loading from '@/components/layout/page-loading';
 
 it('announces a neutral loading state without controls or content skeletons', () => {
   const { container } = render(<Loading />);

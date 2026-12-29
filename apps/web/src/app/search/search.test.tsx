@@ -14,6 +14,13 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi, beforeEach } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
+const requestMode = vi.hoisted(() => ({ document: false }));
+vi.mock('next/headers', () => ({
+  headers: async () =>
+    new Headers({
+      'sec-fetch-dest': requestMode.document ? 'document' : 'empty',
+    }),
+}));
 import { parseSearchParams } from '@/features/movies/data/search-params';
 vi.mock('server-only', () => ({}));
 vi.mock('@/features/auth/provider', () => ({
@@ -64,6 +71,7 @@ it('preserves later-page retry and unavailable-page recovery without awaiting Ge
 
 beforeEach(() => {
   vi.resetAllMocks();
+  requestMode.document = false;
   vi.mocked(getCatalogGenres).mockResolvedValue({ items: [] });
 });
 const page = {
@@ -108,6 +116,32 @@ const populatedPage: Awaited<ReturnType<typeof searchMovies>> = {
     },
   ],
 };
+
+it('completes native document results before returning the page', async () => {
+  requestMode.document = true;
+  const response = deferred<Awaited<ReturnType<typeof searchMovies>>>();
+  vi.mocked(searchMovies).mockReturnValueOnce(response.promise);
+  let finished = false;
+  const document = SearchPage({
+    searchParams: Promise.resolve({ q: 'Alien', page: '2' }),
+  }).then((value) => {
+    finished = true;
+    return value;
+  });
+  await setImmediate();
+  expect(searchMovies).toHaveBeenCalledExactlyOnceWith('Alien', '2');
+  expect(finished).toBe(false);
+  response.resolve({ ...populatedPage, page: 2, totalPages: 3 });
+  render(await document);
+  expect(
+    screen.getByRole('navigation', { name: 'Movie result pages' }),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
+    'href',
+    '/search?q=Alien&page=3',
+  );
+  expect(screen.queryByText('Searching films…')).toBeNull();
+});
 
 it.each([503, 429, 'empty'] as const)(
   'renders Search %s before pending Genres and handles its later rejection',

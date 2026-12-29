@@ -13,9 +13,18 @@ import {
 } from '@/features/movies/components/homepage-sections';
 import { createHomepageData } from '@/features/movies/data/homepage';
 import { movieFixtures } from '@/features/movies/data/fixtures';
+import PageLoading from '@/components/layout/page-loading';
 // Even an unavailable build-time API must not freeze an outage into the Homepage.
 export const dynamic = 'force-dynamic';
-export default async function Home() {
+export default function Home() {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <HomepageContent />
+    </Suspense>
+  );
+}
+
+async function HomepageContent() {
   const data = createHomepageData();
   const acclaimed = movieFixtures
     .filter((movie) => 'recognition' in movie)

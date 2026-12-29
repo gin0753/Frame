@@ -23,6 +23,13 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { parseDiscoverParams } from '@/features/movies/data/discover-params';
 const navigation = vi.hoisted(() => ({ search: '', push: vi.fn() }));
+const requestMode = vi.hoisted(() => ({ document: false }));
+vi.mock('next/headers', () => ({
+  headers: async () =>
+    new Headers({
+      'sec-fetch-dest': requestMode.document ? 'document' : 'empty',
+    }),
+}));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navigation.search),
   useRouter: () => ({ push: navigation.push, refresh: vi.fn() }),
@@ -47,6 +54,7 @@ import {
 } from '@/lib/server/catalog';
 import DiscoverPage from './page';
 import { DiscoverResults } from './discover-results';
+import { DiscoverFilters } from './discover-filters';
 
 it('retains the complete later-page tuple in Retry and page-one recovery', async () => {
   const query = {
@@ -87,6 +95,7 @@ const empty = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  requestMode.document = false;
   navigation.search = '';
   vi.mocked(getCatalogGenres).mockResolvedValue({
     items: [{ id: 18, name: 'Drama' }],
@@ -137,6 +146,71 @@ async function page(params: Record<string, string | string[]> = {}) {
     render(node);
   });
 }
+it('resolves native document genres and results concurrently without a loading select', async () => {
+  requestMode.document = true;
+  let resolveGenres!: (
+    value: Awaited<ReturnType<typeof getCatalogGenres>>,
+  ) => void;
+  vi.mocked(getCatalogGenres).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveGenres = resolve;
+    }),
+  );
+  vi.mocked(discoverMovies).mockResolvedValueOnce({
+    ...empty,
+    page: 2,
+    totalPages: 3,
+    totalResults: 60,
+  });
+  let finished = false;
+  const document = DiscoverPage({
+    searchParams: Promise.resolve({ sort: 'popular', page: '2' }),
+  }).then((value) => {
+    finished = true;
+    return value;
+  });
+  await setImmediate();
+  expect(getCatalogGenres).toHaveBeenCalledTimes(1);
+  expect(discoverMovies).toHaveBeenCalledTimes(1);
+  expect(finished).toBe(false);
+  resolveGenres({ items: [{ id: 18, name: 'Drama' }] });
+  await act(async () => {
+    render(await document);
+  });
+  expect(screen.getByRole('combobox', { name: 'Genre' })).toBeEnabled();
+  expect(
+    screen.getByRole('navigation', { name: 'Movie result pages' }),
+  ).toBeVisible();
+  expect(screen.queryByText('Loading genres…')).toBeNull();
+});
+
+it('retains the focused Genre control when a native snapshot becomes an enhanced request', async () => {
+  const dictionary = { items: [{ id: 18, name: 'Drama' }] };
+  const request = Promise.resolve(dictionary);
+  const view = render(
+    <DiscoverFilters
+      request={request}
+      initialGenres={dictionary}
+      filterHref="/discover"
+    />,
+  );
+  const genre = screen.getByRole('combobox', { name: 'Genre' });
+  genre.focus();
+  await userEvent.selectOptions(genre, '18');
+  navigation.search = 'genreId=18';
+  await act(async () => {
+    view.rerender(
+      <DiscoverFilters
+        request={Promise.resolve(dictionary)}
+        filterHref="/discover?genreId=18"
+      />,
+    );
+  });
+  expect(screen.getByRole('combobox', { name: 'Genre' })).toBe(genre);
+  expect(genre).toHaveFocus();
+  expect(genre).toHaveValue('18');
+});
+
 it('rejects invalid tuples, duplicates and unknowns while preserving sibling fields', () => {
   for (const p of [
     { yearFrom: '2000', yearTo: '1999', genreId: '18' },

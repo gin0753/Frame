@@ -17,13 +17,16 @@ function GenreSelect({
   selected,
   invalid,
   change,
+  initialGenres,
 }: {
   request: Promise<GenresResponse | null>;
   selected: string;
   invalid: boolean;
   change: (value: string) => void;
+  initialGenres?: GenresResponse | null;
 }) {
-  const initialDictionary = use(request);
+  const initialDictionary =
+    initialGenres === undefined ? use(request) : initialGenres;
   const [recovered, setRecovered] = useState<GenresResponse | null>(null);
   const [retry, setRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
   const dictionary = recovered ?? initialDictionary;
@@ -108,9 +111,11 @@ function GenreSelect({
 export function DiscoverFilters({
   request,
   filterHref,
+  initialGenres,
 }: {
   request: Promise<GenresResponse | null>;
   filterHref: string | null;
+  initialGenres?: GenresResponse | null;
 }) {
   const params = useSearchParams();
   const raw: Record<string, string | string[]> = {};
@@ -155,6 +160,15 @@ export function DiscoverFilters({
         {errors[key]}
       </p>
     );
+  const genreSelect = (
+    <GenreSelect
+      request={request}
+      initialGenres={initialGenres}
+      selected={fields.genreId}
+      invalid={!!errors.genreId}
+      change={(genreId) => form.change({ ...fields, genreId }, true)}
+    />
+  );
   return (
     <form
       action="/discover"
@@ -169,36 +183,41 @@ export function DiscoverFilters({
       <div className={styles.field}>
         <label htmlFor="discover-genre">Genre</label>
         <div>
+          {/* Keep this boundary stable across document and enhanced navigation.
+              Its native fallback is usable even if the completed slot stays hidden. */}
           <Suspense
             fallback={
-              <>
-                <select
-                  id="discover-genre"
-                  disabled
-                  value={fields.genreId}
-                  aria-invalid={!!errors.genreId || undefined}
-                  aria-describedby={
-                    errors.genreId ? 'genreId-error' : undefined
-                  }
-                >
-                  <option value={fields.genreId}>
-                    {fields.genreId
-                      ? `Genre ID ${fields.genreId} — loading`
-                      : 'Loading genres…'}
-                  </option>
-                </select>
-                {fields.genreId && (
-                  <input type="hidden" name="genreId" value={fields.genreId} />
-                )}
-              </>
+              initialGenres !== undefined ? (
+                genreSelect
+              ) : (
+                <>
+                  <select
+                    id="discover-genre"
+                    disabled
+                    value={fields.genreId}
+                    aria-invalid={!!errors.genreId || undefined}
+                    aria-describedby={
+                      errors.genreId ? 'genreId-error' : undefined
+                    }
+                  >
+                    <option value={fields.genreId}>
+                      {fields.genreId
+                        ? `Genre ID ${fields.genreId} — loading`
+                        : 'Loading genres…'}
+                    </option>
+                  </select>
+                  {fields.genreId && (
+                    <input
+                      type="hidden"
+                      name="genreId"
+                      value={fields.genreId}
+                    />
+                  )}
+                </>
+              )
             }
           >
-            <GenreSelect
-              request={request}
-              selected={fields.genreId}
-              invalid={!!errors.genreId}
-              change={(genreId) => form.change({ ...fields, genreId }, true)}
-            />
+            {genreSelect}
           </Suspense>
           {fieldError('genreId')}
         </div>
@@ -282,6 +301,23 @@ export function DiscoverFilters({
         </div>
       </div>
       <div className={styles.actions}>
+        <noscript>
+          <style>{`.${styles.actions} > button { display: none; } .${styles.actions} > noscript { display: contents; }`}</style>
+          <Button
+            variant="secondary"
+            type="submit"
+            className="min-h-12 rounded-md text-base"
+          >
+            Apply filters
+          </Button>
+          <Button
+            variant="secondary"
+            asChild
+            className="min-h-12 rounded-md text-base"
+          >
+            <a href="/discover">Reset filters</a>
+          </Button>
+        </noscript>
         <Button
           variant="secondary"
           type="button"

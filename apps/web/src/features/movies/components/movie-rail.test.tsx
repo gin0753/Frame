@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { MovieRail } from './movie-rail';
-import Loading from '@/app/loading';
+import Loading from '@/components/layout/page-loading';
 it('does not expose dead carousel controls for an empty selection', () => {
   render(
     <MovieRail

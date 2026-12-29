@@ -1,4 +1,4 @@
-import styles from './loading.module.css';
+import styles from './page-loading.module.css';
 
 export default function Loading() {
   return (

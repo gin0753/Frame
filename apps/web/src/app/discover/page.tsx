@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import type { GenresResponse } from '@frame/contracts';
 import { Suspense } from 'react';
 import { Header } from '@/components/layout/header';
@@ -35,6 +36,15 @@ export default async function DiscoverPage({
     },
     () => null,
   );
+  const enhanced = (await headers()).get('sec-fetch-dest') === 'empty';
+  // Keep requests concurrent. A document waits for its bounded native form and
+  // results; enhanced navigation retains independently streamed genre/results UI.
+  const native = enhanced
+    ? null
+    : await Promise.all([
+        genresRequest,
+        query ? DiscoverResults({ query, dictionary }) : null,
+      ]);
   return (
     <div className={styles.page}>
       <CatalogAtmosphere mode="aurora" />
@@ -45,6 +55,7 @@ export default async function DiscoverPage({
         </h1>
         <DiscoverFilters
           request={genresRequest}
+          initialGenres={native ? native[0] : undefined}
           filterHref={query ? discoverPageUrl(query) : null}
         />
         <div className={styles.results}>
@@ -71,6 +82,8 @@ export default async function DiscoverPage({
               </ul>
               <a href="/discover">Reset filters</a>
             </section>
+          ) : native ? (
+            native[1]
           ) : (
             <Suspense
               fallback={

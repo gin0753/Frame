@@ -1,5 +1,6 @@
 import { MovieResultsSkeleton } from '@/features/movies/components/movie-results-grid';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { Suspense } from 'react';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
@@ -35,6 +36,13 @@ export default async function SearchPage({
 }) {
   const query = parseSearchParams(await searchParams);
   const invalid = query.status === 'invalid';
+  // Native documents must contain the completed results: streamed Suspense
+  // swaps require JavaScript. Enhanced fetch navigations keep the existing shell.
+  const enhanced = (await headers()).get('sec-fetch-dest') === 'empty';
+  const results =
+    !enhanced && query.status === 'valid'
+      ? await SearchResults({ q: query.q, requestedPage: query.page })
+      : null;
   return (
     <div className={styles.page}>
       <CatalogAtmosphere
@@ -100,6 +108,8 @@ export default async function SearchPage({
               </p>
               <a href="/search">Start a new search</a>
             </div>
+          ) : !enhanced ? (
+            results
           ) : (
             <Suspense
               key={JSON.stringify([query.q, query.page])}

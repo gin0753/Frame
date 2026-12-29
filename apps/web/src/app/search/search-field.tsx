@@ -55,6 +55,9 @@ export function SearchField({
         aria-describedby={invalid ? 'search-validation' : undefined}
         onInput={(event) => setHasValue(!!event.currentTarget.value)}
       />
+      <noscript>
+        <style>{`.${styles.clear} { display: none; }`}</style>
+      </noscript>
       <button
         type="button"
         className={styles.clear}
