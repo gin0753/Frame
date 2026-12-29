@@ -7,6 +7,8 @@ import { useJournalDeps } from '../ratings/hooks';
 import { communityKeys, communityOptions } from './queries';
 import { CommunityEditor } from './community-editor';
 import { CommunityReviewCard } from './review-card';
+import { CommunityConfirmation } from './community-confirmation';
+import type { ReplyEditorHandle } from './reply-editor';
 import s from './community.module.css';
 
 type Props = {
@@ -30,6 +32,28 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
   const deps = useJournalDeps();
   const [sort, setSort] = useState<'top' | 'latest'>('top');
   const [editor, setEditor] = useState(false);
+  const replyEditors = useRef(new Map<string, ReplyEditorHandle>());
+  const [submissions, setSubmissions] = useState<Record<string, boolean>>({});
+  const submitting = Object.values(submissions).some(Boolean);
+  const [sortConfirmation, setSortConfirmation] = useState<{
+    sort: 'top' | 'latest';
+    button: HTMLButtonElement;
+    editor: ReplyEditorHandle;
+  } | null>(null);
+  function changeSort(next: 'top' | 'latest', button: HTMLButtonElement) {
+    if (next === sort || submitting) return;
+    const editors = [...replyEditors.current.values()];
+    if (editors.some((editor) => editor.isBusy())) return;
+    const dirty = editors.find((editor) => editor.isDirty());
+    if (dirty) setSortConfirmation({ sort: next, button, editor: dirty });
+    else applySort(next, button);
+  }
+  function applySort(next: 'top' | 'latest', button: HTMLButtonElement) {
+    for (const editor of replyEditors.current.values()) editor.discard();
+    setSort(next);
+    setSortConfirmation(null);
+    requestAnimationFrame(() => button.focus({ preventScroll: true }));
+  }
   const [disclosure, setDisclosure] = useState({
     all: false,
     overrides: {} as Record<string, boolean>,
@@ -56,7 +80,9 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
   return (
     <section className={s.section} aria-labelledby={`community-${movieId}`}>
       <div className={s.titleRow}>
-        <h2 id={`community-${movieId}`}>Community reviews</h2>
+        <h2 id={`community-${movieId}`} tabIndex={-1}>
+          Community reviews
+        </h2>
         {authenticated && (
           <button
             type="button"
@@ -156,7 +182,8 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
               key={value}
               type="button"
               aria-pressed={sort === value}
-              onClick={() => setSort(value)}
+              disabled={submitting}
+              onClick={(event) => changeSort(value, event.currentTarget)}
             >
               {value === 'top' ? 'Top' : 'Latest'}
             </button>
@@ -196,6 +223,24 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
           <CommunityReviewCard
             key={review.id}
             review={review}
+            movieId={movieId}
+            disclosure={disclosure}
+            editorRef={(handle) => {
+              if (handle) replyEditors.current.set(review.id, handle);
+              else replyEditors.current.delete(review.id);
+            }}
+            submissionChange={(busy) =>
+              setSubmissions((previous) => ({
+                ...previous,
+                [review.id]: busy,
+              }))
+            }
+            discloseReply={(id, revealed) =>
+              setDisclosure((previous) => ({
+                ...previous,
+                overrides: { ...previous.overrides, [id]: revealed },
+              }))
+            }
             revealed={disclosure.overrides[review.id] ?? disclosure.all}
             disclose={(revealed) =>
               setDisclosure((previous) => ({
@@ -228,6 +273,17 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
           opener={opener}
           close={() => setEditor(false)}
           refreshed={refreshed}
+        />
+      )}
+      {sortConfirmation && (
+        <CommunityConfirmation
+          kind="discard"
+          busy={false}
+          cancel={() => setSortConfirmation(null)}
+          accept={() =>
+            applySort(sortConfirmation.sort, sortConfirmation.button)
+          }
+          restoreFocus={() => sortConfirmation.editor.focus()}
         />
       )}
     </section>

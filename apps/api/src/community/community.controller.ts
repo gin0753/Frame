@@ -27,6 +27,12 @@ import {
   communityReviewParamsSchema,
   communityReviewSchema,
   communityDeleteSchema,
+  communityLikeSchema,
+  communityReplyParamsSchema,
+  communityReplyInputSchema,
+  communityReplyListQuerySchema,
+  communityReplyListSchema,
+  communityReplyMutationSchema,
   emptyQuerySchema,
   movieParamsSchema,
 } from '@frame/contracts';
@@ -105,13 +111,13 @@ export class CommunityController {
     @Query(new ZodValidationPipe(communityListQuerySchema))
     query: { sort: 'top' | 'latest'; offset: string; limit: string },
   ) {
-    // Until likes are introduced, every review has zero likes, so both orders coincide.
     return communityListSchema.parse(
       await this.community.list(
         Number(params.tmdbMovieId),
         Number(query.offset),
         Number(query.limit),
         req.frameUser?.id,
+        query.sort,
       ),
     );
   }
@@ -162,6 +168,114 @@ export class CommunityController {
     void body;
     return communityDeleteSchema.parse(
       await this.community.change(req.frameUser!.id, params.reviewId),
+    );
+  }
+
+  @Put('community/reviews/:reviewId/like')
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(SessionGuard, LibraryIdentityGuard, MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'library')
+  async like(
+    @Req() req: AuthenticatedRequest,
+    @Param(new ZodValidationPipe(communityReviewParamsSchema))
+    params: { reviewId: string },
+    @Body(new ZodValidationPipe(emptyQuerySchema)) body: Record<string, never>,
+  ) {
+    void body;
+    return communityLikeSchema.parse(
+      await this.community.like(req.frameUser!.id, params.reviewId, true),
+    );
+  }
+
+  @Delete('community/reviews/:reviewId/like')
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(SessionGuard, LibraryIdentityGuard, MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'library')
+  async unlike(
+    @Req() req: AuthenticatedRequest,
+    @Param(new ZodValidationPipe(communityReviewParamsSchema))
+    params: { reviewId: string },
+    @Body(new ZodValidationPipe(emptyQuerySchema)) body: Record<string, never>,
+  ) {
+    void body;
+    return communityLikeSchema.parse(
+      await this.community.like(req.frameUser!.id, params.reviewId, false),
+    );
+  }
+
+  @Get('community/reviews/:reviewId/replies')
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(OptionalSessionGuard)
+  async replies(
+    @Req() req: AuthenticatedRequest,
+    @Param(new ZodValidationPipe(communityReviewParamsSchema))
+    params: { reviewId: string },
+    @Query(new ZodValidationPipe(communityReplyListQuerySchema))
+    query: { offset: string; limit: string },
+  ) {
+    return communityReplyListSchema.parse(
+      await this.community.replies(
+        params.reviewId,
+        Number(query.offset),
+        Number(query.limit),
+        req.frameUser?.id,
+      ),
+    );
+  }
+
+  @Post('community/reviews/:reviewId/replies')
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(SessionGuard, LibraryIdentityGuard, MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'library')
+  async createReply(
+    @Req() req: AuthenticatedRequest,
+    @Param(new ZodValidationPipe(communityReviewParamsSchema))
+    params: { reviewId: string },
+    @Body(new ZodValidationPipe(communityReplyInputSchema))
+    input: { body: string; spoiler: boolean },
+  ) {
+    return communityReplyMutationSchema.parse(
+      await this.community.createReply(
+        req.frameUser!.id,
+        params.reviewId,
+        input,
+      ),
+    );
+  }
+
+  @Patch('community/replies/:replyId')
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(SessionGuard, LibraryIdentityGuard, MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'library')
+  async editReply(
+    @Req() req: AuthenticatedRequest,
+    @Param(new ZodValidationPipe(communityReplyParamsSchema))
+    params: { replyId: string },
+    @Body(new ZodValidationPipe(communityReplyInputSchema))
+    input: { body: string; spoiler: boolean },
+  ) {
+    return communityReplyMutationSchema.parse(
+      await this.community.changeReply(
+        req.frameUser!.id,
+        params.replyId,
+        input,
+      ),
+    );
+  }
+
+  @Delete('community/replies/:replyId')
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(SessionGuard, LibraryIdentityGuard, MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'library')
+  async removeReply(
+    @Req() req: AuthenticatedRequest,
+    @Param(new ZodValidationPipe(communityReplyParamsSchema))
+    params: { replyId: string },
+    @Body(new ZodValidationPipe(emptyQuerySchema)) body: Record<string, never>,
+  ) {
+    void body;
+    return communityReplyMutationSchema.parse(
+      await this.community.changeReply(req.frameUser!.id, params.replyId),
     );
   }
 }

@@ -43,6 +43,10 @@ it('cancels and removes viewer caches on retirement and rejects late publication
   client.setQueryData(communityKeys.identity(deps.scope), {
     communityDisplayName: 'Old public name',
   });
+  client.setQueryData(communityKeys.replies(deps.scope, 550, 'old-thread'), {
+    pages: [{ items: [{ body: 'Retired account reply' }] }],
+    pageParams: [0],
+  });
   const request = client
     .fetchInfiniteQuery(communityOptions(deps, 550, 'top'))
     .catch(() => null);

@@ -1,5 +1,7 @@
 # Stage 9.5C — Community Reviews frontend
 
+**Current status:** Stage 9.5C and all final UI/UX refinements are Owner-accepted and frozen. The historical implementation and refinement evidence below remains intact. Stage 9.5D extends the accepted interface with likes and single-level discussion; see [Community discussion](community-discussion.md) for its implementation, contracts, verification and acceptance status. Earlier statements that Top and Latest coincide or that likes/replies are absent describe the frozen 9.5C implementation, not the current 9.5D worktree. Production community UI and API remain disabled.
+
 **27 December 2026 — implementation and focused verification complete; Owner acceptance pending.** Stage 9.5B was accepted before this work. No commit, push, deployment or Stage 9.5D implementation is authorized.
 
 Movie Details now includes a single-column Community Reviews section and independent FRAME/TMDB rating summaries with counts and empty states. One TanStack infinite query supplies the list, FRAME summary and viewer review. Top/Latest use separate query keys; Load More uses API offsets and deduplicates IDs when pages shift. Both sorts currently coincide because likes are not implemented. No engagement counts or actions are simulated.

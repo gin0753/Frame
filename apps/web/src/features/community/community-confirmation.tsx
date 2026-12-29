@@ -5,7 +5,7 @@ import { Copy, Trash2, TriangleAlert } from 'lucide-react';
 import modal from '../reviews/review.module.css';
 import s from './community.module.css';
 
-export type ConfirmationKind = 'discard' | 'copy' | 'delete';
+export type ConfirmationKind = 'discard' | 'copy' | 'delete' | 'deleteReply';
 const confirmations = {
   discard: {
     title: 'Discard changes?',
@@ -25,8 +25,15 @@ const confirmations = {
   delete: {
     title: 'Delete public review?',
     description:
-      'This removes your public review. Your private Journal stays unchanged.',
+      'Your public review is removed. Surviving replies remain in an anonymous thread. Your private Journal stays unchanged.',
     action: 'Delete review',
+    icon: Trash2,
+    destructive: true,
+  },
+  deleteReply: {
+    title: 'Delete reply?',
+    description: 'This removes your reply. Other replies stay unchanged.',
+    action: 'Delete reply',
     icon: Trash2,
     destructive: true,
   },

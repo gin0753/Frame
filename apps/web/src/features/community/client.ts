@@ -3,9 +3,18 @@ import {
   communityIdentitySchema,
   communityListSchema,
   communityReviewSchema,
+  communityPublishedReviewSchema,
+  communityLikeSchema,
+  communityReplyListSchema,
+  communityReplyMutationSchema,
+  communityReplySchema,
 } from '@frame/contracts';
 
 export type CommunityReview = ReturnType<typeof communityReviewSchema.parse>;
+export type PublishedCommunityReview = ReturnType<
+  typeof communityPublishedReviewSchema.parse
+>;
+export type CommunityReply = ReturnType<typeof communityReplySchema.parse>;
 export type ReviewInput = { rating: number; body: string; spoiler: boolean };
 export class CommunityError extends Error {
   constructor(public readonly status: number) {
@@ -67,7 +76,7 @@ export const communityClient = {
       reviewId
         ? `community/reviews/${reviewId}`
         : `movies/${id}/community/reviews`,
-      communityReviewSchema,
+      communityPublishedReviewSchema,
       userId,
       undefined,
       reviewId ? 'PATCH' : 'POST',
@@ -77,6 +86,45 @@ export const communityClient = {
     request(
       `community/reviews/${id}`,
       communityDeleteSchema,
+      userId,
+      undefined,
+      'DELETE',
+    ),
+  like: (id: string, userId: string, liked: boolean) =>
+    request(
+      `community/reviews/${id}/like`,
+      communityLikeSchema,
+      userId,
+      undefined,
+      liked ? 'PUT' : 'DELETE',
+    ),
+  replies: (id: string, offset: number, userId: string, signal?: AbortSignal) =>
+    request(
+      `community/reviews/${id}/replies?offset=${offset}&limit=10`,
+      communityReplyListSchema,
+      userId,
+      signal,
+    ),
+  saveReply: (
+    reviewId: string,
+    userId: string,
+    input: { body: string; spoiler: boolean },
+    replyId?: string,
+  ) =>
+    request(
+      replyId
+        ? `community/replies/${replyId}`
+        : `community/reviews/${reviewId}/replies`,
+      communityReplyMutationSchema,
+      userId,
+      undefined,
+      replyId ? 'PATCH' : 'POST',
+      input,
+    ),
+  removeReply: (id: string, userId: string) =>
+    request(
+      `community/replies/${id}`,
+      communityReplyMutationSchema,
       userId,
       undefined,
       'DELETE',

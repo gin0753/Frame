@@ -19,6 +19,7 @@ import { DatabaseService } from '../database/database.service';
 import { createSession, sessionDigest, sessionToken } from './session';
 
 import { lockActiveUser } from './user-lock';
+import { removeAccountCommunity } from '../community/community-lifecycle';
 import { deletionIdentityHash, lockDeletionIdentity } from './deletion-lock';
 import { PasswordChangeException } from './password-change.exception';
 import { Prisma } from '../generated/prisma/client';
@@ -470,9 +471,7 @@ export class AuthService {
             create: { identityHash, deletedAt, expiresAt },
             update: { deletedAt, expiresAt },
           });
-        // No community replies exist in the foundation stage. Before replies
-        // are introduced, replace this with the approved placeholder lifecycle.
-        await tx.communityReview.deleteMany({ where: { userId } });
+        await removeAccountCommunity(tx, userId);
         await tx.user.delete({ where: { id: userId } });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },

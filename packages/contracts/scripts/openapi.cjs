@@ -30,6 +30,12 @@ const {
   communityListSchema,
   communityReviewSchema,
   communityDeleteSchema,
+  communityLikeSchema,
+  communityReplyParamsSchema,
+  communityReplyInputSchema,
+  communityReplyListQuerySchema,
+  communityReplyListSchema,
+  communityReplyMutationSchema,
   movieParamsSchema,
 } = require('@frame/contracts');
 
@@ -692,13 +698,19 @@ function generateOpenApi() {
       request: z.strictObject({}),
       response: communityDeleteSchema,
     },
+    { method: 'put', path: '/api/v1/community/reviews/{reviewId}/like', operationId: 'likeCommunityReview', params: communityReviewParamsSchema, request: z.strictObject({}), response: communityLikeSchema },
+    { method: 'delete', path: '/api/v1/community/reviews/{reviewId}/like', operationId: 'unlikeCommunityReview', params: communityReviewParamsSchema, request: z.strictObject({}), response: communityLikeSchema },
+    { method: 'get', path: '/api/v1/community/reviews/{reviewId}/replies', operationId: 'listCommunityReplies', params: communityReviewParamsSchema, query: communityReplyListQuerySchema, response: communityReplyListSchema, anonymous: true },
+    { method: 'post', path: '/api/v1/community/reviews/{reviewId}/replies', operationId: 'createCommunityReply', params: communityReviewParamsSchema, request: communityReplyInputSchema, response: communityReplyMutationSchema, status: 201 },
+    { method: 'patch', path: '/api/v1/community/replies/{replyId}', operationId: 'editCommunityReply', params: communityReplyParamsSchema, request: communityReplyInputSchema, response: communityReplyMutationSchema },
+    { method: 'delete', path: '/api/v1/community/replies/{replyId}', operationId: 'deleteCommunityReply', params: communityReplyParamsSchema, request: z.strictObject({}), response: communityReplyMutationSchema },
   ]) {
     registry.registerPath({
       method: entry.method,
       path: entry.path,
       operationId: entry.operationId,
       description:
-        'Community foundation is unavailable in production. Viewer-specific reads require a matching X-Frame-Expected-User-Id and session; reads without that header are anonymous even when a cookie exists. Mutations require the expected account header, exact Origin, JSON and X-Frame-Client. Top and Latest coincide until likes are implemented.',
+        'Community foundation is unavailable in production. Viewer-specific reads require a matching X-Frame-Expected-User-Id and session; reads without that header are anonymous even when a cookie exists. Mutations require the expected account header, exact Origin, JSON and X-Frame-Client. Top uses like count, creation time and ID descending; Latest uses creation time and ID descending. Likes are idempotent and disallow self-likes. Replies are single-level, chronological offset pages. Hidden threads are unavailable; deleted parents are anonymous read-only placeholders while replies survive.',
       security: entry.anonymous
         ? [{}, { SessionCookie: [] }]
         : [{ SessionCookie: [] }],

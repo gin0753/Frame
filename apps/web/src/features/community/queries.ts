@@ -9,6 +9,8 @@ export const communityKeys = {
     [...communityKeys.root(scope), 'movie', id] as const,
   identity: (scope: RatingDeps['scope']) =>
     [...communityKeys.root(scope), 'identity'] as const,
+  replies: (scope: RatingDeps['scope'], movieId: number, reviewId: string) =>
+    [...communityKeys.movie(scope, movieId), 'replies', reviewId] as const,
 };
 export function communityCurrent(deps: RatingDeps) {
   const now = deps.currentScope();
@@ -16,6 +18,45 @@ export function communityCurrent(deps: RatingDeps) {
     (now.userId ?? '') === deps.scope.userId &&
     now.generation === deps.scope.generation
   );
+}
+export function communityRepliesOptions(
+  deps: RatingDeps,
+  movieId: number,
+  reviewId: string,
+) {
+  return infiniteQueryOptions({
+    queryKey: communityKeys.replies(deps.scope, movieId, reviewId),
+    initialPageParam: 0,
+    retry: false,
+    queryFn: async ({ pageParam, signal }) => {
+      assertCommunityCurrent(deps);
+      let result;
+      try {
+        result = await communityClient.replies(
+          reviewId,
+          pageParam,
+          deps.scope.userId,
+          signal,
+        );
+      } catch (error) {
+        if (
+          error instanceof CommunityError &&
+          error.status === 401 &&
+          deps.scope.userId &&
+          communityCurrent(deps)
+        )
+          deps.invalidateIdentity(deps.scope);
+        throw error;
+      }
+      assertCommunityCurrent(deps);
+      if (signal.aborted) throw new CommunityError(401);
+      return result;
+    },
+    getNextPageParam: (page) =>
+      page.offset + page.limit < page.total
+        ? page.offset + page.limit
+        : undefined,
+  });
 }
 export function assertCommunityCurrent(deps: RatingDeps) {
   if (!communityCurrent(deps)) throw new CommunityError(401);

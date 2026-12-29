@@ -85,7 +85,7 @@ export const communityListQuerySchema = z.strictObject({
     .regex(/^(?:[1-9]|10)$/)
     .default('10'),
 });
-export const communityReviewSchema = z.strictObject({
+export const communityPublishedReviewSchema = z.strictObject({
   id: z.uuid(),
   rating: z.number().int().min(1).max(10),
   body: z.string(),
@@ -95,10 +95,28 @@ export const communityReviewSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
   likeCount: z.number().int().nonnegative(),
   isOwn: z.boolean(),
+  state: z.literal('PUBLISHED'),
+  isLiked: z.boolean(),
+  replyCount: z.number().int().nonnegative(),
 });
+export const communityDeletedReviewSchema =
+  communityPublishedReviewSchema.extend({
+    state: z.literal('DELETED'),
+    rating: z.null(),
+    body: z.null(),
+    authorName: z.null(),
+    spoiler: z.literal(false),
+    isOwn: z.literal(false),
+    isLiked: z.literal(false),
+    likeCount: z.literal(0),
+  });
+export const communityReviewSchema = z.discriminatedUnion('state', [
+  communityPublishedReviewSchema,
+  communityDeletedReviewSchema,
+]);
 export const communityListSchema = z.strictObject({
   items: z.array(communityReviewSchema),
-  viewerReview: communityReviewSchema.nullable(),
+  viewerReview: communityPublishedReviewSchema.nullable(),
   average: z.number().nullable(),
   reviewCount: z.number().int().nonnegative(),
   threadCount: z.number().int().nonnegative(),
@@ -106,6 +124,41 @@ export const communityListSchema = z.strictObject({
   limit: z.number().int(),
 });
 export const communityDeleteSchema = z.strictObject({ deleted: z.boolean() });
+export const communityReplyInputSchema = z.strictObject({
+  body: z.string().trim().min(1).max(1000),
+  spoiler: z.boolean(),
+});
+export const communityReplyParamsSchema = z.strictObject({ replyId: z.uuid() });
+export const communityReplyListQuerySchema = communityListQuerySchema.omit({
+  sort: true,
+});
+export const communityReplySchema = z.strictObject({
+  id: z.uuid(),
+  reviewId: z.uuid(),
+  body: z.string(),
+  spoiler: z.boolean(),
+  authorName: z.string(),
+  isOwn: z.boolean(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const communityReplyListSchema = z.strictObject({
+  items: z.array(communityReplySchema),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const communityLikeSchema = z.strictObject({
+  reviewId: z.uuid(),
+  likeCount: z.number().int().nonnegative(),
+  isLiked: z.boolean(),
+});
+export const communityReplyMutationSchema = z.strictObject({
+  reply: communityReplySchema.nullable(),
+  reviewId: z.uuid(),
+  replyCount: z.number().int().nonnegative(),
+  threadDeleted: z.boolean(),
+});
 // Count UTF-8 bytes without a Node or browser-specific dependency.
 const utf8Length = (value: string) => {
   let bytes = 0;

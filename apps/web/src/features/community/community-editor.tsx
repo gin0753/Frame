@@ -13,7 +13,7 @@ import { movieOptions } from '../ratings/queries';
 import {
   communityClient,
   CommunityError,
-  type CommunityReview,
+  type PublishedCommunityReview,
 } from './client';
 import {
   assertCommunityCurrent,
@@ -45,7 +45,7 @@ type EditorProps = {
       movieId: number;
       title: string;
       artwork?: string;
-      review: CommunityReview | null;
+      review: PublishedCommunityReview | null;
       refreshed: () => Promise<void>;
     }
 );

@@ -11,10 +11,14 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { makeQueryClient } from '@/state/store';
 import type { RatingDeps } from '../ratings/queries';
-import { communityClient, type CommunityReview } from './client';
+import {
+  communityClient,
+  type PublishedCommunityReview as CommunityReview,
+} from './client';
 import { journalClient } from '../ratings/client';
 import { CommunitySection } from './community-section';
 import { CommunityProfile } from '../account/community-profile';
+import { communityKeys } from './queries';
 
 vi.mock('./client', async (original) => ({
   ...(await original<typeof import('./client')>()),
@@ -24,6 +28,10 @@ vi.mock('./client', async (original) => ({
     setIdentity: vi.fn(),
     save: vi.fn(),
     remove: vi.fn(),
+    like: vi.fn(),
+    replies: vi.fn(),
+    saveReply: vi.fn(),
+    removeReply: vi.fn(),
   },
 }));
 vi.mock('../ratings/client', () => {
@@ -51,6 +59,9 @@ const review: CommunityReview = {
   spoiler: true,
   isOwn: false,
   likeCount: 0,
+  state: 'PUBLISHED',
+  isLiked: false,
+  replyCount: 0,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -792,4 +803,568 @@ it('keeps mutation errors in the composer and returns failed deletions to that c
   expect(screen.getByLabelText('Your public review')).toHaveValue(
     'Retain this edited draft',
   );
+});
+
+it('rolls back optimistic likes across cached sorts without reordering or refetching the visible Top list', async () => {
+  authenticate();
+  const second = {
+    ...review,
+    id: '33333333-3333-4333-8333-333333333333',
+    authorName: 'Another reader',
+    spoiler: false,
+  };
+  const latest = { ...review, likeCount: 5 };
+  deps.client.setQueryData(
+    [...communityKeys.movie(deps.scope, 550), 'latest'],
+    { pages: [page([second, latest])], pageParams: [0] },
+  );
+  vi.mocked(communityClient.list).mockResolvedValue(page([review, second]));
+  let reject!: (error: Error) => void;
+  vi.mocked(communityClient.like).mockImplementation(
+    () =>
+      new Promise((_resolve, fail) => {
+        reject = fail;
+      }),
+  );
+  mount();
+  const card = await screen.findByRole('article', {
+    name: 'Review by Public reader',
+  });
+  fireEvent.click(within(card).getByRole('button', { name: 'Like review' }));
+  await waitFor(() =>
+    expect(
+      within(card).getByRole('button', { name: 'Unlike review' }),
+    ).toHaveAttribute('aria-pressed', 'true'),
+  );
+  const cached = () =>
+    deps.client.getQueryData<{ pages: ReturnType<typeof page>[] }>([
+      ...communityKeys.movie(deps.scope, 550),
+      'latest',
+    ])!;
+  expect(cached().pages[0].items.map((row) => row.id)).toEqual([
+    second.id,
+    review.id,
+  ]);
+  expect(cached().pages[0].items[1].likeCount).toBe(6);
+  await act(async () => reject(new Error('offline')));
+  await screen.findByText(
+    'Your like could not be confirmed. Please try again.',
+  );
+  expect(
+    within(card).getByRole('button', { name: 'Like review' }),
+  ).toHaveAttribute('aria-pressed', 'false');
+  expect(cached().pages[0].items[1].likeCount).toBe(5);
+  expect(communityClient.list).toHaveBeenCalledTimes(1);
+  vi.mocked(communityClient.like).mockResolvedValue({
+    reviewId: review.id,
+    likeCount: 3,
+    isLiked: true,
+  });
+  fireEvent.click(within(card).getByRole('button', { name: 'Like review' }));
+  await waitFor(() => expect(cached().pages[0].items[1].likeCount).toBe(3));
+  expect(
+    screen.getAllByRole('article').map((row) => row.getAttribute('aria-label')),
+  ).toEqual(['Review by Public reader', 'Review by Another reader']);
+  expect(communityClient.list).toHaveBeenCalledTimes(1);
+});
+
+it('allows a new sort read to finish when a like completes and reconciles its engagement', async () => {
+  authenticate();
+  let finishLike!: (value: {
+    reviewId: string;
+    likeCount: number;
+    isLiked: boolean;
+  }) => void;
+  let finishLatest!: (value: ReturnType<typeof page>) => void;
+  let latestSignal: AbortSignal | undefined;
+  vi.mocked(communityClient.like).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finishLike = resolve;
+      }),
+  );
+  vi.mocked(communityClient.list).mockImplementation(
+    async (_id, sort, _offset, _user, signal) => {
+      if (sort !== 'latest') return page();
+      latestSignal = signal;
+      return new Promise((resolve) => {
+        finishLatest = resolve;
+      });
+    },
+  );
+  mount();
+  await screen.findByRole('article', { name: 'Review by Public reader' });
+  fireEvent.click(screen.getByRole('button', { name: 'Like review' }));
+  await waitFor(() => expect(communityClient.like).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
+  await waitFor(() => expect(finishLatest).toBeDefined());
+  await act(async () =>
+    finishLike({ reviewId: review.id, likeCount: 1, isLiked: true }),
+  );
+  expect(latestSignal?.aborted).toBe(false);
+  await act(async () => finishLatest(page()));
+  await screen.findByRole('article', { name: 'Review by Public reader' });
+  expect(
+    screen.getByRole('button', { name: 'Unlike review' }),
+  ).toHaveTextContent('1');
+});
+
+it('loads replies lazily and applies global and individual spoilers to later reply pages', async () => {
+  authenticate();
+  vi.mocked(communityClient.list).mockResolvedValue(
+    page([{ ...review, replyCount: 11 }]),
+  );
+  const reply = {
+    id: '44444444-4444-4444-8444-444444444444',
+    reviewId: review.id,
+    authorName: 'Reply author',
+    isOwn: false,
+    body: 'Hidden reply ending',
+    spoiler: true,
+    createdAt: review.createdAt,
+    updatedAt: review.updatedAt,
+  };
+  const later = {
+    ...reply,
+    id: '55555555-5555-4555-8555-555555555555',
+    body: 'Later page spoiler',
+  };
+  vi.mocked(communityClient.replies).mockImplementation(
+    async (_id, offset) => ({
+      items: offset ? [later] : [reply],
+      total: 11,
+      offset,
+      limit: 10,
+    }),
+  );
+  mount();
+  await screen.findByRole('article', { name: 'Review by Public reader' });
+  expect(communityClient.replies).not.toHaveBeenCalled();
+  const disclosure = screen.getByRole('button', { name: '11 replies' });
+  expect(disclosure.querySelector('.lucide-chevron-down')).not.toBeNull();
+  fireEvent.click(disclosure);
+  expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  expect(disclosure.querySelector('.lucide-chevron-up')).not.toBeNull();
+  await screen.findByRole('article', { name: 'Reply by Reply author' });
+  expect(screen.queryByText(reply.body)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reveal reply' }));
+  expect(screen.getByText(reply.body)).toBeVisible();
+  fireEvent.click(screen.getByRole('switch', { name: 'Show spoilers' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Load more replies' }));
+  expect(await screen.findByText(later.body)).toBeVisible();
+  fireEvent.click(screen.getByRole('switch', { name: 'Show spoilers' }));
+  expect(screen.queryByText(reply.body)).toBeNull();
+  expect(screen.queryByText(later.body)).toBeNull();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Reveal reply' })[1]);
+  expect(screen.getByText(later.body)).toBeVisible();
+  fireEvent.click(disclosure);
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(disclosure.querySelector('.lucide-chevron-down')).not.toBeNull();
+});
+
+it('keeps a failed inline reply draft, validates it, and reuses safe deletion and discard confirmations', async () => {
+  authenticate();
+  const reply = {
+    id: '44444444-4444-4444-8444-444444444444',
+    reviewId: review.id,
+    authorName: 'Public reader',
+    isOwn: true,
+    body: 'Own reply',
+    spoiler: false,
+    createdAt: review.createdAt,
+    updatedAt: review.updatedAt,
+  };
+  vi.mocked(communityClient.list).mockResolvedValue(
+    page([{ ...review, replyCount: 1 }]),
+  );
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [reply],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: '1 reply' }));
+  await screen.findByText(reply.body);
+  fireEvent.click(screen.getByRole('button', { name: 'Write a reply' }));
+  expect(screen.getByRole('button', { name: 'Publish reply' })).toBeDisabled();
+  fireEvent.submit(
+    screen.getByRole('textbox', { name: 'Your reply' }).closest('form')!,
+  );
+  expect(
+    await screen.findByText('Write 1–1,000 characters after trimming.'),
+  ).toBeVisible();
+  const input = screen.getByLabelText('Your reply');
+  fireEvent.change(input, {
+    target: { value: 'Draft stays private until published' },
+  });
+  vi.mocked(communityClient.saveReply).mockRejectedValueOnce(
+    new Error('offline'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Publish reply' }));
+  await screen.findByText(
+    'Your reply could not be confirmed. Your draft is kept; try again.',
+  );
+  expect(input).toHaveValue('Draft stays private until published');
+  expect(screen.getByRole('button', { name: 'Latest' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const discard = await screen.findByRole('alertdialog', {
+    name: 'Discard changes?',
+  });
+  expect(
+    within(discard).getByRole('button', { name: 'Keep editing' }),
+  ).toHaveFocus();
+  fireEvent.click(
+    within(discard).getByRole('button', { name: 'Discard changes' }),
+  );
+  await waitFor(() => expect(screen.queryByLabelText('Your reply')).toBeNull());
+  vi.mocked(communityClient.removeReply).mockResolvedValue({
+    reply: null,
+    reviewId: review.id,
+    replyCount: 0,
+    threadDeleted: false,
+  });
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [],
+    total: 0,
+    offset: 0,
+    limit: 10,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete reply' }));
+  const deletion = await screen.findByRole('alertdialog', {
+    name: 'Delete reply?',
+  });
+  expect(
+    within(deletion).getByRole('button', { name: 'Keep editing' }),
+  ).toHaveFocus();
+  fireEvent.click(
+    within(deletion).getByRole('button', { name: 'Delete reply' }),
+  );
+  await screen.findByText('Reply deleted.');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Reply' })).toHaveFocus(),
+  );
+  expect(communityClient.removeReply).toHaveBeenCalledWith(
+    reply.id,
+    deps.scope.userId,
+  );
+  expect(journalClient.movie).not.toHaveBeenCalled();
+});
+
+it('opens Reply directly and protects only changed drafts when sorting', async () => {
+  authenticate();
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [],
+    total: 0,
+    offset: 0,
+    limit: 10,
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+  const input = await screen.findByRole('textbox', { name: 'Your reply' });
+  expect(input).toHaveAttribute('placeholder', 'Write a public reply…');
+  expect(input).toHaveFocus();
+  expect(screen.queryByText(/Your private Journal stays separate/)).toBeNull();
+  expect(screen.queryByText('No replies yet.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
+  await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+  const draft = await screen.findByRole('textbox', { name: 'Your reply' });
+  fireEvent.change(draft, { target: { value: 'Unsaved public reply' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Top' }));
+  const confirmation = await screen.findByRole('alertdialog', {
+    name: 'Discard changes?',
+  });
+  expect(
+    within(confirmation).getByRole('button', { name: 'Keep editing' }),
+  ).toHaveFocus();
+  fireEvent.click(
+    within(confirmation).getByRole('button', { name: 'Keep editing' }),
+  );
+  await waitFor(() => expect(draft).toHaveFocus());
+  expect(draft).toHaveValue('Unsaved public reply');
+  expect(screen.getByRole('button', { name: 'Latest' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Top' }));
+  fireEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: 'Discard changes',
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Top' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    ),
+  );
+  expect(screen.queryByRole('textbox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+  await screen.findByRole('textbox');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Contains spoilers' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
+  expect(
+    await screen.findByRole('alertdialog', { name: 'Discard changes?' }),
+  ).toBeVisible();
+});
+
+it('disables invalid publication and announces success through the expiring shared notice', async () => {
+  authenticate();
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [],
+    total: 0,
+    offset: 0,
+    limit: 10,
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+  const input = await screen.findByRole('textbox', { name: 'Your reply' });
+  const publish = screen.getByRole('button', { name: 'Publish reply' });
+  for (const body of ['', ' \n\t ', 'x'.repeat(1001)]) {
+    fireEvent.change(input, { target: { value: body } });
+    expect(publish).toBeDisabled();
+    fireEvent.click(publish);
+  }
+  expect(communityClient.saveReply).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: ` ${'x'.repeat(1000)} ` } });
+  expect(publish).toBeEnabled();
+  fireEvent.change(input, { target: { value: ' A public reply ' } });
+  const reply = {
+    id: '44444444-4444-4444-8444-444444444444',
+    reviewId: review.id,
+    authorName: 'Public reader',
+    isOwn: true,
+    body: 'A public reply',
+    spoiler: false,
+    createdAt: review.createdAt,
+    updatedAt: review.updatedAt,
+  };
+  vi.mocked(communityClient.saveReply).mockResolvedValue({
+    reply,
+    reviewId: review.id,
+    replyCount: 1,
+    threadDeleted: false,
+  });
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [reply],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  vi.useFakeTimers();
+  try {
+    await act(async () => {
+      fireEvent.click(publish);
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    const notice = screen
+      .getByText('Reply published.')
+      .closest('[role="status"]');
+    expect(notice).toHaveAttribute('aria-live', 'polite');
+    expect(notice).toHaveAttribute('aria-atomic', 'true');
+    expect(notice?.closest('aside')).not.toBeNull();
+    expect(communityClient.saveReply).toHaveBeenCalledWith(
+      review.id,
+      deps.scope.userId,
+      { body: 'A public reply', spoiler: false },
+      undefined,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(screen.queryByText('Reply published.')).toBeNull();
+    expect(screen.getByText('A public reply')).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('blocks sorting during submission and restores failed drafts with usable controls', async () => {
+  authenticate();
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [],
+    total: 0,
+    offset: 0,
+    limit: 10,
+  });
+  let fail!: (error: Error) => void;
+  vi.mocked(communityClient.saveReply).mockImplementation(
+    () =>
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+  const input = await screen.findByRole('textbox', { name: 'Your reply' });
+  fireEvent.change(input, {
+    target: { value: 'Keep this draft after a failure' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Publish reply' }));
+  await waitFor(() =>
+    expect(communityClient.saveReply).toHaveBeenCalledTimes(1),
+  );
+  expect(screen.getByRole('button', { name: 'Top' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Latest' })).toBeDisabled();
+  await act(async () => fail(new Error('offline')));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Your draft is kept',
+  );
+  expect(input).toHaveValue('Keep this draft after a failure');
+  expect(screen.getByRole('button', { name: 'Latest' })).toBeEnabled();
+});
+
+it('hides edited reply actions and restores editing focus after cancellation and save', async () => {
+  authenticate();
+  const reply = {
+    id: '44444444-4444-4444-8444-444444444444',
+    reviewId: review.id,
+    authorName: 'Public reader',
+    isOwn: true,
+    body: 'Original reply',
+    spoiler: false,
+    createdAt: review.createdAt,
+    updatedAt: review.updatedAt,
+  };
+  vi.mocked(communityClient.list).mockResolvedValue(
+    page([{ ...review, replyCount: 1 }]),
+  );
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [reply],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: '1 reply' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit reply' }));
+  expect(screen.queryByRole('button', { name: 'Edit reply' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete reply' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Edit reply' })).toHaveFocus(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit reply' }));
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'Updated reply' },
+  });
+  vi.mocked(communityClient.saveReply).mockResolvedValue({
+    reply: { ...reply, body: 'Updated reply' },
+    reviewId: review.id,
+    replyCount: 1,
+    threadDeleted: false,
+  });
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [{ ...reply, body: 'Updated reply' }],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save reply' }));
+  await screen.findByText('Reply saved.');
+  expect(await screen.findByText('Updated reply')).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Edit reply' })).toHaveFocus(),
+  );
+});
+
+it('does not publish a late optimistic like into a switched account or recreate retired caches', async () => {
+  authenticate();
+  let resolve!: (value: {
+    reviewId: string;
+    likeCount: number;
+    isLiked: boolean;
+  }) => void;
+  vi.mocked(communityClient.like).mockImplementation(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const view = mount();
+  const card = await screen.findByRole('article', {
+    name: 'Review by Public reader',
+  });
+  fireEvent.click(within(card).getByRole('button', { name: 'Like review' }));
+  await waitFor(() =>
+    expect(
+      within(card).getByRole('button', { name: 'Unlike review' }),
+    ).toBeDisabled(),
+  );
+  const retired = deps.scope;
+  deps.client.removeQueries({ queryKey: communityKeys.root(retired) });
+  authenticate('33333333-3333-4333-8333-333333333333');
+  view.rerender(
+    <QueryClientProvider client={deps.client}>
+      <CommunitySection {...props} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('article', { name: 'Review by Public reader' });
+  await act(async () =>
+    resolve({ reviewId: review.id, likeCount: 9, isLiked: true }),
+  );
+  expect(screen.getByRole('button', { name: 'Like review' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect(
+    deps.client.getQueriesData({ queryKey: communityKeys.root(retired) }),
+  ).toEqual([]);
+});
+
+it('shows an anonymous deleted parent without a rating or like action while allowing own reply deletion', async () => {
+  authenticate();
+  const deleted = {
+    ...review,
+    state: 'DELETED' as const,
+    rating: null,
+    body: null,
+    authorName: null,
+    isOwn: false as const,
+    isLiked: false as const,
+    spoiler: false as const,
+    likeCount: 0 as const,
+    replyCount: 1,
+  };
+  vi.mocked(communityClient.list).mockResolvedValue({
+    ...page([]),
+    items: [deleted],
+    threadCount: 1,
+  });
+  vi.mocked(communityClient.replies).mockResolvedValue({
+    items: [
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        reviewId: review.id,
+        authorName: 'Public reader',
+        isOwn: true,
+        body: 'Surviving reply',
+        spoiler: false,
+        createdAt: review.createdAt,
+        updatedAt: review.updatedAt,
+      },
+    ],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  mount();
+  const card = await screen.findByRole('article', {
+    name: 'Deleted review discussion',
+  });
+  expect(
+    within(card).queryByRole('button', { name: /Like review/ }),
+  ).toBeNull();
+  expect(within(card).queryByLabelText('8 out of 10')).toBeNull();
+  fireEvent.click(within(card).getByRole('button', { name: '1 reply' }));
+  expect(
+    await screen.findByText('This discussion is closed to new replies.'),
+  ).toBeVisible();
+  expect(
+    await screen.findByRole('button', { name: 'Delete reply' }),
+  ).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Edit reply' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Write a reply' })).toBeNull();
 });
