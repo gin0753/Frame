@@ -68,6 +68,8 @@ Before any production operation: identify exact environment/role/counts/history;
 
 ## Outstanding release checklist
 
+**Historical Stage 9.5 checklist, preserved at Stage 10 closure on 30 December 2026.** The checked/unchecked state below records that feature-stage handoff; it is not a second maintained production checklist. Current classifications, sign-off and capability decisions are maintained only in the [authoritative release register](production-release-gates.md#consolidated-register). All unresolved Community security, moderation, retention, recovery and deployed verification conditions carry forward; Stage 10 closure does not enable Community or authorize Stage 11 execution.
+
 - [x] Owner accepted Stage 9.5F as PASS WITH CONDITIONS and closed Stage 9.5 locally on 29 December 2026; local closure commit authorized.
 - [ ] Obtain separate Owner authorization for any subsequent stage, deployment or production operation.
 - [ ] Confirm actual free-tier topology/capacity and single-process limits or shared enforcement; validate trusted ingress/client addresses and prevent API bypass.
