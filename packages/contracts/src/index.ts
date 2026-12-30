@@ -1155,3 +1155,51 @@ export type RatingInput = z.infer<typeof ratingInputSchema>;
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 export type JournalHistoryQuery = z.infer<typeof journalHistoryQuerySchema>;
 export type ReviewHistoryQuery = z.infer<typeof reviewHistoryQuerySchema>;
+
+/** Only FRAME browsing views are retained; never credentials or mutation intent. */
+export function validatedAuthDestination(value: unknown): string | null {
+  if (
+    typeof value !== 'string' ||
+    value.length > 2048 ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    /[\\#\s\u0000-\u001f]/u.test(value)
+  )
+    return null;
+  let url: URL;
+  try {
+    url = new URL(value, 'https://frame.invalid');
+  } catch {
+    return null;
+  }
+  if (url.origin !== 'https://frame.invalid') return null;
+  if (
+    [...url.searchParams.keys()].some(
+      (key) => url.searchParams.getAll(key).length !== 1,
+    )
+  )
+    return null;
+  if ((url.pathname === '/' || url.pathname === '/for-you') && !url.search)
+    return url.pathname;
+  const input = Object.fromEntries(url.searchParams);
+  const { view, ...journal } = input;
+  const valid =
+    url.pathname === '/library'
+      ? view === 'ratings'
+        ? journalHistoryQuerySchema.safeParse(journal).success
+        : view === 'reviews'
+          ? reviewHistoryQuerySchema.safeParse(journal).success
+          : libraryCollectionQuerySchema.safeParse({
+              collection: 'watchlist',
+              ...input,
+            }).success
+      : url.pathname === '/discover'
+        ? discoverQuerySchema.safeParse(input).success
+        : url.pathname === '/search'
+          ? !url.search || searchQuerySchema.safeParse(input).success
+          : /^\/movies\/[1-9]\d*$/.test(url.pathname) &&
+            !url.search &&
+            movieParamsSchema.safeParse({ tmdbMovieId: url.pathname.slice(8) })
+              .success;
+  return valid ? `${url.pathname}${url.search}` : null;
+}

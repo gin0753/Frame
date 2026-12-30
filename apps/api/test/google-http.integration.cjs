@@ -12,7 +12,7 @@ const {
 const { UnauthorizedException } = require('@nestjs/common');
 
 test(
-  'Google HTTP flow uses existing sessions and protects transactions',
+  'Google HTTP verifies selected identities despite existing sessions and protects transactions',
   { timeout: 120000 },
   async () => {
     localEnvironment();
@@ -44,6 +44,7 @@ test(
       );
       assert.equal(migration.status, 0);
       process.env.DATABASE_URL = url.href;
+      process.env.FRAME_WEB_ORIGIN = 'http://localhost:3000';
       process.env.GOOGLE_CLIENT_ID = 'test-client';
       process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
       app = await createApp();
@@ -51,14 +52,15 @@ test(
       const provider = app.get(GoogleOidcService);
       let exchanges = 0;
       let fail = false;
+      let selectedB = false;
       provider.authorizationUrl = async ({ state }) =>
         new URL(`https://accounts.google.com/authorize?state=${state}`);
       provider.exchange = async () => {
         exchanges++;
         if (fail) throw new Error('private provider detail');
         return {
-          subject: 'google-user',
-          email: 'google@example.com',
+          subject: selectedB ? 'google-user-B' : 'google-user',
+          email: selectedB ? 'google-b@example.com' : 'google@example.com',
           emailVerified: true,
           displayName: 'Google User',
         };
@@ -67,7 +69,11 @@ test(
       const get = (path, cookie) =>
         fetch(origin + '/api/v1/' + path, {
           redirect: 'manual',
-          headers: cookie ? { cookie } : {},
+          headers: {
+            'x-forwarded-host': 'localhost:3000',
+            'x-forwarded-proto': 'http',
+            ...(cookie ? { cookie } : {}),
+          },
         });
       const available = await get('auth/google/availability');
       assert.deepEqual(await available.json(), { available: true });
@@ -127,16 +133,25 @@ test(
       );
       assert.equal(exchanges, 1);
       assert.equal(replay.headers.get('set-cookie'), null);
-      const loggedIn = await get('auth/google?source=login', session);
-      assert.equal(loggedIn.headers.get('location'), '/');
+      await start('login', session);
       const independent = await start('login');
+      selectedB = true;
       const alreadySignedIn = await get(
         `auth/google/callback?state=${independent.state}&code=secret`,
         `${independent.cookie}; ${session}`,
       );
       assert.equal(alreadySignedIn.headers.get('location'), '/');
-      assert.equal(alreadySignedIn.headers.get('set-cookie'), null);
-      assert.equal(exchanges, 1);
+      const bSession = alreadySignedIn.headers.get('set-cookie').split(';')[0];
+      assert.equal(
+        (await (await get('me', bSession)).json()).user.email,
+        'google-b@example.com',
+      );
+      assert.equal(
+        (await (await get('me', session)).json()).user.email,
+        'google@example.com',
+      );
+      assert.equal(exchanges, 2);
+      selectedB = false;
       const logout = await fetch(origin + '/api/v1/auth/logout', {
         method: 'POST',
         headers: {
@@ -362,7 +377,14 @@ test(
       );
       const crossSite = await fetch(
         origin + '/api/v1/auth/google?source=login',
-        { redirect: 'manual', headers: { 'sec-fetch-site': 'cross-site' } },
+        {
+          redirect: 'manual',
+          headers: {
+            'x-forwarded-host': 'localhost:3000',
+            'x-forwarded-proto': 'http',
+            'sec-fetch-site': 'cross-site',
+          },
+        },
       );
       assert.equal(
         crossSite.headers.get('location'),
@@ -429,6 +451,149 @@ test(
         '/register?error=oauth_failed',
       );
       assert.equal(invalidResponse.headers.get('set-cookie'), null);
+      // Existing sessions cannot convert cancellation or a failed proof into success.
+      app.get(GoogleOAuthController).attempts.clear();
+      const invalidWithSession = await start('login', bSession);
+      const rejectedWithSession = await get(
+        `auth/google/callback?state=${invalidWithSession.state}&code=x`,
+        `${invalidWithSession.cookie}; ${bSession}`,
+      );
+      assert.equal(
+        rejectedWithSession.headers.get('location'),
+        '/login?error=oauth_failed',
+      );
+      assert.equal(rejectedWithSession.headers.get('set-cookie'), null);
+      const deniedWithSession = await start('login', bSession);
+      const denied = await get(
+        `auth/google/callback?state=${deniedWithSession.state}&error=access_denied`,
+        `${deniedWithSession.cookie}; ${bSession}`,
+      );
+      assert.equal(
+        denied.headers.get('location'),
+        '/login?error=oauth_cancelled',
+      );
+      assert.equal(denied.headers.get('set-cookie'), null);
+
+      const beforeUnsafe = (
+        await pool.query(
+          `SELECT count(*)::int AS n FROM "${schema}"."OAuthTransaction"`,
+        )
+      ).rows[0].n;
+      for (const value of [
+        'https://evil.example',
+        '//evil.example',
+        '/\\evil.example',
+        '/login',
+        '/for-you#token=secret',
+        '/library?collection=other',
+        '/search?q=a&q=b',
+      ]) {
+        app.get(GoogleOAuthController).attempts.clear();
+        const rejected = await get(
+          'auth/google?source=login&next=' + encodeURIComponent(value),
+        );
+        assert.equal(
+          rejected.headers.get('location'),
+          '/login?error=oauth_failed',
+        );
+        assert.equal(rejected.headers.get('set-cookie'), null);
+      }
+      assert.equal(
+        (
+          await get('auth/google?source=login&next=/for-you&next=/search')
+        ).headers.get('location'),
+        '/login?error=oauth_failed',
+      );
+      assert.equal(
+        (
+          await pool.query(
+            `SELECT count(*)::int AS n FROM "${schema}"."OAuthTransaction"`,
+          )
+        ).rows[0].n,
+        beforeUnsafe,
+      );
+
+      const destination = '/library?collection=favorites';
+      const foreign = await fetch(
+        origin +
+          '/api/v1/auth/google?source=login&next=' +
+          encodeURIComponent(destination),
+        {
+          redirect: 'manual',
+          headers: {
+            'x-forwarded-host': 'evil.example',
+            'x-forwarded-proto': 'http',
+          },
+        },
+      );
+      assert.equal(
+        foreign.headers.get('location'),
+        'http://localhost:3000/login?next=' + encodeURIComponent(destination),
+      );
+      assert.equal(foreign.headers.get('set-cookie'), null);
+      assert.equal(
+        (
+          await pool.query(
+            `SELECT count(*)::int AS n FROM "${schema}"."OAuthTransaction"`,
+          )
+        ).rows[0].n,
+        beforeUnsafe,
+      );
+
+      app.get(GoogleOAuthController).attempts.clear();
+      const returnStart = await get(
+        'auth/google?source=login&next=' + encodeURIComponent(destination),
+        bSession,
+      );
+      const returnState = new URL(
+        returnStart.headers.get('location'),
+      ).searchParams.get('state');
+      const returnCookie = returnStart.headers.get('set-cookie').split(';')[0];
+      const boundDestination = (
+        await pool.query(
+          `SELECT destination FROM "${schema}"."OAuthTransaction" WHERE "stateHash"=$1`,
+          [createHash('sha256').update(returnState).digest('hex')],
+        )
+      ).rows[0].destination;
+      assert.equal(boundDestination, destination);
+      provider.exchange = async () => ({
+        subject: 'google-user-B',
+        email: 'google-b@example.com',
+        emailVerified: true,
+      });
+      const callbackPath = `auth/google/callback?state=${returnState}&code=x&next=https://evil.example`;
+      const foreignCallback = await fetch(origin + '/api/v1/' + callbackPath, {
+        redirect: 'manual',
+        headers: {
+          'x-forwarded-host': 'evil.example',
+          'x-forwarded-proto': 'http',
+          cookie: returnCookie,
+        },
+      });
+      assert.equal(
+        new URL(foreignCallback.headers.get('location')).origin,
+        'http://localhost:3000',
+      );
+      assert.equal(foreignCallback.headers.get('set-cookie'), null);
+      const returned = await get(callbackPath, `${returnCookie}; ${bSession}`);
+      assert.equal(returned.headers.get('location'), destination);
+      assert.equal(
+        (
+          await (
+            await get('me', returned.headers.get('set-cookie').split(';')[0])
+          ).json()
+        ).user.email,
+        'google-b@example.com',
+      );
+      const returnReplay = await get(
+        callbackPath,
+        `${returnCookie}; ${bSession}`,
+      );
+      assert.equal(
+        returnReplay.headers.get('location'),
+        '/login?error=oauth_expired',
+      );
+      assert.equal(returnReplay.headers.get('set-cookie'), null);
     } finally {
       if (app) await app.close();
       if (created) await pool.query(`DROP SCHEMA "${schema}" CASCADE`);
@@ -461,7 +626,13 @@ test(
       assert.deepEqual(await availability.json(), { available: false });
       let result = await fetch(
         (await app.getUrl()) + '/api/v1/auth/google?source=login',
-        { redirect: 'manual' },
+        {
+          redirect: 'manual',
+          headers: {
+            'x-forwarded-host': 'localhost:3000',
+            'x-forwarded-proto': 'http',
+          },
+        },
       );
       assert.equal(
         result.headers.get('location'),
@@ -475,7 +646,13 @@ test(
       await app.listen(0, '127.0.0.1');
       result = await fetch(
         (await app.getUrl()) + '/api/v1/auth/google?source=register',
-        { redirect: 'manual' },
+        {
+          redirect: 'manual',
+          headers: {
+            'x-forwarded-host': 'localhost:3000',
+            'x-forwarded-proto': 'http',
+          },
+        },
       );
       assert.equal(
         result.headers.get('location'),

@@ -3,6 +3,7 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import {
   startTransition,
+  useCallback,
   Suspense,
   useEffect,
   useLayoutEffect,
@@ -109,6 +110,13 @@ export function AuthShell({
   const { state: authState, login, register, revalidate } = useAuth();
   const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(null);
   const [oauthError, setOauthError] = useState<OAuthError>();
+  const oauthFailure = useRef(false);
+  const receiveOAuthError = useCallback((error: OAuthError | undefined) => {
+    // Update synchronously before the listener removes the query parameter.
+    // An older session must never turn a callback failure into navigation.
+    oauthFailure.current = error !== undefined;
+    setOauthError(error);
+  }, []);
   useEffect(() => {
     const onPopState = () => {
       const url = new URL(window.location.href);
@@ -125,11 +133,11 @@ export function AuthShell({
           `${url.pathname}${url.search}${url.hash}`,
         );
       }
-      setOauthError(parsed?.success ? parsed.data : undefined);
+      receiveOAuthError(parsed?.success ? parsed.data : undefined);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [receiveOAuthError]);
   useEffect(() => {
     if (comparison) return;
     const controller = new AbortController();
@@ -176,9 +184,14 @@ export function AuthShell({
     };
   }, []);
   useEffect(() => {
-    if (!comparison && authState.status === 'authenticated')
+    if (
+      !comparison &&
+      authState.status === 'authenticated' &&
+      !oauthFailure.current &&
+      !new URLSearchParams(window.location.search).has('error')
+    )
       router.replace(authReturnDestination(window.location.search));
-  }, [authState.status, router, comparison]);
+  }, [authState.status, router, comparison, oauthError]);
   const onField = (scene: Mode, field: Field, value: string) => {
     setFeedback((previous) => ({
       ...previous,
@@ -205,6 +218,9 @@ export function AuthShell({
       (!comparison && authState.status !== 'unauthenticated')
     )
       return;
+    // A new explicit credential attempt can succeed independently of the
+    // failed OAuth flow. Merely discovering an old session cannot clear it.
+    oauthFailure.current = false;
     const draft = drafts[scene];
     const parsed =
       scene === 'register'
@@ -408,7 +424,7 @@ export function AuthShell({
     <main id="main" className={styles.page} data-layout={comparison ?? 'full'}>
       {!comparison && (
         <Suspense fallback={null}>
-          <OAuthFeedbackListener onError={setOauthError} />
+          <OAuthFeedbackListener onError={receiveOAuthError} />
         </Suspense>
       )}
       <div className={styles.top}>
@@ -558,11 +574,13 @@ export function AuthShell({
                       {oauthMessages[oauthError]}
                     </p>
                   )}
-                  <GoogleAuthentication
-                    source={scene}
-                    available={comparison ? false : googleAvailable}
-                    onNavigate={() => setOauthError(undefined)}
-                  />
+                  <Suspense fallback={null}>
+                    <GoogleAuthentication
+                      source={scene}
+                      available={comparison ? false : googleAvailable}
+                      onNavigate={() => setOauthError(undefined)}
+                    />
+                  </Suspense>
                   <form
                     noValidate
                     className={

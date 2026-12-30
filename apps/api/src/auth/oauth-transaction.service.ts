@@ -9,6 +9,7 @@ import type { Response } from 'express';
 import * as oidc from 'openid-client';
 import { DatabaseService } from '../database/database.service';
 import { AuthConfig } from './auth.config';
+import { validatedAuthDestination } from '@frame/contracts';
 
 const lifetime = 10 * 60 * 1000;
 const validSecret = (value: unknown): value is string =>
@@ -50,9 +51,11 @@ export class OAuthTransactionService {
       path: '/',
     });
   }
-  async create(source: unknown, previousBinding?: string) {
+  async create(source: unknown, previousBinding?: string, destination = '/') {
     if (source !== 'login' && source !== 'register')
       throw new UnauthorizedException();
+    const validated = validatedAuthDestination(destination);
+    if (validated === null) throw new UnauthorizedException();
     const state = secret();
     const binding = secret();
     const nonce = oidc.randomNonce();
@@ -73,6 +76,7 @@ export class OAuthTransactionService {
           verifier,
           nonce,
           source,
+          destination: validated,
           expiresAt,
         },
       });
@@ -95,6 +99,7 @@ export class OAuthTransactionService {
           verifier: true,
           nonce: true,
           source: true,
+          destination: true,
           createdAt: true,
         },
       });
@@ -107,6 +112,7 @@ export class OAuthTransactionService {
         verifier: row.verifier,
         nonce: row.nonce,
         source: row.source,
+        destination: validatedAuthDestination(row.destination) ?? '/',
         createdAt: row.createdAt,
       };
     });

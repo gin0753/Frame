@@ -2,9 +2,16 @@ import { apiOrigin } from './config/api-origin.ts';
 import type { NextConfig } from 'next';
 import { localApiRewrites } from './config/local-api-rewrites.ts';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
+import { authOriginRedirects } from './config/auth-origin-redirects.ts';
 
 apiOrigin(process.env.FRAME_API_ORIGIN);
 const nextConfig: NextConfig = {
+  async redirects() {
+    return authOriginRedirects(
+      process.env.FRAME_WEB_ORIGIN,
+      process.env.NODE_ENV,
+    );
+  },
   images: {
     remotePatterns: ['w185', 'w500', 'w1280'].map((size) => ({
       protocol: 'https' as const,

@@ -11,7 +11,7 @@
     "outDir": "dist",
     "rootDir": "src",
     "types": [],
-    "lib": ["ES2022"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": ["src/**/*.ts"]
 }

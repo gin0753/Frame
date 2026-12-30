@@ -9,14 +9,16 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthConfig } from './auth.config';
-import { AuthService } from './auth.service';
 import { GoogleOAuthConfig } from './google-oauth.config';
 import { GoogleOidcService } from './google-oidc.service';
 import { IdentityService } from './identity.service';
 import { OAuthTransactionService } from './oauth-transaction.service';
 import { sessionCookie } from './session.guard';
 import { setSessionCookie } from './session-cookie';
-import { googleOAuthAvailabilitySchema } from '@frame/contracts';
+import {
+  googleOAuthAvailabilitySchema,
+  validatedAuthDestination,
+} from '@frame/contracts';
 import { randomUUID } from 'node:crypto';
 
 @Controller('auth/google')
@@ -32,7 +34,6 @@ export class GoogleOAuthController {
     @Inject(OAuthTransactionService)
     private readonly transactions: OAuthTransactionService,
     @Inject(IdentityService) private readonly identity: IdentityService,
-    @Inject(AuthService) private readonly auth: AuthService,
   ) {}
   private headers(response: Response) {
     response.set('Cache-Control', 'private, no-store');
@@ -51,14 +52,16 @@ export class GoogleOAuthController {
     }
     return ++item.count <= (kind === 'start' ? 10 : 20);
   }
-  private async authenticated(request: Request) {
-    try {
-      await this.auth.current(sessionCookie(request, this.authConfig.cookie));
-      return true;
-    } catch (error) {
-      if (error instanceof UnauthorizedException) return false;
-      throw error;
-    }
+  private canonical(request: Request) {
+    const origin = new URL(this.authConfig.origin);
+    // Ingress supplies the browser host/protocol. These values only determine
+    // equality; redirect targets always come from trusted configuration.
+    return (
+      (request.get('x-forwarded-host') ?? request.get('host')) ===
+        origin.host &&
+      (request.get('x-forwarded-proto') ?? request.protocol) ===
+        origin.protocol.slice(0, -1)
+    );
   }
   private fail(
     response: Response,
@@ -84,11 +87,27 @@ export class GoogleOAuthController {
     const values = params.getAll('source');
     const source =
       values.length === 1 && values[0] === 'register' ? 'register' : 'login';
+    const destinations = params.getAll('next');
+    const destination =
+      destinations.length === 0
+        ? '/'
+        : destinations.length === 1
+          ? validatedAuthDestination(destinations[0])
+          : null;
+    if (!this.canonical(request)) {
+      // A cross-host redirect chain retains cross-site Fetch Metadata. Re-enter
+      // the canonical auth page before a new, same-origin user activation.
+      const target = new URL(`/${source}`, this.authConfig.origin);
+      if (destination && destination !== '/')
+        target.searchParams.set('next', destination);
+      return response.redirect(303, target.href);
+    }
     if (
       !this.allow(request, 'start') ||
       request.get('sec-fetch-site') === 'cross-site' ||
       values.length !== 1 ||
-      !['login', 'register'].includes(values[0])
+      !['login', 'register'].includes(values[0]) ||
+      destination === null
     )
       return this.fail(response, source, 'oauth_failed');
     if (this.config.status !== 'available')
@@ -96,10 +115,10 @@ export class GoogleOAuthController {
     let transaction:
       Awaited<ReturnType<OAuthTransactionService['create']>> | undefined;
     try {
-      if (await this.authenticated(request)) return response.redirect(303, '/');
       transaction = await this.transactions.create(
         source,
         sessionCookie(request, this.transactions.cookieName),
+        destination,
       );
       const url = await this.google.authorizationUrl(transaction);
       this.transactions.setCookie(response, transaction.binding);
@@ -121,6 +140,17 @@ export class GoogleOAuthController {
   @Get('callback')
   async callback(@Req() request: Request, @Res() response: Response) {
     this.headers(response);
+    if (!this.canonical(request)) {
+      const target = new URL(
+        '/api/v1/auth/google/callback',
+        this.authConfig.origin,
+      );
+      target.search = new URL(
+        request.originalUrl,
+        this.authConfig.origin,
+      ).search;
+      return response.redirect(303, target.href);
+    }
     if (!this.allow(request, 'callback'))
       return this.fail(response, 'login', 'oauth_failed');
     const query = request.originalUrl.split('?').slice(1).join('?');
@@ -178,7 +208,6 @@ export class GoogleOAuthController {
     }
     const source = transaction.source === 'register' ? 'register' : 'login';
     try {
-      if (await this.authenticated(request)) return response.redirect(303, '/');
       if (error)
         return this.fail(
           response,
@@ -199,7 +228,7 @@ export class GoogleOAuthController {
         transaction.createdAt,
       );
       setSessionCookie(response, this.authConfig, result.token);
-      return response.redirect(303, '/');
+      return response.redirect(303, transaction.destination);
     } catch (failure) {
       return this.fail(
         response,

@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { authReturnDestination } from './return-destination';
 import styles from './google-authentication.module.css';
 
 type Props = {
@@ -9,6 +11,9 @@ type Props = {
 
 // The Google G is the official standalone asset, used without recoloring.
 export function GoogleAuthentication({ source, available, onNavigate }: Props) {
+  const destination = authReturnDestination(useSearchParams().toString());
+  const suffix =
+    destination === '/' ? '' : `&next=${encodeURIComponent(destination)}`;
   const navigating = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -28,7 +33,7 @@ export function GoogleAuthentication({ source, available, onNavigate }: Props) {
   return (
     <div className={styles.google}>
       <a
-        href={`/api/v1/auth/google?source=${source}`}
+        href={`/api/v1/auth/google?source=${source}${suffix}`}
         className={styles.link}
         onClick={(event) => {
           if (

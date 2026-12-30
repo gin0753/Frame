@@ -67,6 +67,55 @@ function activeForm() {
 }
 
 describe('authentication forms', () => {
+  it('allows explicit password sign-in after an OAuth failure to reach its intended destination', async () => {
+    history.replaceState({}, '', '/login?error=oauth_expired&next=%2Ffor-you');
+    context.login.mockResolvedValue(undefined);
+    const view = render(<AuthShell />);
+    await screen.findByText(
+      'Your sign-in request is no longer valid. Please try again.',
+    );
+    fireEvent.change(within(activeForm()).getByLabelText('Email address'), {
+      target: { value: 'reader@example.test' },
+    });
+    fireEvent.change(within(activeForm()).getByLabelText('Password'), {
+      target: { value: 'synthetic password' },
+    });
+    fireEvent.submit(activeForm());
+    await waitFor(() => expect(context.login).toHaveBeenCalled());
+    context.state = { status: 'authenticated' };
+    view.rerender(<AuthShell />);
+    expect(context.router.replace).toHaveBeenCalledWith('/for-you');
+  });
+  it.each([
+    'oauth_expired',
+    'oauth_failed',
+    'oauth_cancelled',
+    'oauth_conflict',
+    'oauth_unavailable',
+  ])(
+    'retains %s when session initialization discovers an older authenticated identity',
+    async (error) => {
+      history.replaceState({}, '', '/login?error=' + error);
+      context.state = { status: 'loading' };
+      const view = render(<AuthShell />);
+      await waitFor(() => expect(location.search).toBe(''));
+      context.state = { status: 'authenticated' };
+      view.rerender(<AuthShell />);
+      expect(context.router.replace).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole(error === 'oauth_cancelled' ? 'status' : 'alert'),
+      ).toBeVisible();
+    },
+  );
+  it('does not redirect an already-authenticated callback failure during its first effects', async () => {
+    history.replaceState({}, '', '/login?error=oauth_expired');
+    context.state = { status: 'authenticated' };
+    render(<AuthShell />);
+    await screen.findByText(
+      'Your sign-in request is no longer valid. Please try again.',
+    );
+    expect(context.router.replace).not.toHaveBeenCalled();
+  });
   it('returns an authenticated Library visitor to the validated collection and preserves it across auth modes', async () => {
     const events = userEvent.setup();
     const destination = '/library?collection=favorites';

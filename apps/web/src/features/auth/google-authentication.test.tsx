@@ -1,6 +1,6 @@
 ﻿import {
   cleanup,
-  render,
+  render as renderBase,
   screen,
   waitFor,
   fireEvent,
@@ -9,6 +9,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthShell } from './auth-shell';
 import { authClient } from './client';
+import { StateProvider } from '@/state/provider';
+import type { ReactNode } from 'react';
+
+function render(ui: ReactNode) {
+  return renderBase(ui, { wrapper: StateProvider });
+}
 vi.mock('./auth-ambient', () => ({ AuthAmbient: () => null }));
 const state = vi.hoisted(() => ({ path: '/login' }));
 vi.mock('next/navigation', () => ({
@@ -42,6 +48,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('Google authentication', () => {
+  it('carries only the validated return destination to OAuth initialization', async () => {
+    history.replaceState(
+      {},
+      '',
+      '/login?next=%2Flibrary%3Fview%3Dratings%26page%3D2',
+    );
+    vi.spyOn(authClient, 'googleAvailability').mockResolvedValue(true);
+    render(<AuthShell />);
+    expect(
+      await screen.findByRole('link', { name: 'Continue with Google' }),
+    ).toHaveAttribute(
+      'href',
+      '/api/v1/auth/google?source=login&next=%2Flibrary%3Fview%3Dratings%26page%3D2',
+    );
+  });
   it.each([
     ['/login', 'login'],
     ['/register', 'register'],

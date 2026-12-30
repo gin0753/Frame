@@ -177,6 +177,7 @@ model OAuthTransaction {
   verifier    String
   nonce       String
   source      String
+  destination String   @default("/")
   expiresAt   DateTime @db.Timestamptz(3)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
 

@@ -27,7 +27,7 @@ test('correlates rejected OAuth transactions without recording callback secrets'
     },
   };
   const controller = new GoogleOAuthController(
-    {},
+    { origin: 'http://localhost:3000' },
     {},
     {},
     {
@@ -37,9 +37,10 @@ test('correlates rejected OAuth transactions without recording callback secrets'
       },
     },
     {},
-    {},
   );
   const request = {
+    get: (name) => (name === 'host' ? 'localhost:3000' : undefined),
+    protocol: 'http',
     socket: { remoteAddress: '127.0.0.1' },
     headers: {},
     originalUrl:
