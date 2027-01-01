@@ -90,6 +90,48 @@ it('uses real offsets and sort keys and deduplicates shifting offset pages', asy
   );
 });
 
+it('keeps the current movie visible during sorting and never carries it into another movie', async () => {
+  let finish!: (value: ReturnType<typeof page>) => void;
+  vi.mocked(communityClient.list).mockImplementation(async (id, sort) => {
+    if (id === 550 && sort === 'latest')
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    return page([
+      {
+        ...review,
+        authorName: id === 550 ? 'Current reader' : 'Other film reader',
+      },
+    ]);
+  });
+  const view = mount();
+  await screen.findByRole('article', { name: 'Review by Current reader' });
+  fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
+  await waitFor(() => expect(finish).toBeTypeOf('function'));
+  expect(
+    screen.getByRole('article', { name: 'Review by Current reader' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('status', { name: 'Loading community reviews' }),
+  ).toBeNull();
+  expect(screen.getByText('Updating community reviews…')).toBeInTheDocument();
+  view.rerender(
+    <QueryClientProvider client={deps.client}>
+      <CommunitySection {...props} movieId={551} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('article', { name: 'Review by Other film reader' });
+  expect(
+    screen.queryByRole('article', { name: 'Review by Current reader' }),
+  ).toBeNull();
+  await act(async () => {
+    finish(page([{ ...review, authorName: 'Current reader' }]));
+  });
+  expect(
+    screen.queryByRole('article', { name: 'Review by Current reader' }),
+  ).toBeNull();
+});
+
 it('preserves individual and bulk spoiler choices through sorting and pagination, and resets by movie and account', async () => {
   authenticate();
   const own = {

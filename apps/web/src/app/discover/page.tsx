@@ -1,16 +1,16 @@
+import { LoadingText } from '@/components/ui/loading-indicator';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { GenresResponse } from '@frame/contracts';
 import { Suspense } from 'react';
-import { Header } from '@/components/layout/header';
-import { Footer } from '@/components/layout/footer';
+import { StandardShell } from '@/components/layout/standard-shell';
 import { MovieResultsSkeleton } from '@/features/movies/components/movie-results-grid';
 import {
   parseDiscoverParams,
   discoverPageUrl,
 } from '@/features/movies/data/discover-params';
 import { getCatalogGenres } from '@/lib/server/catalog';
-import { DiscoverResults } from './discover-results';
+import { DiscoverResults, DiscoverResultsHeading } from './discover-results';
 import styles from './discover.module.css';
 import { DiscoverFilters } from './discover-filters';
 import { CatalogAtmosphere } from '@/components/visual/catalog-atmosphere';
@@ -46,9 +46,8 @@ export default async function DiscoverPage({
         query ? DiscoverResults({ query, dictionary }) : null,
       ]);
   return (
-    <div className={styles.page}>
+    <StandardShell context="discover">
       <CatalogAtmosphere mode="aurora" />
-      <Header context="discover" />
       <main id="main" className={`container-shell ${styles.main}`}>
         <h1 className={styles.title}>
           Discover <em>your next film.</em>
@@ -64,7 +63,9 @@ export default async function DiscoverPage({
               className={styles.state}
               aria-labelledby="filter-validation"
             >
-              <h2 id="filter-validation">Check your filters</h2>
+              <DiscoverResultsHeading id="filter-validation">
+                Check your filters
+              </DiscoverResultsHeading>
               <ul>
                 {Object.entries(errors).map(([key, message]) => (
                   <li key={key}>
@@ -88,9 +89,11 @@ export default async function DiscoverPage({
             <Suspense
               fallback={
                 <section aria-busy="true" aria-label="Discover results">
-                  <h2>Films to discover</h2>
+                  <DiscoverResultsHeading id="discover-loading-heading">
+                    Films to discover
+                  </DiscoverResultsHeading>
                   <p role="status" className={styles.summary}>
-                    Loading films…
+                    <LoadingText>Loading films…</LoadingText>
                   </p>
                   <MovieResultsSkeleton />
                 </section>
@@ -101,7 +104,6 @@ export default async function DiscoverPage({
           )}
         </div>
       </main>
-      <Footer homeHref="/#discover" />
-    </div>
+    </StandardShell>
   );
 }

@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import { useCallback, useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/state/hooks';
@@ -69,14 +71,16 @@ export function ToastNotice({
         <p className={styles.title}>{title}</p>
         {description && <p className={styles.description}>{description}</p>}
       </div>
-      <button
+      <Button
+        size="context"
+        variant="ghost"
         type="button"
         aria-label="Dismiss notification"
         className={styles.dismiss}
         onClick={onDismiss}
       >
         <X size={17} aria-hidden="true" />
-      </button>
+      </Button>
     </aside>
   );
 }

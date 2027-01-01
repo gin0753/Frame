@@ -1,5 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { AuthProvider } from '@/features/auth/provider';
+import { LibraryProvider } from '@/features/library/provider';
+vi.mock('@/features/auth/client', async (original) => {
+  const actual = await original<typeof import('@/features/auth/client')>();
+  return {
+    ...actual,
+    authClient: {
+      ...actual.authClient,
+      me: vi.fn(async () => {
+        throw new actual.AuthError('unauthenticated');
+      }),
+    },
+  };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('embla-carousel-react', () => ({ default: () => [null, undefined] }));
 vi.mock('./unavailable-hero-ambient', () => ({
@@ -25,6 +40,12 @@ const data = (overrides: Partial<HomepageData> = {}): HomepageData => ({
   }),
   ...overrides,
 });
+const renderWithProviders = (children: ReactNode) =>
+  render(
+    <AuthProvider>
+      <LibraryProvider>{children}</LibraryProvider>
+    </AuthProvider>,
+  );
 it.each([
   ['discover', 'Featured film', true],
   ['trending', 'Trending Now', false],
@@ -75,7 +96,7 @@ it.each([false, true])(
 it.each([false, true])(
   'retains sparse rail success (popular=%s)',
   async (popular) => {
-    render(
+    renderWithProviders(
       await HomepageRail({
         data: data({
           trending: Promise.resolve({
@@ -126,7 +147,7 @@ it('does not mount the unavailable ambient for an available hero', async () => {
   expect(container.querySelector('canvas')).toBeNull();
 });
 it('preserves previews and truthful partial copy with no genre choices', async () => {
-  render(
+  renderWithProviders(
     await HomepageGenres({
       data: data({
         genres: Promise.resolve({
@@ -144,7 +165,7 @@ it('preserves previews and truthful partial copy with no genre choices', async (
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 it('distinguishes genre failure from empty previews', async () => {
-  const first = render(await HomepageGenres({ data: data() }));
+  const first = renderWithProviders(await HomepageGenres({ data: data() }));
   expect(screen.getByText(/No movie previews/)).toBeVisible();
   first.unmount();
   render(

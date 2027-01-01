@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { Flag } from 'lucide-react';
@@ -50,7 +52,9 @@ export function ReportAction({
   if (state.status !== 'authenticated') return null;
   return (
     <>
-      <button
+      <Button
+        size="context"
+        variant="link"
         ref={opener}
         type="button"
         className={`${modal.textButton} ${s.reportAction}`}
@@ -63,7 +67,7 @@ export function ReportAction({
       >
         <Flag size={13} aria-hidden="true" />{' '}
         {hasReported ? 'Reported' : 'Report'}
-      </button>
+      </Button>
       {open && (
         <ReportDialog
           kind={kind}
@@ -247,21 +251,27 @@ function ReportDialog({
               </p>
             )}
             <div className={s.actions}>
-              <button
+              <Button
+                size="context"
+                variant="secondary"
                 type="button"
                 className={modal.secondary}
                 disabled={busy}
                 onClick={close}
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                aria-busy={busy}
+                size="context"
+                variant="primary"
                 type="submit"
                 className={modal.primary}
                 disabled={busy || !parsed.success || duplicate}
+                loadingLabel={'Submitting…'}
               >
-                {busy ? 'Submitting…' : 'Submit report'}
-              </button>
+                {'Submit report'}
+              </Button>
             </div>
           </form>
         </Dialog.Content>

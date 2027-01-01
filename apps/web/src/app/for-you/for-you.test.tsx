@@ -143,6 +143,20 @@ function view() {
   );
 }
 beforeEach(() => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    vi.fn(function () {
+      return { observe: vi.fn(), disconnect: vi.fn() };
+    }),
+  );
   mock.status = 'authenticated';
   mock.userId = 'owner';
   mock.data = response();
@@ -910,6 +924,9 @@ it('locks duplicate saves and dismissal while pending, and permits clearing with
     within(dialog).getByRole('button', { name: 'Save preferences' }),
   );
   fireEvent.click(within(dialog).getByRole('button', { name: /Saving/ }));
+  expect(
+    within(dialog).getByRole('button', { name: /Saving/ }),
+  ).toHaveAttribute('aria-busy', 'true');
   expect(mock.preferenceSave).toHaveBeenCalledOnce();
   expect(mock.preferenceSave).toHaveBeenCalledWith({ genreIds: [] });
   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();

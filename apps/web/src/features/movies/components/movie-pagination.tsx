@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import styles from './movie-pagination.module.css';
 import { paginationItems } from '../data/pagination';
 
@@ -22,17 +23,21 @@ export function MoviePagination({
           {item === 'ellipsis' ? (
             <span aria-hidden="true">…</span>
           ) : item === currentPage ? (
-            <span
-              className={styles.current}
-              aria-current="page"
-              aria-label={`Current page, ${item}`}
-            >
-              {item}
-            </span>
+            <Button variant="selected" size="context" asChild>
+              <span
+                className={styles.current}
+                aria-current="page"
+                aria-label={`Current page, ${item}`}
+              >
+                {item}
+              </span>
+            </Button>
           ) : (
-            <a href={pageUrl(item)} aria-label={`Page ${item}`}>
-              {item}
-            </a>
+            <Button variant="ghost" size="context" asChild>
+              <a href={pageUrl(item)} aria-label={`Page ${item}`}>
+                {item}
+              </a>
+            </Button>
           )}
         </li>
       ))}
@@ -42,13 +47,15 @@ export function MoviePagination({
     <nav className={styles.pagination} aria-label="Movie result pages">
       <div className={styles.links}>
         {currentPage > 1 && (
-          <a
-            className={styles.previous}
-            href={pageUrl(currentPage - 1)}
-            rel="prev"
-          >
-            Previous
-          </a>
+          <Button variant="ghost" size="context" asChild>
+            <a
+              className={styles.previous}
+              href={pageUrl(currentPage - 1)}
+              rel="prev"
+            >
+              Previous
+            </a>
+          </Button>
         )}
         <p className={styles.indicator}>
           Page {currentPage} of {totalPages}
@@ -56,9 +63,15 @@ export function MoviePagination({
         {numbers(1, styles.tablet)}
         {numbers(2, styles.desktop)}
         {currentPage < totalPages && (
-          <a className={styles.next} href={pageUrl(currentPage + 1)} rel="next">
-            Next
-          </a>
+          <Button variant="ghost" size="context" asChild>
+            <a
+              className={styles.next}
+              href={pageUrl(currentPage + 1)}
+              rel="next"
+            >
+              Next
+            </a>
+          </Button>
         )}
       </div>
       <form
@@ -83,7 +96,9 @@ export function MoviePagination({
           aria-describedby="movie-page-range"
         />
         <span className={styles.total}>of {totalPages}</span>
-        <button type="submit">Go</button>
+        <Button size="context" variant="primary" type="submit">
+          Go
+        </Button>
         <span id="movie-page-range" className={styles.rangeDescription}>
           Enter a whole page from 1 to {totalPages}.
         </span>

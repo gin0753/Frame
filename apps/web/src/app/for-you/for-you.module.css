@@ -1,12 +1,3 @@
-.page {
-  min-height: 100vh;
-  background: #101113;
-  color: var(--text-primary);
-}
-
-.curatedMain {
-  min-height: calc(100svh - 76px);
-}
 .curatedHeader {
   display: flex;
   justify-content: space-between;
@@ -149,10 +140,25 @@
   gap: 8px;
 }
 .selectionNotice {
+  display: grid;
   margin-top: 14px;
   color: #dfbda4;
   font-size: 12px;
   line-height: 1.6;
+}
+.selectionNotice > span {
+  grid-area: 1 / 1;
+}
+.noticeSizer {
+  visibility: hidden;
+  pointer-events: none;
+}
+.noticeSizer::before {
+  content: attr(data-reserve);
+}
+.curatedMain:has(.selectionNotice) {
+  /* The live status uses part of the existing bottom spacing. */
+  padding-bottom: 14px;
 }
 .lensOption {
   display: flex;
@@ -515,6 +521,8 @@
 }
 
 .curatedMain {
+  position: relative;
+  z-index: 1;
   padding-bottom: 48px;
 }
 .lensStage {
@@ -638,15 +646,6 @@
 .preferenceClose:hover:not(:disabled) {
   background: #ffffff0c;
 }
-.attribution {
-  color: #9e9690;
-  font-size: 11px;
-  margin-top: 24px;
-  line-height: 1.6;
-}
-.attribution a {
-  text-decoration: underline;
-}
 .motionOff .lensContent {
   animation: none;
 }
@@ -719,13 +718,6 @@
   .lensOption {
     transition: none;
   }
-}
-
-.attributionLogo {
-  display: inline-block;
-  width: 90px;
-  height: auto;
-  vertical-align: middle;
 }
 
 /* G2 uses the accepted highlight-only chips and the existing adaptive panel. */

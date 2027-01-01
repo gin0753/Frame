@@ -33,6 +33,7 @@ export function toMoviePreview(
   genres: readonly Genre[],
   fallbacks: { poster: MovieImage; backdrop: MovieImage },
   detail?: MovieDetail,
+  preferredGenreId?: number,
 ): { movie: MoviePreview; tmdbMovieId: number; genreIds: readonly number[] } {
   const summary = movieSummarySchema.parse(input);
   const dictionary = new Map(
@@ -54,9 +55,10 @@ export function toMoviePreview(
       year: summary.releaseDate
         ? Number(summary.releaseDate.slice(0, 4))
         : null,
-      genres: summary.genreIds.flatMap((id) =>
-        dictionary.has(id) ? [dictionary.get(id)!] : [],
-      ),
+      genres: [
+        ...summary.genreIds.filter((id) => id === preferredGenreId),
+        ...summary.genreIds.filter((id) => id !== preferredGenreId),
+      ].flatMap((id) => (dictionary.has(id) ? [dictionary.get(id)!] : [])),
       synopsis: enrichment?.overview ?? summary.overview ?? '',
       runtimeSeconds: enrichment?.runtimeMinutes
         ? enrichment.runtimeMinutes * 60

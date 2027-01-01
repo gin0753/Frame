@@ -2,10 +2,28 @@
   margin-top: 0.7rem;
 }
 .journalActions {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content max-content;
   gap: 0.5rem;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: start;
+}
+.journalActions > div:first-child {
+  display: contents;
+}
+.journalActions > div:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 0;
+}
+@media (max-width: 420px) {
+  .journalActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .journalActions > div:nth-child(2) > button,
+  .journalActions > button {
+    width: 100%;
+    padding-inline: 0.65rem;
+  }
 }
 .overlay {
   position: fixed;
@@ -141,8 +159,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.8;
-  min-height: 150px;
-  margin: 2rem 0;
+  margin: 1.25rem 0;
 }
 .status {
   min-height: 1.5rem;
@@ -152,20 +169,6 @@
 }
 .spacer {
   flex: 1;
-}
-.confirm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 1rem;
-  background: var(--canvas);
-  border: 1px solid var(--stroke);
-  border-radius: 4px;
-}
-.confirm p {
-  flex-basis: 100%;
-  margin-bottom: 0.15rem;
-  line-height: 1.6;
 }
 .primary,
 .secondary {
@@ -212,13 +215,8 @@
   min-height: 44px;
   font-size: 0.78rem;
 }
-.textButton:hover:not(:disabled) {
-  color: var(--text-primary);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.destructiveText:hover:not(:disabled) {
-  color: color-mix(in srgb, var(--destructive) 60%, var(--text-primary));
+.destructiveText {
+  color: var(--destructive-text);
 }
 .modal button:disabled {
   opacity: 0.55;

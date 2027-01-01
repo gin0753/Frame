@@ -7,7 +7,7 @@ import {
 } from '@/features/library/personal-library-page';
 
 export const metadata: Metadata = {
-  title: 'My library — FRAME',
+  title: 'My Library — FRAME',
   robots: { index: false, follow: false },
 };
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Sidebar } from './sidebar';
 
 const auth = vi.hoisted(() => ({ authenticated: true }));
+vi.mock('./header-account', () => ({ SidebarAccount: () => null }));
 vi.mock('@/features/auth/provider', () => ({
   useAuth: () => ({
     state: { status: auth.authenticated ? 'authenticated' : 'unauthenticated' },
@@ -31,11 +32,11 @@ afterEach(() => {
 });
 
 it.each([
-  ['Home', 'Home', '/'],
+  ['Home', 'Home', '/#top'],
   ['Search', 'Search', '/search'],
   ['Discover', 'Discover', '/discover'],
   ['For You', 'For You', '/for-you'],
-  ['My library', 'Personal Library', '/library'],
+  ['My Library', 'My Library', '/library'],
 ])(
   'describes %s after 200ms without wrapping or changing its link',
   (name, label, href) => {
@@ -73,12 +74,21 @@ it('supports focus and dismisses on blur without altering navigation', () => {
   act(() => vi.advanceTimersByTime(140));
   expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 });
-it('keeps the existing account gate and missing-film destinations', () => {
+it('keeps guest Library actionable with a sign-in destination and description', () => {
   auth.authenticated = false;
   const view = render(<Sidebar className="existing-rail" />);
-  expect(
-    screen.queryByRole('link', { name: 'My library' }),
-  ).not.toBeInTheDocument();
+  const library = screen.getByRole('link', { name: 'My Library' });
+  expect(library).toHaveAttribute('href', '/login?next=%2Flibrary');
+  expect(library).toHaveAttribute('data-locked', 'true');
+  expect(library).toHaveAttribute(
+    'aria-description',
+    'Sign in to access your personal library.',
+  );
+  fireEvent.pointerEnter(library, { pointerType: 'mouse' });
+  act(() => vi.advanceTimersByTime(200));
+  expect(screen.getByRole('tooltip')).toHaveTextContent(
+    'Sign in to access your personal library.',
+  );
   auth.authenticated = true;
   view.rerender(<Sidebar className="existing-rail" showLibrary={false} />);
   expect(screen.getAllByRole('link')).toHaveLength(4);

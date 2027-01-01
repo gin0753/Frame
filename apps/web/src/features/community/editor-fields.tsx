@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import { RatingScale } from '../ratings/rating-scale';
 import modal from '../reviews/review.module.css';
 import s from './community.module.css';
@@ -32,13 +36,15 @@ export function PublicNameFields({
         name.
       </p>
       {loading ? (
-        <p role="status">Loading public name…</p>
+        <p role="status">
+          <LoadingText>Loading public name…</LoadingText>
+        </p>
       ) : failed ? (
         <p role="alert">
           Your public name is unavailable.{' '}
-          <button type="button" onClick={retry}>
+          <Button size="context" variant="link" type="button" onClick={retry}>
             Try again
-          </button>
+          </Button>
         </p>
       ) : (
         <div className={s.nameRow}>
@@ -59,14 +65,16 @@ export function PublicNameFields({
             )}
           </div>
           {save && (
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               className={modal.secondary}
               type="button"
               disabled={busy}
               onClick={save}
             >
               Save public name
-            </button>
+            </Button>
           )}
         </div>
       )}

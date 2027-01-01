@@ -838,7 +838,7 @@ it('edits and clears only the viewing date, and restores focus after Escape', as
   });
   await events.click(edit);
   await events.type(screen.getByRole('textbox'), '2020-02-29');
-  await events.click(screen.getByRole('button', { name: 'Save date' }));
+  await events.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   );
@@ -852,6 +852,10 @@ it('edits and clears only the viewing date, and restores focus after Escape', as
     screen.getByRole('button', { name: 'Edit viewing date: A story' }),
   );
   await events.click(screen.getByRole('button', { name: 'Clear date' }));
+  expect(screen.getByRole('textbox', { name: /Or enter a date/ })).toHaveValue(
+    '',
+  );
+  await events.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   );

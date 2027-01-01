@@ -86,6 +86,10 @@ it('exposes only the active featured film detail link', () => {
   expect(screen.getAllByRole('link')).toHaveLength(1);
   expect(screen.getByRole('link', { name: `Explore ${live[0].title}` }))
     .toHaveAttribute('href', '/movies/1');
+  expect(screen.getByRole('link', { name: `Explore ${live[0].title}` }))
+    .toHaveAttribute('data-variant', 'primary');
+  expect(screen.getByRole('link', { name: `Explore ${live[0].title}` }))
+    .toHaveClass('rounded-md');
   next();
   expect(screen.getAllByRole('link')).toHaveLength(1);
   expect(screen.getByRole('link', { name: `Explore ${live[1].title}` }))
@@ -273,6 +277,8 @@ it('responds to changing motion preference and cleans timers and subscriptions',
 it.each([0, 1])('does not mount controls or timers for %i movie', (count) => {
   render(<HeroCarousel movies={movies.slice(0, count)} />);
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  if (count === 1)
+    expect(screen.getByRole('link')).toHaveAttribute('data-variant', 'primary');
   expect(vi.getTimerCount()).toBe(0);
 });
 it('mounts only the initial artwork and one lookahead, without exposing inactive CTAs', () => {

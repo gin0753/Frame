@@ -342,6 +342,7 @@
     width: calc(100% - 72px);
   }
   :global(.detail-site-header .desktop-nav),
+  :global(.detail-site-header .detail-header-account),
   :global(.detail-site-header .header-search) {
     display: none;
   }

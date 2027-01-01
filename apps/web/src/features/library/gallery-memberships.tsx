@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui/button';
 
 import {
   createContext,
@@ -43,9 +44,17 @@ export function GalleryMemberships({
       {failed && (
         <div className={styles.notice} role="alert">
           <span>Some collection memberships could not be confirmed.</span>
-          <button type="button" disabled={pending} onClick={() => void retry()}>
-            {pending ? 'Refreshing…' : 'Retry memberships'}
-          </button>
+          <Button
+            aria-busy={pending}
+            size="context"
+            variant="link"
+            type="button"
+            disabled={pending}
+            onClick={() => void retry()}
+            loadingLabel={'Refreshing…'}
+          >
+            {'Retry memberships'}
+          </Button>
         </div>
       )}
       {children}

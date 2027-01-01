@@ -68,7 +68,7 @@ it('opens an existing review in reading mode, edits it, and requires deletion co
   fireEvent.click(screen.getByRole('button', { name: 'Delete review' }));
   expect(save).not.toHaveBeenCalled();
   expect(screen.getByRole('alertdialog')).toHaveAccessibleName(
-    'Delete review confirmation',
+    'Delete review?',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Delete review' }));
   await waitFor(() => expect(save).toHaveBeenCalledWith(null));
@@ -81,7 +81,7 @@ it('protects a dirty draft on Cancel and Escape, and only discards after confirm
   });
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.getByRole('alertdialog')).toHaveAccessibleName(
-    'Unsaved changes',
+    'Discard changes?',
   );
   expect(close).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
@@ -90,6 +90,47 @@ it('protects a dirty draft on Cancel and Escape, and only discards after confirm
   await screen.findByRole('alertdialog');
   fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
   expect(close).toHaveBeenCalledTimes(1);
+});
+it('layers the compact confirmation outside the unchanged editor and returns focus on Escape', async () => {
+  render(<ReviewModal {...props()} />);
+  const editor = screen.getByRole('dialog');
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'Keep this private draft' } });
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  fireEvent.click(cancel);
+  const confirmation = screen.getByRole('alertdialog');
+  expect(editor.contains(confirmation)).toBe(false);
+  expect(editor.querySelector('textarea')).toBe(input);
+  expect(editor.contains(cancel)).toBe(true);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus(),
+  );
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(screen.getByRole('textbox')).toHaveValue('Keep this private draft');
+  await waitFor(() => expect(input).toHaveFocus());
+  expect(save).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+});
+it('retains the readable review and confirmation after a failed deletion', async () => {
+  save.mockRejectedValueOnce(new Error('unavailable'));
+  render(<ReviewModal {...props()} record={saved} initialMode="delete" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete review' }));
+  expect(
+    await screen.findByText(/Deletion could not be confirmed/),
+  ).toBeVisible();
+  expect(screen.getByRole('alertdialog')).toBeVisible();
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep review' }));
+  expect(
+    screen.getByText(
+      (_text, node) => node?.tagName === 'P' && node.textContent === saved.body,
+    ),
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Edit review' })).toHaveAttribute(
+    'data-variant',
+    'secondary',
+  );
 });
 it('preserves a failed draft across refetch and prevents duplicate submission', async () => {
   let reject!: (reason: Error) => void;
@@ -138,4 +179,52 @@ it('uses Unicode code points and permits 5,000 emoji, preserves newlines, reject
   expect(screen.getByRole('alert')).toHaveTextContent(
     'over the 5,000-character limit',
   );
+});
+
+it('keeps the editor and draft mounted beneath deletion and restores focus on cancellation', async () => {
+  render(<ReviewModal {...props()} record={saved} />);
+  const input = screen.getByRole('textbox'),
+    editor = screen.getByRole('dialog');
+  fireEvent.change(input, { target: { value: 'An unsaved private draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete review' }));
+  const alert = screen.getByRole('alertdialog');
+  expect(editor.contains(alert)).toBe(false);
+  expect(editor.querySelector('textarea')).toBe(input);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Keep review' })).toHaveFocus(),
+  );
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(input).toHaveValue('An unsaved private draft');
+  await waitFor(() => expect(input).toHaveFocus());
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('blocks duplicate deletion and dismissal while pending, then allows recovery in the shared confirmation', async () => {
+  let fail!: (error: Error) => void;
+  save.mockImplementationOnce(
+    () =>
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+  );
+  render(<ReviewModal {...props()} record={saved} initialMode="delete" />);
+  const alert = await screen.findByRole('alertdialog');
+  const remove = screen.getByRole('button', { name: 'Delete review' });
+  fireEvent.click(remove);
+  fireEvent.click(remove);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Keep review' })).toBeDisabled();
+  expect(alert.querySelector('[role="status"]')).toBeNull();
+  fireEvent.keyDown(alert, { key: 'Escape' });
+  expect(screen.getByRole('alertdialog')).toBe(alert);
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => fail(new Error('offline')));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'Deletion could not be confirmed',
+  );
+  save.mockResolvedValueOnce(null);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete review' }));
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(save).toHaveBeenCalledTimes(2);
 });

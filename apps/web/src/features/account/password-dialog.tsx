@@ -122,13 +122,15 @@ export function PasswordDialog({
             password.
           </Dialog.Description>
           <Dialog.Close asChild>
-            <button
+            <Button
+              size="context"
+              variant="ghost"
               className={styles.close}
               aria-label="Close password dialog"
               disabled={busy}
             >
               <X size={20} aria-hidden="true" />
-            </button>
+            </Button>
           </Dialog.Close>
           <form
             className={styles.passwordForm}
@@ -166,7 +168,9 @@ export function PasswordDialog({
                         setInvalid(null);
                       }}
                     />
-                    <button
+                    <Button
+                      size="context"
+                      variant="ghost"
                       type="button"
                       aria-label={`${visible[key] ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
                       aria-pressed={Boolean(visible[key])}
@@ -180,7 +184,7 @@ export function PasswordDialog({
                       ) : (
                         <Eye size={17} aria-hidden="true" />
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -188,20 +192,30 @@ export function PasswordDialog({
             <p id="password-help" className={styles.helper}>
               New password: 12–128 characters. Spaces are preserved.
             </p>
-            {error && (
+            <div className={styles.feedbackRegion}>
+              <p
+                className={styles.feedbackSizer}
+                aria-hidden="true"
+                data-reserve="We couldn’t reach your account. Your entries are still here. Please try again."
+              />
               <p
                 ref={feedback}
                 tabIndex={-1}
-                role="alert"
+                role={error ? 'alert' : undefined}
                 className={styles.error}
                 id="password-error"
               >
                 {error}
               </p>
-            )}
+            </div>
             <div className={styles.formActions}>
-              <Button type="submit" disabled={busy}>
-                {busy ? 'Updating password…' : 'Update password & sign out'}
+              <Button
+                aria-busy={busy}
+                type="submit"
+                disabled={busy}
+                loadingLabel={'Updating password…'}
+              >
+                {'Update password & sign out'}
               </Button>
               <Button
                 type="button"

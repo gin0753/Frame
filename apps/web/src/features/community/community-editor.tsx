@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState, type RefObject } from 'react';
@@ -291,7 +293,9 @@ export function CommunityEditor(props: EditorProps) {
           }}
         >
           <div className={`${modal.content} ${s.editorContent}`}>
-            <button
+            <Button
+              size="context"
+              variant="ghost"
               className={`${modal.icon} ${s.editorClose}`}
               type="button"
               aria-label="Close public review"
@@ -301,7 +305,7 @@ export function CommunityEditor(props: EditorProps) {
               aria-hidden={confirm ? true : undefined}
             >
               <X size={20} />
-            </button>
+            </Button>
             <div
               className={s.formScroll}
               ref={formScroll}
@@ -387,7 +391,9 @@ export function CommunityEditor(props: EditorProps) {
                       <label htmlFor={`${field}-body`}>
                         Your public review
                       </label>
-                      <button
+                      <Button
+                        size="context"
+                        variant="link"
                         className={modal.textButton}
                         type="button"
                         disabled={busy}
@@ -396,7 +402,7 @@ export function CommunityEditor(props: EditorProps) {
                         }
                       >
                         Copy private review
-                      </button>
+                      </Button>
                     </div>
                     <textarea
                       className={s.reviewInput}
@@ -482,7 +488,9 @@ export function CommunityEditor(props: EditorProps) {
               aria-hidden={confirm ? true : undefined}
             >
               {review && !nameOnly && (
-                <button
+                <Button
+                  size="context"
+                  variant="destructive-ghost"
                   type="button"
                   className={`${modal.textButton} ${modal.destructiveText} ${s.deleteReview}`}
                   aria-label="Delete public review"
@@ -490,39 +498,45 @@ export function CommunityEditor(props: EditorProps) {
                   onClick={() => askConfirmation('delete')}
                 >
                   Delete review
-                </button>
+                </Button>
               )}
               <span className={modal.spacer} />
-              <button
+              <Button
+                size="context"
+                variant="secondary"
                 className={modal.secondary}
                 type="button"
                 disabled={busy}
                 onClick={requestClose}
               >
                 {nameOnly ? 'Done' : 'Cancel'}
-              </button>
+              </Button>
               {nameOnly ? (
-                <button
+                <Button
+                  aria-busy={busy}
+                  size="context"
+                  variant="primary"
                   className={modal.primary}
                   type="button"
                   disabled={busy || identity.isPending || identity.isError}
                   onClick={() => void saveName()}
+                  loadingLabel={'Saving…'}
                 >
-                  {busy ? 'Saving…' : 'Save public name'}
-                </button>
+                  {'Save public name'}
+                </Button>
               ) : (
-                <button
+                <Button
+                  aria-busy={busy}
+                  size="context"
+                  variant="primary"
                   className={modal.primary}
                   type="button"
                   disabled={busy || identity.isPending || identity.isError}
                   onClick={() => void publish()}
+                  loadingLabel={'Saving…'}
                 >
-                  {busy
-                    ? 'Saving…'
-                    : review
-                      ? 'Save public review'
-                      : 'Publish review'}
-                </button>
+                  {review ? 'Save public review' : 'Publish review'}
+                </Button>
               )}
             </div>
           </div>

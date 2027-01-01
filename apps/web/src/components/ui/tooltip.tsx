@@ -16,9 +16,11 @@ import styles from './tooltip.module.css';
 export function Tooltip({
   label,
   children,
+  side = 'right',
 }: {
   label: string;
   children: ReactElement;
+  side?: 'right' | 'bottom';
 }) {
   const id = useId();
   const anchor = useRef<HTMLElement>(null);
@@ -43,8 +45,14 @@ export function Tooltip({
       const bounds = anchor.current.getBoundingClientRect();
       setLeaving(false);
       setPosition({
-        left: bounds.right + 12,
-        top: bounds.top + bounds.height / 2,
+        left:
+          side === 'bottom'
+            ? Math.max(16, Math.min(bounds.left, window.innerWidth - 304))
+            : bounds.right + 12,
+        top:
+          side === 'bottom'
+            ? bounds.bottom + 8
+            : bounds.top + bounds.height / 2,
       });
     }, delay);
   }
@@ -102,6 +110,7 @@ export function Tooltip({
             role="tooltip"
             aria-hidden={leaving || undefined}
             data-state={leaving ? 'closed' : 'open'}
+            data-side={side}
             className={styles.tooltip}
             style={position}
           >

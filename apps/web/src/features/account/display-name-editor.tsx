@@ -161,8 +161,13 @@ export function DisplayNameEditor({
               <span>{Array.from(draft.trim()).length} / 100</span>
             </div>
             <div className={forms.formActions}>
-              <Button type="submit" disabled={busy}>
-                {busy ? 'Saving…' : 'Save changes'}
+              <Button
+                aria-busy={busy}
+                type="submit"
+                disabled={busy}
+                loadingLabel={'Saving…'}
+              >
+                {'Save changes'}
               </Button>
               <Button
                 type="button"
@@ -181,7 +186,9 @@ export function DisplayNameEditor({
               <Avatar name={name} avatarUrl={avatarUrl} small />
               <p>{name}</p>
             </div>
-            <button
+            <Button
+              size="context"
+              variant="link"
               ref={edit}
               className={styles.textAction}
               onClick={() => {
@@ -192,11 +199,21 @@ export function DisplayNameEditor({
               }}
             >
               Edit <Pencil size={14} aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         )}
       </div>
-      <div id="name-feedback" className={styles.nameFeedback}>
+      <div
+        id="name-feedback"
+        className={`${styles.nameFeedback} ${forms.feedbackRegion}`}
+      >
+        {editing && (
+          <p
+            className={forms.feedbackSizer}
+            aria-hidden="true"
+            data-reserve="We couldn’t reach your account. Your entries are still here. Please try again."
+          />
+        )}
         {error ? (
           <p role="alert" className={forms.error}>
             {error}

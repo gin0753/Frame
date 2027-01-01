@@ -3,6 +3,19 @@
   padding: 2rem var(--gutter) 4rem;
   background: var(--canvas);
 }
+.page [data-slot='button'][data-variant='primary'] {
+  font-weight: 600;
+}
+.page button[data-slot='button'][data-variant='link']:not(:disabled) {
+  color: var(--accent-champagne);
+}
+.page
+  button[data-slot='button'][data-variant='link']:not(:disabled):is(
+    :hover,
+    :focus-visible
+  ) {
+  color: var(--selection-foreground);
+}
 .top {
   max-width: 90rem;
   margin: auto;
@@ -200,8 +213,27 @@
   color: var(--text-secondary);
   font-size: 0.75rem;
 }
+.formFeedback {
+  display: grid;
+  margin-top: 0.5rem;
+}
+.formFeedback > * {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+.feedbackSizer {
+  visibility: hidden;
+  pointer-events: none;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.feedbackSizer::before {
+  content: attr(data-reserve);
+}
+.formFeedback + .switch {
+  margin-top: 0;
+}
 .retry {
-  color: var(--text-primary);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -212,7 +244,6 @@
   line-height: 1.6;
 }
 .switch button {
-  color: var(--text-primary);
   text-decoration: underline;
   text-underline-offset: 4px;
   margin-left: 0.25rem;
@@ -382,22 +413,25 @@
   min-width: 12rem;
   margin-top: 2rem;
   padding: 0.75rem 1.4rem;
-  color: var(--text-primary);
   font-size: 0.8rem;
   font-weight: 500;
-}
-.cta:active:not(:disabled) {
-  filter: brightness(0.95);
 }
 .outline {
   position: absolute;
   inset: 0;
-  border: 1px solid rgb(244 242 238 / 65%);
+  border: 1px solid var(--button-border);
   border-radius: 6px;
+  background: var(--button-bg);
+  transition: background-color var(--motion-fast) var(--motion-ease);
   pointer-events: none;
 }
-.cta:hover:not(:disabled) {
-  background: #ffffff0c;
+.cta:hover:not(:disabled) .outline {
+  background: var(--button-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .outline {
+    transition: none;
+  }
 }
 @media (min-width: 1024px) {
   .stage {
@@ -482,14 +516,14 @@
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  color: #cba582;
+  color: var(--accent-champagne);
   font-size: 0.8125rem;
   line-height: 1.5;
   white-space: nowrap;
   border-radius: 2px;
 }
-.forgot:hover {
-  color: var(--accent);
+.forgot:is(:hover, :focus-visible) {
+  color: var(--selection-foreground);
   text-decoration: underline;
   text-underline-offset: 4px;
 }

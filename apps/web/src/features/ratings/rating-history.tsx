@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText, Spinner } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Film, ArrowUpRight } from 'lucide-react';
@@ -16,7 +20,7 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
   const result = useRatingsHistory(query);
   const data = result.data;
   return (
-    <section aria-labelledby="ratings-heading">
+    <section aria-labelledby="ratings-heading" aria-busy={result.isFetching}>
       <div className={library.collectionHeading}>
         <div>
           <h2 id="ratings-heading" tabIndex={-1}>
@@ -24,10 +28,21 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
             {data && (
               <span className={library.headingCount}>{data.totalResults}</span>
             )}
+            <span
+              className={`ml-2 inline-flex align-middle ${result.isFetching && data ? '' : 'invisible'}`}
+              aria-hidden="true"
+            >
+              <Spinner />
+            </span>
           </h2>
           <p>The films you have scored, all in one place.</p>
         </div>
       </div>
+      <span role="status" className="sr-only">
+        {result.isPlaceholderData && result.isFetching
+          ? 'Updating your ratings. Previous results remain visible.'
+          : ''}
+      </span>
       <div className={styles.toolbar}>
         <span>YOUR PRIVATE JOURNAL</span>
         <label>
@@ -63,12 +78,18 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
         <div role="alert" className={library.message}>
           <h3>Your ratings are taking a moment.</h3>
           <p>We could not load your journal.</p>
-          <button onClick={() => void result.refetch()}>
+          <Button
+            size="context"
+            variant="link"
+            onClick={() => void result.refetch()}
+          >
             Try again <ArrowUpRight size={15} />
-          </button>
+          </Button>
         </div>
       ) : !data ? (
-        <div role="status">Loading ratings…</div>
+        <div role="status">
+          <LoadingText>Loading ratings…</LoadingText>
+        </div>
       ) : data.items.length === 0 ? (
         <div className={library.empty}>
           <div>
@@ -90,11 +111,17 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
         </div>
       ) : (
         <>
-          <div className={library.grid}>
+          <div
+            className={`${library.grid} ${styles.ratingsGrid}`}
+            inert={result.isPlaceholderData || undefined}
+          >
             {data.items.map((item) => {
               const title = item.movie?.title ?? `Movie #${item.tmdbMovieId}`;
               return (
-                <article className={library.card} key={item.tmdbMovieId}>
+                <article
+                  className={`${library.card} ${styles.ratingCard}`}
+                  key={item.tmdbMovieId}
+                >
                   <div className={library.posterWrap}>
                     {item.movie ? (
                       <Link
@@ -121,7 +148,7 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
                       </div>
                     )}
                   </div>
-                  <div className={library.cardMeta}>
+                  <div className={`${library.cardMeta} ${styles.ratingMeta}`}>
                     {item.movie ? (
                       <Link
                         className={library.titleLink}
@@ -141,9 +168,6 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
                           ? 'No longer in the catalog'
                           : 'Film details temporarily unavailable'}
                     </p>
-                    <p className={styles.score}>
-                      Your rating · {item.score}/10
-                    </p>
                   </div>
                   <RatingControl
                     movieId={item.tmdbMovieId}
@@ -156,10 +180,15 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
             })}
           </div>
           {data.totalPages > 1 && (
-            <nav className={library.pagination} aria-label="Rating pages">
+            <nav
+              className={library.pagination}
+              aria-label="Rating pages"
+              inert={result.isPlaceholderData || undefined}
+            >
               {data.page > 1 && (
                 <Link
                   href={ratingsHref({ ...query, page: String(data.page - 1) })}
+                  scroll={false}
                 >
                   Previous
                 </Link>
@@ -170,6 +199,7 @@ export function RatingsHistory({ query }: { query: JournalHistoryQuery }) {
               {data.page < Math.min(data.totalPages, 500) && (
                 <Link
                   href={ratingsHref({ ...query, page: String(data.page + 1) })}
+                  scroll={false}
                 >
                   Next
                 </Link>

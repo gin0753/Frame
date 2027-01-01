@@ -24,6 +24,23 @@ const fallbacks = {
   backdrop: { src: '/test-neutral-backdrop.svg', width: 1280, height: 720 },
 };
 describe('catalog presentation boundary', () => {
+  it('prioritizes a matching selected genre without changing genre IDs or inventing membership', () => {
+    const genres = [
+      { id: 18, name: 'Drama' },
+      { id: 28, name: 'Action' },
+    ];
+    const preferred = toMoviePreview(summary, genres, fallbacks, undefined, 28);
+    expect(preferred.movie.genres).toEqual(['Action', 'Drama']);
+    expect(preferred.genreIds).toEqual([18, 999, 28]);
+    expect(summary.genreIds).toEqual([18, 999, 28]);
+    expect(toMoviePreview(summary, genres, fallbacks).movie.genres).toEqual([
+      'Drama',
+      'Action',
+    ]);
+    expect(
+      toMoviePreview(summary, genres, fallbacks, undefined, 878).movie.genres,
+    ).toEqual(['Drama', 'Action']);
+  });
   it.each([
     {
       posterUrl: null,

@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -9,8 +13,7 @@ import {
   type LibraryRemoval,
   genresResponseSchema,
 } from '@frame/contracts';
-import { Header } from '@/components/layout/header';
-import { Footer } from '@/components/layout/footer';
+import { StandardShell } from '@/components/layout/standard-shell';
 import { MovieArtwork } from '../movies/components/movie-artwork';
 import { artwork } from '../movies/data/catalog-adapter';
 import { movieImageFallbacks } from '../movies/data/image-fallbacks';
@@ -95,9 +98,8 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
     return () => window.removeEventListener('resize', revealSelectedTab);
   }, [selectedView]);
   return (
-    <div className={styles.page}>
+    <StandardShell context="library" signInHref={signInHref}>
       <div className={styles.stage}>
-        <Header context="library" signInHref={signInHref} />
         <main id="main" className={styles.main}>
           <div className={styles.layout}>
             <nav className={styles.sideNav} aria-label="Your collections">
@@ -136,7 +138,7 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
             <div className={styles.body}>
               <div className={styles.masthead}>
                 <h1>
-                  My <em>library.</em>
+                  My <em>Library.</em>
                 </h1>
               </div>
               <nav
@@ -187,9 +189,13 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
                     We couldn’t confirm your account. Your library stays
                     private.
                   </p>
-                  <button onClick={() => void revalidate()}>
+                  <Button
+                    size="context"
+                    variant="link"
+                    onClick={() => void revalidate()}
+                  >
                     Check account again
-                  </button>
+                  </Button>
                 </div>
               ) : reviewsQuery ? (
                 <ReviewsHistory
@@ -225,8 +231,7 @@ export function PersonalLibraryPage({ genres }: { genres: Genre[] | null }) {
           </div>
         </main>
       </div>
-      <Footer homeHref="/" showAssetCredits={false} />
-    </div>
+    </StandardShell>
   );
 }
 
@@ -245,22 +250,21 @@ export function LibrarySkeleton() {
 
 export function LibraryOpening() {
   return (
-    <div className={styles.page}>
-      <Header context="library" />
+    <StandardShell context="library">
       <main id="main" className={styles.main}>
         <div className={styles.layout}>
           <div className={styles.sideNav} aria-hidden="true" />
           <div className={styles.body}>
             <div className={styles.masthead}>
               <h1>
-                My <em>library.</em>
+                My <em>Library.</em>
               </h1>
             </div>
             <LibrarySkeleton />
           </div>
         </div>
       </main>
-    </div>
+    </StandardShell>
   );
 }
 
@@ -387,7 +391,9 @@ function CollectionView({
         </h2>
         <div className={styles.headingActions}>
           {!selecting && !!data?.items.length && (
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               ref={selectTrigger}
               type="button"
               disabled={!ready}
@@ -399,10 +405,12 @@ function CollectionView({
               }}
             >
               Select
-            </button>
+            </Button>
           )}
           {!selecting && (filtered || (data && data.total > 0)) && (
-            <button
+            <Button
+              size="context"
+              variant="destructive-outline"
               className={styles.destructiveAction}
               type="button"
               disabled={bulk.busy || result.placeholder}
@@ -411,7 +419,7 @@ function CollectionView({
               }
             >
               Clear collection
-            </button>
+            </Button>
           )}
         </div>
         <p>{descriptions[query.collection]}</p>
@@ -438,7 +446,9 @@ function CollectionView({
             />
             Select all on this page
           </label>
-          <button
+          <Button
+            size="context"
+            variant="destructive-ghost"
             className={styles.destructiveAction}
             type="button"
             disabled={!ready || !selected.length}
@@ -451,8 +461,10 @@ function CollectionView({
             }
           >
             Remove selected
-          </button>
-          <button
+          </Button>
+          <Button
+            size="context"
+            variant="secondary"
             className={styles.doneSelection}
             type="button"
             disabled={bulk.pending}
@@ -466,7 +478,7 @@ function CollectionView({
             }}
           >
             Done
-          </button>
+          </Button>
         </div>
       ) : (
         <CollectionControls
@@ -485,7 +497,9 @@ function CollectionView({
         >
           {notice}
           {failed && (
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               type="button"
               disabled={bulk.pending || result.fetching}
               onClick={() =>
@@ -501,18 +515,26 @@ function CollectionView({
               }
             >
               Refresh collection
-            </button>
+            </Button>
           )}
         </div>
       )}
       <div role="status" className={styles.fetchStatus}>
-        {bulk.pending
-          ? 'Removing films and refreshing your collection…'
-          : result.fetching && data
-            ? result.placeholder
-              ? 'Updating your collection… Previous results are shown.'
-              : 'Refreshing your collection…'
-            : ''}
+        {bulk.pending ? (
+          <LoadingText>
+            Removing films and refreshing your collection…
+          </LoadingText>
+        ) : result.fetching && data ? (
+          result.placeholder ? (
+            <LoadingText>
+              Updating your collection… Previous results are shown.
+            </LoadingText>
+          ) : (
+            <LoadingText>Refreshing your collection…</LoadingText>
+          )
+        ) : (
+          ''
+        )}
       </div>
       {result.status === 'loading' ? (
         <LibrarySkeleton />
@@ -529,9 +551,13 @@ function CollectionView({
               ? 'We couldn’t complete this collection query. Title and genre filters and title or release sorting depend on film details. Ordinary browsing is still available.'
               : 'We couldn’t refresh your collection. Your saved films have not been cleared.'}
           </p>
-          <button onClick={() => void result.retry().catch(() => {})}>
+          <Button
+            size="context"
+            variant="link"
+            onClick={() => void result.retry().catch(() => {})}
+          >
             Try again <ArrowUpRight size={15} />
-          </button>
+          </Button>
           {global && (
             <Link href={ordinaryLibraryHref(query.collection)}>
               Browse collection without filters
@@ -706,31 +732,35 @@ function CollectionView({
           </div>
         </div>
       ) : null}
-      {data &&
-        result.status !== 'error' &&
-        !result.placeholder &&
-        !bulk.pending &&
-        pages > 1 && (
-          <nav className={styles.pagination} aria-label="Collection pages">
-            {data.page > 1 && (
-              <Link
-                href={libraryHref({ ...query, page: String(data.page - 1) })}
-              >
-                Previous
-              </Link>
-            )}
-            <span>
-              Page {data.page} of {pages}
-            </span>
-            {data.page < pages && (
-              <Link
-                href={libraryHref({ ...query, page: String(data.page + 1) })}
-              >
-                Next
-              </Link>
-            )}
-          </nav>
-        )}
+      {data && result.status !== 'error' && pages > 1 && (
+        <nav
+          className={styles.pagination}
+          aria-label="Collection pages"
+          inert={result.placeholder || bulk.pending}
+          aria-hidden={result.placeholder || bulk.pending || undefined}
+          data-pending={result.placeholder || bulk.pending || undefined}
+        >
+          {data.page > 1 && (
+            <Link
+              href={libraryHref({ ...query, page: String(data.page - 1) })}
+              scroll={false}
+            >
+              Previous
+            </Link>
+          )}
+          <span>
+            Page {data.page} of {pages}
+          </span>
+          {data.page < pages && (
+            <Link
+              href={libraryHref({ ...query, page: String(data.page + 1) })}
+              scroll={false}
+            >
+              Next
+            </Link>
+          )}
+        </nav>
+      )}
       {confirmation && (
         <RemovalDialog
           removal={confirmation}

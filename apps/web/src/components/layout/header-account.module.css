@@ -1,6 +1,10 @@
 .desktop {
   display: flex;
 }
+.sidebar {
+  margin-top: auto;
+  margin-bottom: 1.25rem;
+}
 .menu {
   z-index: 60;
   width: min(18rem, calc(100vw - 2rem));
@@ -34,8 +38,8 @@
 .mobileAction {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  justify-content: flex-start;
+  gap: 0.75rem;
   min-height: 44px;
   padding: 0.65rem;
   border-radius: 0.4rem;
@@ -47,7 +51,8 @@
 .item[data-highlighted]:not([data-disabled]) {
   background: var(--surface);
 }
-.item:focus-visible:not([data-disabled]) {
+.item:focus-visible:not([data-disabled]),
+.mobileAction:focus-visible {
   outline: 2px solid var(--accent-champagne);
   outline-offset: -2px;
 }

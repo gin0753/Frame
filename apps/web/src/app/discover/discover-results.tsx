@@ -1,4 +1,8 @@
+import { LoadingText } from '@/components/ui/loading-indicator';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 import type { DiscoverQuery, GenresResponse } from '@frame/contracts';
+import type { ReactNode } from 'react';
 import { CatalogRetry } from '@/features/movies/components/catalog-retry';
 import { MovieResultsGrid } from '@/features/movies/components/movie-results-grid';
 import { toMoviePreview } from '@/features/movies/data/catalog-adapter';
@@ -8,6 +12,23 @@ import { CatalogReadError, discoverMovies } from '@/lib/server/catalog';
 import styles from './discover.module.css';
 import { MoviePagination } from '@/features/movies/components/movie-pagination';
 import { discoverPageUrl } from '@/features/movies/data/discover-params';
+
+export function DiscoverResultsHeading({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
+  return (
+    <h2 id={id} className={styles.resultsHeading}>
+      <span className={styles.resultsLabel}>{children}</span>
+      <span className={styles.pendingIndicator} aria-hidden="true">
+        <LoadingText>Updating films…</LoadingText>
+      </span>
+    </h2>
+  );
+}
 
 export function DiscoverRetry({ query }: { query: DiscoverQuery }) {
   return <CatalogRetry action="/discover" values={query} />;
@@ -29,20 +50,24 @@ export async function DiscoverResults({
         className={styles.state}
         aria-labelledby="discover-state-heading"
       >
-        <h2 id="discover-state-heading">
+        <DiscoverResultsHeading id="discover-state-heading">
           {status === 400
             ? 'Check your filters'
             : status === 429
               ? 'Discover is temporarily busy.'
               : 'Films are temporarily unavailable.'}
-        </h2>
+        </DiscoverResultsHeading>
         <p>
           {status === 400
             ? 'Choose an available genre. The requested filter has not been removed.'
             : 'Please try again shortly. If a genre was selected, it has been retained.'}
         </p>
-        {status !== 400 && <DiscoverRetry query={query} />}
-        <a href="/discover">Reset filters</a>
+        <div className={styles.recoveryActions}>
+          {status !== 400 && <DiscoverRetry query={query} />}
+          <Button variant="link" asChild>
+            <Link href="/discover">Reset filters</Link>
+          </Button>
+        </div>
       </section>
     );
   }
@@ -61,12 +86,12 @@ export async function DiscoverResults({
           : null;
   return (
     <section aria-labelledby="discover-results-heading">
-      <h2 id="discover-results-heading" className={styles.resultsHeading}>
+      <DiscoverResultsHeading id="discover-results-heading">
         Films to discover{' '}
         <span className={styles.count}>
           — {page.items.length} {page.items.length === 1 ? 'film' : 'films'}
         </span>
-      </h2>
+      </DiscoverResultsHeading>
       <p className={styles.summary}>
         {[genre, years, discoverSortLabels[query.sort]]
           .filter(Boolean)
@@ -77,7 +102,13 @@ export async function DiscoverResults({
           <MovieResultsGrid
             movies={page.items.map(
               (movie) =>
-                toMoviePreview(movie, genres, movieImageFallbacks).movie,
+                toMoviePreview(
+                  movie,
+                  genres,
+                  movieImageFallbacks,
+                  undefined,
+                  Number(query.genreId) || undefined,
+                ).movie,
             )}
           />
         </>

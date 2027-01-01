@@ -112,6 +112,11 @@ it('previews without submitting, saves the selected score, and offers a separate
   await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(8));
   await screen.findByRole('button', { name: 'Mark as watched' });
   expect(mocks.mutate).not.toHaveBeenCalled();
+  expect(screen.getAllByText('Saved 8 out of 10.')).toHaveLength(1);
+  expect(screen.queryByText('Rating saved.')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByRole('button', { name: 'Mark as watched' })).toBeNull();
+  expect(screen.getByText('Saved 8 out of 10.')).toBeVisible();
 });
 it('removes a score only on explicit selection and reports a failure', async () => {
   mocks.save.mockRejectedValue(new Error('unavailable'));

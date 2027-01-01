@@ -1,7 +1,10 @@
 'use client';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Menu, X, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DetailLibraryLink } from '@/features/library/detail-library-link';
 import {
   DesktopAccount,
   MobileAccount,
@@ -11,7 +14,6 @@ import {
 const links = [
   { href: '/discover', label: 'Discover' },
   { href: '/for-you', label: 'For You' },
-  { href: '#films', label: 'Films' },
 ];
 
 export function Header({
@@ -29,13 +31,24 @@ export function Header({
   signInHref?: string;
 }) {
   const account = useHeaderAccount();
+  const root = useRef<HTMLElement>(null);
+  const [scrollState, setScrollState] = useState({ context, scrolled: false });
+  const scrolled = scrollState.context === context && scrollState.scrolled;
+  useEffect(() => {
+    if (context === 'detail') return;
+    const boundary = root.current
+      ?.closest('[data-standard-shell]')
+      ?.querySelector('[data-header-boundary]');
+    if (!boundary || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setScrollState({ context, scrolled: entry.boundingClientRect.top < 0 });
+    });
+    observer.observe(boundary);
+    return () => observer.disconnect();
+  }, [context]);
   const accountSignInHref =
     signInHref ?? (context === 'library' ? '/login?next=%2Flibrary' : '/login');
-  const navigationLinks =
-    account.state.status === 'authenticated' ||
-    (account.state.status === 'unavailable' && account.state.lastVerifiedUser)
-      ? [...links, { href: '/library', label: 'My library' }]
-      : links;
+  const navigationLinks = links;
   const current = (href: string) =>
     (context === 'discover' && href === '/discover') ||
     (context === 'for-you' && href === '/for-you') ||
@@ -47,23 +60,30 @@ export function Header({
     href.startsWith('/') ? href : home + href;
   return (
     <header
-      className={`site-header${secondary ? ' site-header-page' : ''}${context === 'detail' ? ' detail-site-header' : ''}`}
+      ref={root}
+      className={`site-header${secondary ? ' site-header-page' : ' site-header-home'}${context === 'detail' ? ' detail-site-header' : ''}`}
+      data-scrolled={context === 'detail' ? undefined : scrolled}
     >
       <div className="header-inner container-shell">
-        <a href={`${home}#discover`} aria-label="FRAME home" className="brand">
+        <Link href={`${home}#top`} aria-label="FRAME home" className="brand">
           FRAME<span>.</span>
-        </a>
+        </Link>
         <nav aria-label="Main navigation" className="desktop-nav">
           {navigationLinks.map((link) => (
-            <a
+            <Link
               className={`nav-link ${current(link.href) ? 'nav-current' : ''}`}
               key={link.href}
               aria-current={current(link.href) ? 'page' : undefined}
               href={destination(link.href)}
             >
               {link.label}
-            </a>
+            </Link>
           ))}
+          <DetailLibraryLink
+            iconOnly={false}
+            className={`nav-link ${current('/library') ? 'nav-current' : ''}`}
+            aria-current={current('/library') ? 'page' : undefined}
+          />
         </nav>
         <div className="header-actions">
           <Button
@@ -74,15 +94,21 @@ export function Header({
             }
             asChild
           >
-            <a
+            <Link
               href="/search"
               aria-label="Search"
               aria-current={searchPage ? 'page' : undefined}
             >
               <Search aria-hidden="true" />
-            </a>
+            </Link>
           </Button>
-          <DesktopAccount account={account} signInHref={accountSignInHref} />
+          <DesktopAccount
+            account={account}
+            signInHref={accountSignInHref}
+            className={
+              context === 'detail' ? 'detail-header-account' : undefined
+            }
+          />
           <Dialog.Root>
             <Dialog.Trigger asChild>
               <Button
@@ -117,23 +143,30 @@ export function Header({
                 >
                   {navigationLinks.map((link) => (
                     <Dialog.Close key={link.href} asChild>
-                      <a
+                      <Link
                         className="py-2 text-xl"
                         href={destination(link.href)}
                         aria-current={current(link.href) ? 'page' : undefined}
                       >
                         {link.label}
-                      </a>
+                      </Link>
                     </Dialog.Close>
                   ))}
                   <Dialog.Close asChild>
-                    <a
+                    <DetailLibraryLink
+                      iconOnly={false}
+                      className="py-2 text-xl"
+                      aria-current={current('/library') ? 'page' : undefined}
+                    />
+                  </Dialog.Close>
+                  <Dialog.Close asChild>
+                    <Link
                       className="py-2 text-xl"
                       href="/search"
                       aria-current={searchPage ? 'page' : undefined}
                     >
                       Search
-                    </a>
+                    </Link>
                   </Dialog.Close>
                 </nav>
                 <MobileAccount

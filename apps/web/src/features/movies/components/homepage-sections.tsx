@@ -1,3 +1,4 @@
+import { LoadingText } from '@/components/ui/loading-indicator';
 import { HeroCarousel } from './hero-carousel';
 import { MovieRail } from './movie-rail';
 import { GenreBrowser } from './genre-browser';
@@ -42,10 +43,12 @@ export function SectionState({
             className="rail-description"
             role={loading && hero ? 'status' : undefined}
           >
-            {loading
-              ? `Loading ${title.toLowerCase()}...`
-              : (message ??
-                'This film selection is temporarily unavailable. Explore the other collections below.')}
+            {loading ? (
+              <LoadingText>{`Loading ${title.toLowerCase()}...`}</LoadingText>
+            ) : (
+              (message ??
+              'This film selection is temporarily unavailable. Explore the other collections below.')
+            )}
           </p>
         )}
         {retry && <CatalogRetry action="/" values={{}} />}

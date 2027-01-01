@@ -26,17 +26,6 @@
   padding: 0.5rem;
   border-radius: 6px;
 }
-.links a {
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-.links a:hover {
-  background: var(--surface);
-  color: var(--text-primary);
-}
-.links a:active {
-  filter: brightness(0.95);
-}
 .previous {
   grid-column: 1;
   grid-row: 1;
@@ -69,8 +58,6 @@
   color: var(--text-secondary);
 }
 .current {
-  background: var(--accent);
-  color: var(--canvas);
   font-weight: 600;
 }
 .jump {
@@ -90,18 +77,15 @@
   min-height: 48px;
   min-width: 48px;
   padding: 0.5rem;
-  border: 1px solid var(--stroke);
   border-radius: 6px;
-  background: transparent;
-  color: var(--text-primary);
   font: inherit;
 }
 .jump input[type='number'] {
+  border: 1px solid var(--stroke);
+  background: transparent;
+  color: var(--text-primary);
   width: 4.5rem;
   font-size: 1rem;
-}
-.jump button:hover:not(:disabled) {
-  background: var(--surface);
 }
 .total {
   white-space: nowrap;

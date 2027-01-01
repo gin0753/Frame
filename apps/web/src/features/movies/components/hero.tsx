@@ -55,7 +55,11 @@ export function HeroContent({
         {movie.genres.length > 0 && <span>{movie.genres.join(' / ')}</span>}
         {runtime && <span>{runtime}</span>}
       </div>
-      <Button variant="light" asChild className="hero-button max-md:min-h-12">
+      <Button
+        variant="primary"
+        asChild
+        className="hero-button rounded-md border-0! max-md:min-h-12"
+      >
         <HeroLink
           href={movie.detailPath ?? movie.exploreUrl}
           {...(movie.detailPath ? { prefetch: false } : {})}

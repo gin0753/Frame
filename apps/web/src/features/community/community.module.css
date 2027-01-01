@@ -51,18 +51,27 @@
 .ratings > div + div {
   padding-left: 1rem;
 }
-.ratings span {
+.ratings > div {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: 0;
+}
+.ratings > div > span {
   display: block;
   font-size: 0.6rem;
   letter-spacing: 0.14em;
   color: #c3ac98;
 }
 .ratings strong {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
   font-size: clamp(1.7rem, 4vw, 2.4rem);
   font-family: var(--font-display), serif;
   font-weight: 400;
   margin: 0.55rem 0;
+  line-height: 1.15;
 }
 .ratings small {
   font-family: var(--font-sans), sans-serif;
@@ -112,6 +121,7 @@
 }
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
@@ -161,18 +171,50 @@
 .spoilerToggle:hover:not(:disabled) {
   color: var(--text-primary);
 }
+.sorts {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex-shrink: 0;
+  gap: 2px;
+  padding-inline: 3px;
+  border-radius: 8px;
+}
+.sorts::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 5px 0;
+  border-radius: inherit;
+  background: var(--surface);
+  pointer-events: none;
+}
 .sorts button {
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  color: #b4aaa2;
-  padding: 0.8rem 1.1rem;
+  position: relative;
+  isolation: isolate;
+  border-radius: 6px;
+  padding: 0.375rem 0.9rem;
   min-height: 44px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
   cursor: pointer;
 }
-.sorts button[aria-pressed='true'] {
-  color: #edc298;
-  border-bottom-color: #d7af89;
+.sorts button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 7px 0;
+  border-radius: inherit;
+  background: var(--button-bg);
+  transition: background-color var(--motion-fast) var(--motion-ease);
+  pointer-events: none;
+}
+.sorts button:hover:not(:disabled)::before {
+  background: var(--button-hover);
+}
+.sorts button[data-semantic][data-variant='ghost'][aria-pressed='false'] {
+  --button-fg: var(--text-secondary);
 }
 .review {
   padding: 1.35rem 0;
@@ -193,8 +235,9 @@
   border-radius: 50%;
   background: #c79c7312;
   color: #e5bf99;
-  font-family: var(--font-display), serif;
-  font-size: 1.3rem;
+  font-family: var(--font-sans);
+  font-size: 1.4375rem;
+  font-weight: 700;
 }
 .author {
   flex: 1;

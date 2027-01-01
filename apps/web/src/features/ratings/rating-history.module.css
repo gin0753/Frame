@@ -24,9 +24,21 @@
   padding: 0.6rem;
   min-height: 44px;
 }
-.score {
-  color: #e2b990 !important;
-  font-weight: 600;
+.ratingCard {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  row-gap: 0;
+}
+.ratingMeta {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  row-gap: 0;
+  align-items: start;
+}
+.ratingsGrid {
+  align-items: stretch;
 }
 .toolbar select:focus-visible {
   outline: 2px solid #f0c18b;

@@ -39,20 +39,20 @@
 }
 .buttons
   button[aria-pressed='true'][data-collection='watchlist']
-  svg:not(.spinner),
+  svg:not([data-spinner]),
 .buttons
   button[aria-pressed='true'][data-collection='favorites']
-  svg:not(.spinner),
+  svg:not([data-spinner]),
 .overlayButtons
   button[aria-pressed='true'][data-collection='watchlist']
-  svg:not(.spinner),
+  svg:not([data-spinner]),
 .overlayButtons
   button[aria-pressed='true'][data-collection='favorites']
-  svg:not(.spinner) {
+  svg:not([data-spinner]) {
   fill: currentColor;
 }
 .overlayButtons {
-  gap: 0;
+  gap: 4px;
 }
 .overlayButtons button {
   pointer-events: auto;
@@ -66,38 +66,41 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #f3e9e0;
+  color: var(--card-action-foreground);
   box-shadow: none;
+  transition: color var(--motion-fast) var(--motion-ease);
 }
 .overlayButtons button::before {
   content: '';
   position: absolute;
-  inset: 4px;
+  inset: calc((44px - var(--card-action-size)) / 2);
   border-radius: 50%;
-  border: 1px solid #ffffff30;
-  background: #111114bf;
-  backdrop-filter: blur(10px);
+  border: 0;
+  background: var(--card-action-surface);
 }
 .overlayButtons button svg {
   position: relative;
+  width: var(--card-action-icon-size);
+  height: var(--card-action-icon-size);
+  stroke-width: var(--card-action-stroke);
 }
-.overlayButtons button:hover:not(:disabled)::before,
-.overlayButtons button[data-state='open']:not(:disabled)::before {
-  background: #282829e6;
+.overlayButtons button:hover:not(:disabled),
+.overlayButtons button[data-state='open']:not(:disabled) {
+  color: var(--card-action-highlight);
 }
 .overlayButtons button[aria-pressed='true'] {
-  color: var(--accent-champagne);
+  color: var(--card-action-highlight);
   border: 0;
   background: transparent;
 }
-.overlayButtons button[data-state='open'] {
-  color: var(--accent-champagne);
-}
-.overlayButtons button[aria-pressed='true']::before {
-  border-color: var(--accent-champagne);
-  background: color-mix(in srgb, var(--accent-champagne) 12%, var(--surface));
+.overlayButtons
+  button[aria-pressed='true'][data-collection='watched']
+  svg:not([data-spinner]) {
+  fill: var(--card-action-highlight);
+  stroke: var(--canvas);
 }
 .overlayButtons button:disabled {
+  --membership-action-opacity: 0.55;
   opacity: 0.55;
   cursor: wait;
 }
@@ -109,8 +112,8 @@
   cursor: wait;
   opacity: 0.55;
 }
-[data-membership='loading'] > .buttons,
-[data-membership='unknown'] > .buttons {
+[data-membership='loading'] > .buttons:not(.overlayButtons),
+[data-membership='unknown'] > .buttons:not(.overlayButtons) {
   opacity: 0.6;
 }
 .buttons button:hover:not(:disabled) {
@@ -144,29 +147,17 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.buttons button .spinner,
-.overlayButtons button .spinner {
-  color: #efc29a;
-  fill: none;
-  animation: membership-spin 0.8s linear infinite;
+.overlayButtons [data-spinner] {
+  --loading-spinner-size: var(--card-action-icon-size);
 }
-@keyframes membership-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.buttons:not(.overlayButtons) [data-spinner] {
+  --loading-spinner-size: 17px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .buttons button {
+  .buttons button,
+  .overlayButtons button {
     transition: none;
   }
-  .buttons button .spinner,
-  .overlayButtons button .spinner {
-    animation: none;
-  }
-}
-.compact[data-membership='loading'] .buttons button::before,
-.compact[data-membership='unknown'] .buttons button::before {
-  border-style: dashed;
 }
 .detail {
   margin-top: 1.4rem;
@@ -227,6 +218,6 @@
   .compact .buttons button[data-state='open'],
   .compact[data-membership='pending'] .buttons button,
   .compact[data-membership='error'] .buttons button {
-    opacity: 1;
+    opacity: var(--membership-action-opacity, 1);
   }
 }

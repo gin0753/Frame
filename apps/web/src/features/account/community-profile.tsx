@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar } from '@/components/identity/avatar';
@@ -31,30 +35,36 @@ function Profile() {
         private display name.
       </p>
       {identity.isPending ? (
-        <p role="status">Loading your public name…</p>
+        <p role="status">
+          <LoadingText>Loading your public name…</LoadingText>
+        </p>
       ) : identity.isError ? (
         <div role="alert">
           <p>Your community profile could not be loaded.</p>
-          <button
+          <Button
+            size="context"
+            variant="link"
             className={styles.textAction}
             type="button"
             onClick={() => void identity.refetch()}
           >
             Try again
-          </button>
+          </Button>
         </div>
       ) : (
         <div className={styles.communityIdentity}>
           <Avatar name={name ?? ''} avatarUrl={null} small />
           <p>{name ?? 'No public name yet'}</p>
-          <button
+          <Button
+            size="context"
+            variant="link"
             ref={opener}
             className={styles.textAction}
             type="button"
             onClick={() => setEditing(true)}
           >
             {name ? 'Edit' : 'Set up public name'}
-          </button>
+          </Button>
         </div>
       )}
       {editing && (

@@ -27,8 +27,15 @@ export function CatalogRetry({
         .map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-      <Button variant="secondary" type="submit" disabled={pending}>
-        {pending ? 'Retrying…' : 'Try again'}
+      <Button
+        aria-busy={pending}
+        variant="secondary"
+        className="rounded-md"
+        type="submit"
+        disabled={pending}
+        loadingLabel={'Retrying…'}
+      >
+        {'Try again'}
       </Button>
       {pending && (
         <span className="sr-only" role="status">

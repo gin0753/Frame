@@ -91,7 +91,7 @@ export function DeleteAccountDialog({
   return (
     <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Trigger asChild>
-        <Button variant="destructive" className={styles.secondary}>
+        <Button variant="destructive-ghost" className={styles.secondary}>
           Delete account
         </Button>
       </Dialog.Trigger>
@@ -181,10 +181,13 @@ export function DeleteAccountDialog({
               </Button>
               <Button
                 type="submit"
+                variant="destructive"
+                aria-busy={busy}
                 disabled={busy || (!passwordAccount && !sent)}
                 className={styles.deleteConfirm}
+                loadingLabel={'Please wait…'}
               >
-                {busy ? 'Please wait…' : 'Delete my account'}
+                {'Delete my account'}
               </Button>
             </div>
             <span role="status" className="sr-only">

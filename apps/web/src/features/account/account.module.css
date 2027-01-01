@@ -1,17 +1,16 @@
-.page {
-  min-height: 100svh;
-  background: var(--canvas);
-}
 .stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   position: relative;
   isolation: isolate;
 }
-.stage > main,
-.stage > footer {
+.stage > main {
   position: relative;
   z-index: 1;
 }
 .main {
+  flex: 1;
   width: min(100% - var(--gutter) * 2, 68rem);
   margin: auto;
   padding: 3.25rem 0 4rem;

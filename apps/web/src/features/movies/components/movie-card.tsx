@@ -49,7 +49,7 @@ export function MovieCard({
           />
           <div className="movie-image-shade" />
           <span className="card-explore" aria-hidden="true">
-            <ArrowUpRight className="size-5" />
+            <ArrowUpRight size={18} strokeWidth={1.75} />
           </span>
           {variant === 'poster' && (
             <div className="poster-title" aria-hidden="true">

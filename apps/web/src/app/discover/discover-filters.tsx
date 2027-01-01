@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, use, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { RotateCcw } from 'lucide-react';
 import { genresResponseSchema, type GenresResponse } from '@frame/contracts';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/provider';
@@ -87,16 +88,22 @@ function GenreSelect({
           className={styles.genreWarning}
           role="status"
         >
-          Genre options are temporarily unavailable. Your selection is retained;
-          year and sort filters still work.
-          {retry === 'failed' && ' Genre options are still unavailable.'}
-          <button
+          <p>
+            Genre options are temporarily unavailable. Your selection is
+            retained; year and sort filters still work.
+          </p>
+          {retry === 'failed' && <p>Genre options are still unavailable.</p>}
+          <Button
+            size="context"
+            variant="secondary"
             type="button"
             disabled={retry === 'pending'}
+            aria-busy={retry === 'pending'}
             onClick={() => void retryGenres()}
+            loadingLabel={'Retrying…'}
           >
-            {retry === 'pending' ? 'Retrying…' : 'Retry'}
-          </button>
+            {'Retry'}
+          </Button>
         </div>
       )}
       {unknown && !invalid && (
@@ -175,6 +182,7 @@ export function DiscoverFilters({
       method="get"
       aria-label="Discover filters"
       className={styles.form}
+      data-updating={form.updating && !form.error}
       onSubmit={(event) => {
         event.preventDefault();
         form.submit();
@@ -304,7 +312,7 @@ export function DiscoverFilters({
         <noscript>
           <style>{`.${styles.actions} > button { display: none; } .${styles.actions} > noscript { display: contents; }`}</style>
           <Button
-            variant="secondary"
+            variant="primary"
             type="submit"
             className="min-h-12 rounded-md text-base"
           >
@@ -315,7 +323,10 @@ export function DiscoverFilters({
             asChild
             className="min-h-12 rounded-md text-base"
           >
-            <a href="/discover">Reset filters</a>
+            <a href="/discover">
+              <RotateCcw size={16} aria-hidden="true" />
+              Reset filters
+            </a>
           </Button>
         </noscript>
         <Button
@@ -331,10 +342,11 @@ export function DiscoverFilters({
             })
           }
         >
+          <RotateCcw size={16} aria-hidden="true" />
           Reset
         </Button>
       </div>
-      <p role="status" className={styles.help}>
+      <p role="status" aria-atomic="true" className="sr-only">
         {form.updating && !form.error ? 'Updating films…' : ''}
       </p>
     </form>

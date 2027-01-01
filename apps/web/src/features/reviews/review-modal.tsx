@@ -1,9 +1,12 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { LockKeyhole, X } from 'lucide-react';
 import { reviewInputSchema } from '@frame/contracts';
 import { WatchedOffer } from '../ratings/rating-control';
+import { CommunityConfirmation } from '../community/community-confirmation';
 import { reviewLength, type ReviewFilm, type ReviewRecord } from './model';
 import s from './review.module.css';
 
@@ -32,9 +35,7 @@ export function ReviewModal({
   const [saved, setSaved] = useState(record);
   const [draft, setDraft] = useState(record?.body ?? '');
   const [editing, setEditing] = useState(initialMode === 'edit' || !record);
-  const [confirm, setConfirm] = useState<'discard' | 'delete' | null>(
-    initialMode === 'delete' ? 'delete' : null,
-  );
+  const [confirm, setConfirm] = useState<'discard' | 'delete' | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [status, setStatus] = useState('');
@@ -42,14 +43,10 @@ export function ReviewModal({
   const [offer, setOffer] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const keep = useRef<HTMLButtonElement>(null);
   const fieldId = useId();
   const length = reviewLength(draft);
   const changed = draft !== (saved?.body ?? '');
   const disabled = busy || pending;
-  useEffect(() => {
-    if (confirm) keep.current?.focus();
-  }, [confirm]);
   function requestClose() {
     if (lock.current || pending) return;
     if (editing && changed) setConfirm('discard');
@@ -108,9 +105,10 @@ export function ReviewModal({
           className={s.modal}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            if (confirm) keep.current?.focus();
-            else if (editing) input.current?.focus({ preventScroll: true });
+            if (editing) input.current?.focus({ preventScroll: true });
             else heading.current?.focus();
+            // Establish the parent focus scope before a direct-entry confirmation.
+            if (initialMode === 'delete') setConfirm('delete');
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -126,9 +124,10 @@ export function ReviewModal({
               if (!disabled) setConfirm(null);
             } else requestClose();
           }}
-          onInteractOutside={(event) => {
+          onFocusOutside={(event) => event.preventDefault()}
+          onPointerDownOutside={(event) => {
             event.preventDefault();
-            requestClose();
+            if (!confirm) requestClose();
           }}
         >
           {artwork?.src && (
@@ -147,7 +146,9 @@ export function ReviewModal({
               <span className={s.eyebrow}>
                 YOUR JOURNAL / {title.toUpperCase()}
               </span>
-              <button
+              <Button
+                size="context"
+                variant="ghost"
                 type="button"
                 className={s.icon}
                 aria-label="Close review"
@@ -155,7 +156,7 @@ export function ReviewModal({
                 onClick={requestClose}
               >
                 <X size={20} />
-              </button>
+              </Button>
             </div>
             <Dialog.Title ref={heading} tabIndex={-1} className={s.title}>
               {editing
@@ -209,116 +210,96 @@ export function ReviewModal({
               <p className={s.reviewText}>{saved?.body}</p>
             )}
             <p className={s.status} role="status" aria-live="polite">
-              {status}
+              {confirm === 'delete' ? '' : status}
             </p>
-            {confirm ? (
-              <div
-                className={s.confirm}
-                role="alertdialog"
-                aria-label={
-                  confirm === 'discard'
-                    ? 'Unsaved changes'
-                    : 'Delete review confirmation'
-                }
-                aria-describedby={`${fieldId}-confirm`}
-              >
-                <p id={`${fieldId}-confirm`}>
-                  {confirm === 'discard'
-                    ? 'Discard your unsaved changes?'
-                    : 'Delete this review? This cannot be undone.'}
-                </p>
-                <button
+            <div className={s.actions}>
+              {saved && (
+                <Button
+                  size="context"
+                  variant="destructive-ghost"
                   type="button"
-                  ref={keep}
+                  className={`${s.textButton} ${s.destructiveText}`}
+                  disabled={disabled}
+                  onClick={() => {
+                    setStatus('');
+                    setConfirm('delete');
+                  }}
+                >
+                  Delete review
+                </Button>
+              )}
+              <span className={s.spacer} />
+              {editing ? (
+                <>
+                  <Button
+                    size="context"
+                    variant="secondary"
+                    type="button"
+                    className={s.secondary}
+                    disabled={disabled}
+                    onClick={requestClose}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    aria-busy={busy}
+                    size="context"
+                    variant="primary"
+                    type="button"
+                    className={s.primary}
+                    disabled={disabled || !length || length > 5000}
+                    onClick={() => void submit()}
+                    loadingLabel="Saving…"
+                  >
+                    {disabled && !busy ? 'Saving…' : 'Save review'}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  aria-busy={busy}
+                  size="context"
+                  variant="secondary"
+                  type="button"
                   className={s.secondary}
                   disabled={disabled}
                   onClick={() => {
-                    setConfirm(null);
-                    requestAnimationFrame(() =>
-                      (editing ? input.current : heading.current)?.focus(),
-                    );
+                    setEditing(true);
+                    setDraft(saved?.body ?? '');
+                    setStatus('');
+                    setOffer(false);
+                    requestAnimationFrame(() => input.current?.focus());
                   }}
                 >
-                  Keep {confirm === 'discard' ? 'editing' : 'review'}
-                </button>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() =>
-                    confirm === 'discard' ? finish() : void submit(true)
-                  }
-                  className={`${s.primary} ${s.destructive}`}
-                >
-                  {confirm === 'discard'
-                    ? 'Discard changes'
-                    : busy
-                      ? 'Deleting…'
-                      : 'Delete review'}
-                </button>
-              </div>
-            ) : (
-              <div className={s.actions}>
-                {saved && (
-                  <button
-                    type="button"
-                    className={`${s.textButton} ${s.destructiveText}`}
-                    disabled={disabled}
-                    onClick={() => {
-                      setStatus('');
-                      setConfirm('delete');
-                    }}
-                  >
-                    Delete review
-                  </button>
-                )}
-                <span className={s.spacer} />
-                {editing ? (
-                  <>
-                    <button
-                      type="button"
-                      className={s.secondary}
-                      disabled={disabled}
-                      onClick={requestClose}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className={s.primary}
-                      disabled={disabled || !length || length > 5000}
-                      onClick={() => void submit()}
-                    >
-                      {disabled ? 'Saving…' : 'Save review'}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className={s.primary}
-                    disabled={disabled}
-                    onClick={() => {
-                      setEditing(true);
-                      setDraft(saved?.body ?? '');
-                      setStatus('');
-                      setOffer(false);
-                      requestAnimationFrame(() => input.current?.focus());
-                    }}
-                  >
-                    Edit review
-                  </button>
-                )}
-              </div>
-            )}
+                  Edit review
+                </Button>
+              )}
+            </div>
             {offer && (
               <WatchedOffer
                 movieId={movieId}
                 savedLabel="Review"
+                onStatus={setStatus}
                 dismiss={() => setOffer(false)}
               />
             )}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
+      {confirm && (
+        <CommunityConfirmation
+          kind={confirm === 'discard' ? 'discard' : 'deletePrivate'}
+          busy={disabled}
+          cancel={() => setConfirm(null)}
+          accept={confirm === 'discard' ? finish : () => void submit(true)}
+          cancelLabel={confirm === 'discard' ? 'Keep editing' : 'Keep review'}
+          status={confirm === 'delete' && !busy ? status : undefined}
+          restoreFocus={() =>
+            (editing ? input.current : heading.current)?.focus({
+              preventScroll: true,
+            })
+          }
+        />
+      )}
     </Dialog.Root>
   );
 }

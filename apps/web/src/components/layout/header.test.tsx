@@ -18,8 +18,70 @@ const accountUser = {
 };
 beforeEach(() => {
   auth.state = { status: 'unauthenticated' };
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: false })),
+  );
 });
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+it('observes the shared shell boundary and excludes the Cinematic Shell', () => {
+  let notify: IntersectionObserverCallback;
+  const observe = vi.fn();
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    vi.fn(function (callback: IntersectionObserverCallback) {
+      notify = callback;
+      return { observe, disconnect };
+    }),
+  );
+  try {
+    const view = render(
+      <div data-standard-shell>
+        <div data-header-boundary />
+        <Header />
+      </div>,
+    );
+    expect(observe).toHaveBeenCalledWith(
+      document.querySelector('[data-header-boundary]'),
+    );
+    const boundaryAt = (top: number) =>
+      act(() =>
+        notify(
+          [{ boundingClientRect: { top } } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        ),
+      );
+    boundaryAt(-1);
+    expect(screen.getByRole('banner')).toHaveAttribute('data-scrolled', 'true');
+    boundaryAt(600);
+    expect(screen.getByRole('banner')).toHaveAttribute(
+      'data-scrolled',
+      'false',
+    );
+    view.rerender(
+      <div data-standard-shell>
+        <div data-header-boundary />
+        <Header context="discover" />
+      </div>,
+    );
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(observe).toHaveBeenLastCalledWith(
+      document.querySelector('[data-header-boundary]'),
+    );
+    boundaryAt(-10);
+    expect(screen.getByRole('banner')).toHaveAttribute('data-scrolled', 'true');
+    view.rerender(<Header context="detail" />);
+    expect(disconnect).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('banner')).not.toHaveAttribute('data-scrolled');
+    view.unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 it('preserves the Library return destination from both anonymous account entry points', async () => {
   const events = userEvent.setup();
   const destination = '/login?next=%2Flibrary%3Fcollection%3Dfavorites';
@@ -33,18 +95,38 @@ it('preserves the Library return destination from both anonymous account entry p
     within(screen.getByRole('dialog')).getByRole('link', { name: 'Sign in' }),
   ).toHaveAttribute('href', destination);
 });
+it('exposes a locked, actionable guest Library in desktop and mobile navigation', async () => {
+  render(<Header />);
+  const desktop = screen.getByRole('link', { name: 'My Library' });
+  expect(desktop).toHaveAttribute('href', '/login?next=%2Flibrary');
+  expect(desktop).toHaveAttribute(
+    'aria-description',
+    'Sign in to access your personal library.',
+  );
+  expect(desktop).toHaveAttribute('data-locked', 'true');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open navigation' }),
+  );
+  const mobile = within(screen.getByRole('dialog')).getByRole('link', {
+    name: 'My Library',
+  });
+  expect(mobile).toHaveAttribute('href', '/login?next=%2Flibrary');
+  expect(mobile).toHaveAttribute('data-locked', 'true');
+  await userEvent.click(mobile);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
 it('exposes the authenticated Library in desktop and mobile navigation', async () => {
   auth.state = { status: 'authenticated', user: accountUser };
   const user = userEvent.setup();
   render(<Header context="library" />);
-  expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'My Library' })).toHaveAttribute(
     'aria-current',
     'page',
   );
   await user.click(screen.getByRole('button', { name: 'Open navigation' }));
   expect(
     within(screen.getByRole('dialog')).getByRole('link', {
-      name: 'My library',
+      name: 'My Library',
     }),
   ).toHaveAttribute('href', '/library');
   await user.keyboard('{Escape}');
@@ -53,7 +135,7 @@ it('exposes the authenticated Library in desktop and mobile navigation', async (
 it('shows recovery and Library navigation for an unverified last account without exposing its account menu', async () => {
   auth.state = { status: 'unavailable', lastVerifiedUser: accountUser };
   render(<Header />);
-  expect(screen.getByRole('link', { name: 'My library' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'My Library' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Open account menu' }),
@@ -69,15 +151,14 @@ it('opens an accessible mobile navigation and dismisses it with Escape', async (
   const trigger = screen.getByRole('button', { name: 'Open navigation' });
   await user.click(trigger);
   const dialog = screen.getByRole('dialog', { name: 'FRAME.' });
-  expect(within(dialog).getByRole('link', { name: 'Films' })).toHaveAttribute(
-    'href',
-    '#films',
-  );
+  expect(
+    within(dialog).getByRole('link', { name: 'Discover' }),
+  ).toHaveAttribute('href', '/discover');
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
 });
-it.each(['Films'])(
+it.each(['Discover', 'For You'])(
   'closes the mobile menu and restores focus after choosing %s',
   async (section) => {
     const user = userEvent.setup();
@@ -93,24 +174,31 @@ it.each(['Films'])(
     expect(trigger).toHaveFocus();
   },
 );
-it('omits Collections from both navigation menus', async () => {
-  render(<Header />);
-  expect(
-    within(
-      screen.getByRole('navigation', { name: 'Main navigation' }),
-    ).queryByRole('link', { name: 'Collections' }),
-  ).toBeNull();
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Open navigation' }),
-  );
-  expect(
-    within(
-      screen.getByRole('navigation', { name: 'Mobile navigation' }),
-    ).queryByRole('link', { name: 'Collections' }),
-  ).toBeNull();
-});
+it.each(['Collections', 'Films'])(
+  'omits %s from both navigation menus',
+  async (label) => {
+    render(<Header />);
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Main navigation' }),
+      ).queryByRole('link', { name: label }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open navigation' }),
+    );
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Mobile navigation' }),
+      ).queryByRole('link', { name: label }),
+    ).toBeNull();
+  },
+);
 it('enables Search and client-side Sign in without visible SOON labels', () => {
   render(<Header />);
+  expect(screen.getByRole('link', { name: 'FRAME home' })).toHaveAttribute(
+    'href',
+    '#top',
+  );
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
     'href',
     '/login',
@@ -127,11 +215,11 @@ it('uses homepage destinations and a current Search item on secondary pages', as
   const { container } = render(<Header context="search" />);
   expect(screen.getByRole('link', { name: 'FRAME home' })).toHaveAttribute(
     'href',
-    '/#discover',
+    '/#top',
   );
-  expect(screen.getByRole('link', { name: 'Films' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Discover' })).toHaveAttribute(
     'href',
-    '/#films',
+    '/discover',
   );
   expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute(
     'aria-current',

@@ -1,4 +1,7 @@
 'use client';
+import { Spinner, LoadingText } from '@/components/ui/loading-indicator';
+import { Button } from '@/components/ui/button';
+
 import { useRef, useState, useSyncExternalStore } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -87,13 +90,15 @@ function Control({
   return (
     <div className={styles.control}>
       {anonymous || unavailable ? (
-        <button
+        <Button
+          size="context"
+          variant="secondary"
           type="button"
           className={styles.action}
           onClick={() => setGuidance(true)}
         >
           <Star size={16} aria-hidden="true" /> Rate this film
-        </button>
+        </Button>
       ) : (
         <Menu.Root
           open={open}
@@ -106,7 +111,9 @@ function Control({
           }}
         >
           <Menu.Trigger asChild>
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               type="button"
               className={styles.action}
               disabled={!hydrated || !rating.available || loading || readError}
@@ -116,13 +123,13 @@ function Control({
                   : `Rate ${title}`
               }
             >
-              <Star size={16} aria-hidden="true" />
+              {loading ? <Spinner /> : <Star size={16} aria-hidden="true" />}
               {loading
                 ? 'Loading rating…'
                 : score
                   ? `Your rating · ${score}/10`
                   : 'Rate this film'}
-            </button>
+            </Button>
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Content
@@ -170,36 +177,66 @@ function Control({
                 )}
               />
               <div className={styles.bottom}>
-                <span role="status">{message || 'Select a score to save'}</span>
+                <span role="status">
+                  {rating.pending ? (
+                    <LoadingText>{message || 'Saving…'}</LoadingText>
+                  ) : (
+                    message || 'Select a score to save'
+                  )}
+                </span>
                 {score !== null && (
-                  <button
+                  <Button
+                    size="context"
+                    variant="destructive-ghost"
                     type="button"
                     disabled={rating.pending}
                     ref={removeButton}
                     onClick={() => void save(null)}
                   >
                     Remove rating
-                  </button>
+                  </Button>
                 )}
               </div>
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>
       )}
-      {!open && message && (
-        <div role="status" className={styles.feedback}>
-          {message}
+      <div className={styles.feedbackRegion}>
+        <div className={styles.feedbackSizer} aria-hidden="true">
+          <p data-reserve="Your rating could not be confirmed. Please try again." />
+          <div className={styles.offerActions}>
+            <span>Mark as watched</span>
+            <span>Dismiss</span>
+          </div>
         </div>
-      )}
-      {readError && rating.available && (
-        <div role="alert" className={styles.feedback}>
-          Your rating is unavailable.{' '}
-          <button onClick={() => void rating.refetch()}>Try again</button>
+        <div className={styles.feedbackContent}>
+          <p role="status" className={styles.feedback}>
+            {!readError &&
+              !open &&
+              (rating.pending ? <LoadingText>{message}</LoadingText> : message)}
+          </p>
+          {readError && rating.available && (
+            <div role="alert" className={styles.feedback}>
+              <p>Your rating is unavailable.</p>
+              <Button
+                size="context"
+                variant="secondary"
+                className={styles.recoveryAction}
+                onClick={() => void rating.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
+          {offer && (
+            <WatchedOffer
+              movieId={movieId}
+              onStatus={setMessage}
+              dismiss={() => setOffer(false)}
+            />
+          )}
         </div>
-      )}
-      {offer && (
-        <WatchedOffer movieId={movieId} dismiss={() => setOffer(false)} />
-      )}
+      </div>
       {guidance && (
         <Dialog.Root open onOpenChange={setGuidance}>
           <Dialog.Portal>
@@ -214,9 +251,13 @@ function Control({
                   : 'Sign in to rate this film privately. Your rating will not be saved automatically.'}
               </Dialog.Description>
               {unavailable ? (
-                <button onClick={() => void revalidate()}>
+                <Button
+                  size="context"
+                  variant="link"
+                  onClick={() => void revalidate()}
+                >
                   Check account again
-                </button>
+                </Button>
               ) : (
                 <Link
                   href={`/login?next=${encodeURIComponent(authReturnDestination('?next=' + encodeURIComponent(window.location.pathname + window.location.search)))}`}
@@ -238,48 +279,51 @@ export function WatchedOffer({
   movieId,
   dismiss,
   savedLabel = 'Rating',
+  onStatus,
 }: {
   movieId: number;
   dismiss: () => void;
   savedLabel?: 'Rating' | 'Review';
+  onStatus: (message: string) => void;
 }) {
   const membership = useLibraryMembership(movieId);
-  const [message, setMessage] = useState('');
   async function markWatched() {
-    setMessage('Saving…');
+    onStatus('Saving…');
     try {
       await membership.mutate({ isWatched: true });
-      setMessage('Marked as watched.');
+      onStatus('Marked as watched.');
     } catch {
-      setMessage(
+      onStatus(
         `Could not mark as watched. Your ${savedLabel.toLowerCase()} is saved.`,
       );
     }
   }
   return (
-    <>
+    <div className={styles.offerActions}>
       {membership.value &&
         !membership.value.isWatched &&
         !membership.readError && (
-          <div className={styles.feedback} role="status">
-            {savedLabel} saved.{' '}
-            <button
+          <>
+            <Button
+              size="context"
+              variant="link"
               type="button"
               disabled={membership.status === 'pending' || membership.locked}
+              aria-busy={membership.status === 'pending'}
               onClick={() => void markWatched()}
             >
               Mark as watched
-            </button>
-            <button type="button" onClick={dismiss}>
+            </Button>
+            <Button
+              size="context"
+              variant="link"
+              type="button"
+              onClick={dismiss}
+            >
               Dismiss
-            </button>
-          </div>
+            </Button>
+          </>
         )}
-      {message && (
-        <div className={styles.feedback} role="status">
-          {message}
-        </div>
-      )}
-    </>
+    </div>
   );
 }

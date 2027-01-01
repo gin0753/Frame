@@ -1,4 +1,7 @@
 'use client';
+import { Spinner, LoadingText } from '@/components/ui/loading-indicator';
+import { Button } from '@/components/ui/button';
+
 import { useRef, useState, useSyncExternalStore } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -13,7 +16,6 @@ import {
   CalendarDays,
   Check,
   CircleCheck,
-  LoaderCircle,
 } from 'lucide-react';
 import type { LibraryPatch } from '@frame/contracts';
 import { useAuth } from '../auth/provider';
@@ -147,7 +149,13 @@ function Actions({
         role="group"
         aria-busy={pending}
       >
-        <button
+        <Button
+          size="context"
+          variant={
+            presentation === 'gallery' || presentation === 'compact'
+              ? 'control'
+              : 'secondary'
+          }
           ref={primaryButton}
           type="button"
           data-collection={primary}
@@ -159,19 +167,21 @@ function Actions({
           }
         >
           {pendingField(fields[primary]) && presentation !== 'gallery' ? (
-            <LoaderCircle className={ui.spinner} size={17} aria-hidden="true" />
+            <Spinner />
           ) : (
             <Icon size={17} aria-hidden="true" />
           )}
           {(presentation === 'detail' || presentation === 'watchlist') && (
             <span>Watchlist</span>
           )}
-        </button>
+        </Button>
         {presentation === 'detail' &&
           (['favorites', 'watched'] as const).map((collection) => {
             const DirectIcon = icons[collection];
             return (
-              <button
+              <Button
+                size="context"
+                variant="secondary"
                 key={collection}
                 type="button"
                 data-collection={collection}
@@ -185,18 +195,14 @@ function Actions({
                 }
               >
                 {pendingField(fields[collection]) ? (
-                  <LoaderCircle
-                    className={ui.spinner}
-                    size={17}
-                    aria-hidden="true"
-                  />
+                  <Spinner />
                 ) : (
                   <DirectIcon size={17} aria-hidden="true" />
                 )}
                 <span>
                   {collection === 'favorites' ? 'Favorite' : 'Watched'}
                 </span>
-              </button>
+              </Button>
             );
           })}
         {presentation !== 'detail' && presentation !== 'watchlist' && (
@@ -206,7 +212,9 @@ function Actions({
             onOpenChange={setMenuOpen}
           >
             <Menu.Trigger asChild>
-              <button
+              <Button
+                size="context"
+                variant="control"
                 type="button"
                 ref={trigger}
                 disabled={disabled}
@@ -230,15 +238,11 @@ function Actions({
                 aria-label={`More collection actions: ${title}`}
               >
                 {morePending && presentation === 'compact' ? (
-                  <LoaderCircle
-                    className={ui.spinner}
-                    size={18}
-                    aria-hidden="true"
-                  />
+                  <Spinner />
                 ) : (
                   <MoreHorizontal size={18} aria-hidden="true" />
                 )}
-              </button>
+              </Button>
             </Menu.Trigger>
             <Menu.Portal>
               <Menu.Content
@@ -296,7 +300,9 @@ function Actions({
         {value?.isWatched &&
           (presentation === 'detail' ||
             (presentation === 'gallery' && primary === 'watched')) && (
-            <button
+            <Button
+              size="context"
+              variant="link"
               ref={dateButton}
               className={styles.dateLink}
               type="button"
@@ -308,7 +314,7 @@ function Actions({
               {value.viewedOn
                 ? formatViewingDate(value.viewedOn)
                 : 'Add viewing date'}
-            </button>
+            </Button>
           )}
         <span
           role="status"
@@ -316,7 +322,15 @@ function Actions({
             pending && presentation === 'gallery' ? styles.saving : 'sr-only'
           }
         >
-          {pending ? 'Saving…' : message}
+          {pending ? (
+            presentation === 'gallery' ? (
+              <LoadingText>Saving…</LoadingText>
+            ) : (
+              'Saving…'
+            )
+          ) : (
+            message
+          )}
         </span>
         {((hydrated &&
           membership.error &&
@@ -328,7 +342,9 @@ function Actions({
                 ? message
                 : 'Memberships could not be confirmed.'}
             </p>
-            <button
+            <Button
+              size="context"
+              variant="link"
               type="button"
               disabled={pending}
               onClick={() => {
@@ -343,7 +359,7 @@ function Actions({
               }}
             >
               Refresh memberships
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -383,9 +399,13 @@ function Actions({
                   : 'Sign in to save films to your private Watchlist, Favorites and Watched collections. Your selection will not be added automatically.'}
               </Dialog.Description>
               {unavailable ? (
-                <button onClick={() => void revalidate()}>
+                <Button
+                  size="context"
+                  variant="link"
+                  onClick={() => void revalidate()}
+                >
                   Check account again
-                </button>
+                </Button>
               ) : (
                 <Link
                   href={`/login?next=${encodeURIComponent(authReturnDestination('?next=' + encodeURIComponent(window.location.pathname + window.location.search)))}`}

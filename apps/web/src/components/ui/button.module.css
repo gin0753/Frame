@@ -1,0 +1,161 @@
+/* Semantic colors/states win over local geometry classes. Branded, Header and
+   cinematic light/control variants retain their accepted treatments. */
+.loadingSlot {
+  --loading-spinner-color: currentColor;
+  display: inline-flex;
+  flex: 0 0 14px;
+  align-items: center;
+  visibility: hidden;
+}
+.button[aria-busy='true'] > .loadingSlot {
+  visibility: visible;
+}
+.button[data-slot='button']:has(> .loadingSlot) {
+  column-gap: 0.5rem;
+  justify-content: center;
+}
+.loadingLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.loadingText {
+  display: inline-grid;
+  align-items: center;
+}
+.loadingText > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.loadingText > [aria-hidden='true'] {
+  visibility: hidden;
+}
+.button:not([aria-busy='true']) > .loadingLabel {
+  /* Balance half the reserved 14px icon + 8px gap on either side of idle content. */
+  transform: translateX(calc(-7px - 0.25rem));
+}
+.button:not([aria-busy='true']) > .loadingSlot > [data-spinner] {
+  animation: none;
+}
+.button[data-semantic][data-variant] {
+  --button-bg: transparent;
+  --button-fg: var(--text-primary);
+  --button-border: transparent;
+  --button-hover: #ffffff0f;
+  background: var(--button-bg);
+  color: var(--button-fg);
+  border: 1px solid var(--button-border);
+  text-decoration: none;
+}
+.button[data-semantic][data-variant='primary'] {
+  --button-bg: var(--accent-champagne);
+  --button-fg: var(--canvas);
+  --button-hover: color-mix(in srgb, var(--accent-champagne), white 8%);
+}
+.button[data-semantic][data-variant='secondary'] {
+  --button-bg: var(--secondary-surface);
+  --button-fg: var(--accent-champagne);
+  --button-border: var(--secondary-border);
+  --button-hover: var(--secondary-hover);
+}
+.button[data-semantic][data-variant='link'] {
+  --button-fg: var(--text-secondary);
+  --button-hover: transparent;
+  text-underline-offset: 0.2em;
+}
+.button[data-semantic][data-variant='selected'] {
+  --button-bg: var(--accent-champagne);
+  --button-fg: var(--canvas);
+  --button-border: var(--accent-champagne);
+  --button-hover: color-mix(in srgb, var(--accent-champagne), white 8%);
+}
+.button[data-semantic][data-variant='secondary'][aria-pressed='true'],
+.button[data-semantic][data-variant='ghost'][aria-pressed='true'] {
+  --button-bg: var(--selection-surface);
+  --button-fg: var(--selection-foreground);
+  --button-border: var(--selection-border);
+  --button-hover: color-mix(
+    in srgb,
+    var(--selection-surface),
+    var(--accent-champagne) 8%
+  );
+}
+.button[data-semantic][data-variant='destructive'] {
+  --button-bg: var(--destructive);
+  --button-fg: var(--destructive-foreground);
+  --button-hover: var(--destructive-hover);
+}
+.button[data-semantic][data-variant='destructive-ghost'] {
+  --button-fg: var(--destructive-text);
+  --button-hover: transparent;
+}
+.button[data-semantic][data-variant='destructive-outline'] {
+  --button-bg: color-mix(in srgb, var(--destructive-text) 4%, transparent);
+  --button-fg: var(--destructive-text);
+  --button-border: color-mix(in srgb, var(--destructive-text) 40%, transparent);
+  --button-hover: color-mix(in srgb, var(--destructive-text) 10%, transparent);
+}
+@media (hover: hover) {
+  .button[data-semantic][data-variant]:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-busy='true']):hover {
+    background: var(--button-hover);
+  }
+  a.button[data-semantic][data-variant='link']:not(:disabled):hover {
+    color: var(--text-primary);
+    text-decoration: underline;
+  }
+  button.button[data-semantic][data-variant='link']:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-busy='true']):hover {
+    color: var(--accent-champagne);
+    text-decoration: none;
+  }
+  .button[data-semantic][data-variant='destructive-ghost']:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-busy='true']):hover {
+    color: color-mix(in srgb, var(--destructive-text), white 16%);
+    text-decoration: none;
+  }
+}
+.button[data-semantic][data-variant]:not(:disabled):not(
+    [aria-disabled='true']
+  ):active {
+  filter: brightness(0.94);
+}
+.button[data-semantic][data-variant]:focus-visible {
+  outline: 2px solid var(--accent-champagne);
+  outline-offset: 3px;
+}
+.button[data-semantic][data-variant]:is(:disabled, [aria-disabled='true']):not(
+    [aria-busy='true']
+  ):not(:has(> [data-spinner])) {
+  --button-bg: var(--surface);
+  --button-fg: var(--text-secondary);
+  --button-border: var(--stroke);
+  opacity: 1;
+  pointer-events: none;
+}
+.button[data-semantic]:is(
+    [data-variant='ghost'],
+    [data-variant='link'],
+    [data-variant='destructive-ghost']
+  ):is(:disabled, [aria-disabled='true']):not([aria-busy='true']):not(
+    :has(> [data-spinner])
+  ) {
+  --button-bg: transparent;
+  --button-border: transparent;
+}
+.button[data-slot='button']:is([aria-busy='true'], :has(> [data-spinner])) {
+  opacity: 1;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  .button[data-semantic][data-variant] {
+    transition: none;
+  }
+}

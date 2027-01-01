@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Dialog from '@radix-ui/react-dialog';
-import { LogOut, UserRound } from 'lucide-react';
+import { LogOut, Settings, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -87,13 +87,19 @@ type Account = ReturnType<typeof useHeaderAccount>;
 export function DesktopAccount({
   account,
   signInHref = '/login',
+  className,
+  sidebar = false,
 }: {
   account: Account;
   signInHref?: string;
+  className?: string;
+  sidebar?: boolean;
 }) {
   const { state, pending, error, desktopSignInRef, recoveryRef } = account;
   return (
-    <div className={styles.desktop}>
+    <div
+      className={`${styles.desktop} ${sidebar ? styles.sidebar : ''} ${className ?? ''}`}
+    >
       {state.status === 'unauthenticated' ? (
         <Button variant="header" size="icon" asChild>
           <Link href={signInHref} aria-label="Sign in" ref={desktopSignInRef}>
@@ -116,6 +122,7 @@ export function DesktopAccount({
               className={styles.menu}
               aria-label="Account"
               align="end"
+              side={sidebar ? 'right' : 'bottom'}
               sideOffset={10}
               onCloseAutoFocus={(event) => {
                 const destination =
@@ -133,11 +140,13 @@ export function DesktopAccount({
               <DropdownMenu.Separator className={styles.separator} />
               <DropdownMenu.Item className={styles.item} asChild>
                 <Link href="/profile">
-                  My profile <UserRound aria-hidden="true" />
+                  <UserRound aria-hidden="true" /> My profile
                 </Link>
               </DropdownMenu.Item>
               <DropdownMenu.Item className={styles.item} asChild>
-                <Link href="/settings/account">Account settings</Link>
+                <Link href="/settings/account">
+                  <Settings aria-hidden="true" /> Account settings
+                </Link>
               </DropdownMenu.Item>
               <DropdownMenu.Separator className={styles.separator} />
               <DropdownMenu.Item
@@ -205,6 +214,11 @@ export function DesktopAccount({
   );
 }
 
+export function SidebarAccount() {
+  const account = useHeaderAccount();
+  return <DesktopAccount account={account} sidebar />;
+}
+
 export function MobileAccount({
   account,
   signInHref = '/login',
@@ -222,7 +236,7 @@ export function MobileAccount({
             className={styles.mobileAction}
             ref={mobileSignInRef}
           >
-            Sign in <UserRound aria-hidden="true" />
+            <UserRound aria-hidden="true" /> Sign in
           </Link>
         </Dialog.Close>
       ) : state.status === 'authenticated' ? (
@@ -238,12 +252,12 @@ export function MobileAccount({
           </div>
           <Dialog.Close asChild>
             <Link href="/profile" className={styles.mobileAction}>
-              My profile
+              <UserRound aria-hidden="true" /> My profile
             </Link>
           </Dialog.Close>
           <Dialog.Close asChild>
             <Link href="/settings/account" className={styles.mobileAction}>
-              Account settings
+              <Settings aria-hidden="true" /> Account settings
             </Link>
           </Dialog.Close>
           <button
@@ -253,8 +267,8 @@ export function MobileAccount({
             disabled={pending !== null}
             onClick={() => void account.signOut()}
           >
-            {pending === 'logout' ? 'Logging out…' : 'Log out'}
             <LogOut aria-hidden="true" />
+            {pending === 'logout' ? 'Logging out…' : 'Log out'}
           </button>
           {pending === 'logout' && (
             <p role="status" className={styles.feedback}>

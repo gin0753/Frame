@@ -1,6 +1,5 @@
 .main {
   padding-block: 2rem 3rem;
-  min-height: calc(100svh - 76px);
 }
 .title {
   font-size: clamp(2rem, 3vw, 2.5rem);
@@ -79,7 +78,6 @@
 @media (min-width: 768px) {
   .main {
     padding-block: 3rem var(--section-space);
-    min-height: calc(100svh - 88px);
   }
   .controls {
     flex-direction: row;
@@ -97,21 +95,6 @@
 }
 
 /* Production composition from the accepted Search visual study. */
-.page {
-  position: relative;
-  isolation: isolate;
-  background: var(--canvas);
-  min-height: 100svh;
-  overflow: clip;
-}
-.page > :global(.site-header-page) {
-  position: relative;
-  z-index: 2;
-  background: linear-gradient(#10111366, #10111300);
-}
-.page > :global(.site-footer) {
-  position: relative;
-}
 .main {
   position: relative;
   z-index: 1;
@@ -251,7 +234,7 @@
   .controls .submit {
     padding-inline: 0.85rem;
   }
-  .controls .submit span {
+  .controls .submit [data-loading-label] > span {
     display: none;
   }
 }

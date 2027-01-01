@@ -1,5 +1,6 @@
 .control {
   position: relative;
+  min-width: 0;
 }
 .action {
   display: inline-flex;
@@ -117,12 +118,14 @@
   min-height: 2.5rem;
   align-items: end;
 }
+.bottom button {
+  font-size: 0.8125rem;
+}
 .bottom button,
 .feedback button {
   background: none;
   border: 0;
   color: var(--accent-champagne);
-  text-decoration: underline;
   min-height: 44px;
   cursor: pointer;
 }
@@ -130,6 +133,38 @@
   color: var(--text-secondary);
   font-size: 0.8rem;
   margin-top: 0.5rem;
+}
+.feedbackRegion {
+  display: grid;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.feedbackSizer,
+.feedbackContent {
+  grid-area: 1 / 1;
+}
+.feedbackSizer {
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  margin-top: 0.5rem;
+}
+.feedbackSizer p::before {
+  content: attr(data-reserve);
+}
+.offerActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.offerActions > :is(button, span) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  font-size: 0.78rem;
 }
 .bottom button:hover:not(:disabled),
 .feedback button:hover:not(:disabled),
@@ -139,6 +174,12 @@
 }
 .feedback button {
   margin-left: 0.6rem;
+}
+.feedback .recoveryAction {
+  min-height: 44px;
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
 }
 .overlay {
   position: fixed;

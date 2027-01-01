@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('./detail-data', () => ({ readDetail: vi.fn() }));
@@ -70,7 +70,7 @@ it('renders truthful details, compact cast and real rail destinations', async ()
   expect(screen.queryByRole('link', { name: /trailer/i })).toBeNull();
   expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
     'href',
-    '/',
+    '/#top',
   );
   expect(
     await screen.findByRole('button', { name: 'Add to Watchlist: A Film' }),
@@ -78,8 +78,8 @@ it('renders truthful details, compact cast and real rail destinations', async ()
   expect(
     within(
       screen.getByRole('navigation', { name: 'Film navigation' }),
-    ).queryByRole('link', { name: 'My library' }),
-  ).toBeNull();
+    ).getByRole('link', { name: 'My Library' }),
+  ).toHaveAttribute('href', '/login?next=%2Flibrary');
   expect(
     screen.getByRole('button', { name: 'Add to Favorites: A Film' }),
   ).toBeInTheDocument();
@@ -90,7 +90,7 @@ it('renders truthful details, compact cast and real rail destinations', async ()
     title: 'A Film — FRAME',
   });
 });
-it('adds My library to the existing detail rail for an authenticated account', async () => {
+it('unlocks My Library in the existing detail rail after identity verification', async () => {
   vi.mocked(readDetail).mockResolvedValue({ status: 'success', movie });
   vi.mocked(authClient.me).mockResolvedValue({
     user: {
@@ -106,11 +106,13 @@ it('adds My library to the existing detail rail for an authenticated account', a
       <LibraryProvider>{await Page(props)}</LibraryProvider>
     </AuthProvider>,
   );
-  expect(
-    await within(
-      screen.getByRole('navigation', { name: 'Film navigation' }),
-    ).findByRole('link', { name: 'My library' }),
-  ).toHaveAttribute('href', '/library');
+  await waitFor(() =>
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Film navigation' }),
+      ).getByRole('link', { name: 'My Library' }),
+    ).toHaveAttribute('href', '/library'),
+  );
 });
 it.each(['busy', 'unavailable'] as const)(
   'renders %s with retry and noindex',

@@ -67,6 +67,21 @@
   font-size: 0.875rem;
   line-height: 1.7;
 }
+.feedbackRegion {
+  display: grid;
+}
+.feedbackRegion > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.feedbackSizer {
+  composes: error;
+  visibility: hidden;
+  pointer-events: none;
+}
+.feedbackSizer::before {
+  content: attr(data-reserve);
+}
 .success {
   min-height: 3rem;
   margin-top: 0.4rem;

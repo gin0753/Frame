@@ -274,6 +274,14 @@ it('preserves applied values and transitions sort through the URL while retainin
     .selectOptions(screen.getByLabelText('Sort'), 'newest');
   expect(summary).toBeVisible();
   expect(discoverMovies).toHaveBeenCalledTimes(1);
+  expect(
+    within(screen.getByRole('form', { name: 'Discover filters' })).getByRole(
+      'status',
+    ),
+  ).toHaveTextContent('Updating films…');
+  expect(
+    screen.getByRole('heading', { name: /Films to discover/ }),
+  ).not.toHaveAccessibleName(/Updating films/);
   expect(navigation.push).toHaveBeenCalledWith(
     '/discover?genreId=18&yearFrom=1990&yearTo=1999&sort=newest',
     { scroll: false },
@@ -384,6 +392,58 @@ it('successful movies render immediately without an optional dictionary, omit mi
     page: '1',
   });
   expect(jump).toHaveAttribute('action', '/discover');
+});
+it('shows the selected Action genre on multi-genre cards without changing provider pagination', async () => {
+  const item = {
+    id: 42,
+    source: 'tmdb' as const,
+    title: 'An action drama',
+    releaseDate: null,
+    genreIds: [18, 28],
+    posterUrl: null,
+    backdropUrl: null,
+    voteAverage: null,
+    voteCount: 0,
+    overview: null,
+    externalUrl: 'https://www.themoviedb.org/movie/42',
+    attribution: {
+      provider: 'tmdb' as const,
+      sourceUrl: 'https://www.themoviedb.org/movie/42',
+    },
+  };
+  vi.mocked(discoverMovies).mockResolvedValueOnce({
+    ...empty,
+    items: [item],
+    totalPages: 3,
+    totalResults: 60,
+  });
+  const view = render(
+    await DiscoverResults({
+      query: { genreId: '28', sort: 'popular', page: '1' },
+      dictionary: {
+        current: {
+          items: [
+            { id: 18, name: 'Drama' },
+            { id: 28, name: 'Action' },
+          ],
+        },
+      },
+    }),
+  );
+  expect(view.container.querySelector('.movie-genres')).toHaveTextContent(
+    'Action',
+  );
+  expect(screen.getByText('Page 1 of 3')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
+    'href',
+    '/discover?genreId=28&page=2',
+  );
+  expect(item.genreIds).toEqual([18, 28]);
+  expect(discoverMovies).toHaveBeenCalledWith({
+    genreId: '28',
+    sort: 'popular',
+    page: '1',
+  });
 });
 
 it('observes a late optional dictionary rejection after the page shell and empty results resolve', async () => {
@@ -504,6 +564,13 @@ it('retains a selected Genre after a deferred dictionary rejection without broad
   expect(genre).not.toHaveAttribute('aria-invalid');
   expect(genre).toHaveAttribute('aria-describedby', 'genre-availability');
   expect(document.getElementById('genre-availability')).toBeVisible();
+  const warning = document.getElementById('genre-availability')!;
+  expect(warning.querySelector('p')).toHaveTextContent(
+    'Genre options are temporarily unavailable. Your selection is retained; year and sort filters still work.',
+  );
+  expect(
+    within(warning).getByRole('button', { name: 'Retry' }),
+  ).toHaveAttribute('data-variant', 'secondary');
   expect(
     new FormData(
       screen.getByRole('form', { name: 'Discover filters' }) as HTMLFormElement,

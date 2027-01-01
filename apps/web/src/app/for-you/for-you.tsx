@@ -1,8 +1,8 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -19,7 +19,8 @@ import {
   X,
 } from 'lucide-react';
 import type { Genre, RecommendationResponse } from '@frame/contracts';
-import { Header } from '@/components/layout/header';
+import { StandardShell } from '@/components/layout/standard-shell';
+import { CatalogAtmosphere } from '@/components/visual/catalog-atmosphere';
 import { Button } from '@/components/ui/button';
 import { ToastNotice } from '@/components/ui/deletion-notice';
 import atmosphere from '@/components/visual/catalog-atmosphere.module.css';
@@ -191,9 +192,14 @@ function Preferences({
             <p role="status">
               The genre dictionary is unavailable. You can still clear saved
               preferences.{' '}
-              <button className={s.dictionaryRetry} onClick={retryDictionary}>
+              <Button
+                size="context"
+                variant="link"
+                className={s.dictionaryRetry}
+                onClick={retryDictionary}
+              >
                 Retry genres
-              </button>
+              </Button>
             </p>
           )}
           <fieldset className={s.genreChoices} disabled={pending}>
@@ -201,7 +207,9 @@ function Preferences({
               Preferred movie genres, maximum three
             </legend>
             {choices.map((genre) => (
-              <button
+              <Button
+                size="context"
+                variant="secondary"
                 key={genre.id}
                 type="button"
                 aria-pressed={draft.includes(genre.id)}
@@ -220,7 +228,7 @@ function Preferences({
                 }
               >
                 {genre.name}
-              </button>
+              </Button>
             ))}
           </fieldset>
           <Button
@@ -253,10 +261,12 @@ function Preferences({
             <Button
               type="button"
               className="rounded-md"
+              aria-busy={pending}
               disabled={pending || (draft.length > 0 && dictionaryUnavailable)}
               onClick={() => void save()}
+              loadingLabel={'Saving…'}
             >
-              {pending ? 'Saving…' : 'Save preferences'}
+              {'Save preferences'}
             </Button>
           </div>
         </Dialog.Content>
@@ -448,8 +458,12 @@ function ForYouContent() {
     else void query.refetch();
   };
   return (
-    <div className={`${s.page} ${s.directionD2}`}>
-      <Header context="for-you" signInHref="/login?next=%2Ffor-you" />
+    <StandardShell
+      context="for-you"
+      signInHref="/login?next=%2Ffor-you"
+      className={s.directionD2}
+    >
+      <CatalogAtmosphere mode="aurora" />
       <main id="main" className={`container-shell ${s.curatedMain}`}>
         <div className={s.curatedHeader}>
           <div>
@@ -542,19 +556,25 @@ function ForYouContent() {
                           : 'A little more to discover.'}
               </h2>
               <p>
-                {checkingSession
-                  ? 'Checking your session before loading your selection.'
-                  : identityReady && query.isPending
-                    ? 'Looking for films to explore.'
-                    : state.status === 'unavailable'
-                      ? 'Your session could not be verified. Reconnect to load your selection.'
-                      : query.isError
-                        ? providerUnavailable
-                          ? 'Movie sources are unavailable right now. Please try again shortly.'
-                          : 'Your recommendations could not be loaded. Try again, or explore Discover while we reconnect.'
-                        : data?.completeness === 'partial'
-                          ? 'We could only check part of the catalog, and found no eligible films. Try again for a fresh selection.'
-                          : 'No eligible films in this selection. Explore Discover for a wider view.'}
+                {checkingSession ? (
+                  <LoadingText>
+                    Checking your session before loading your selection.
+                  </LoadingText>
+                ) : identityReady && query.isPending ? (
+                  <LoadingText>Looking for films to explore.</LoadingText>
+                ) : state.status === 'unavailable' ? (
+                  'Your session could not be verified. Reconnect to load your selection.'
+                ) : query.isError ? (
+                  providerUnavailable ? (
+                    'Movie sources are unavailable right now. Please try again shortly.'
+                  ) : (
+                    'Your recommendations could not be loaded. Try again, or explore Discover while we reconnect.'
+                  )
+                ) : data?.completeness === 'partial' ? (
+                  'We could only check part of the catalog, and found no eligible films. Try again for a fresh selection.'
+                ) : (
+                  'No eligible films in this selection. Explore Discover for a wider view.'
+                )}
               </p>
               {!loading && (
                 <div className={s.stateActions}>
@@ -586,16 +606,23 @@ function ForYouContent() {
         {data && data.items.length > 0 && query.isError && (
           <p className={s.stateBanner} role="alert">
             Your selection could not be refreshed. Showing the last available
-            films. <button onClick={retry}>Try again</button>.
+            films.{' '}
+            <Button size="context" variant="link" onClick={retry}>
+              Try again
+            </Button>
+            .
           </p>
         )}
         {data?.completeness === 'partial' && data.items.length > 0 && (
           <p className={s.stateBanner} role="status">
             Some sources could not be loaded. Explore the available films or{' '}
-            <button onClick={retry}>try again</button>.
+            <Button size="context" variant="link" onClick={retry}>
+              try again
+            </Button>
+            .
           </p>
         )}
-        {data?.items.length && selectionStatus !== 'idle' ? (
+        {data?.items.length ? (
           <p
             className={s.selectionNotice}
             role={
@@ -604,40 +631,30 @@ function ForYouContent() {
                 : 'status'
             }
           >
-            {selectionStatus === 'pending'
-              ? 'Finding a different selection. Your current films are still available.'
-              : selectionStatus === 'error'
-                ? 'New films could not be loaded. Your current selection is still available. Try New Selection again.'
-                : selectionStatus === 'partial_empty'
-                  ? authenticated
-                    ? 'Some movie sources were unavailable. No new films were found in this partial selection. Your current films are still available; try New Selection again.'
-                    : 'Some discovery sources were unavailable. Your current films are still available; try New Selection again.'
-                  : selectionStatus === 'window_empty'
-                    ? 'No new films in this window. Try New Selection to explore the next source page. Your current films are still available.'
-                    : 'Bounded exploration is exhausted. Your current films are still available.'}
+            <span
+              className={s.noticeSizer}
+              aria-hidden="true"
+              data-reserve="Some movie sources were unavailable. No new films were found in this partial selection. Your current films are still available; try New Selection again."
+            />
+            <span>
+              {selectionStatus === 'idle'
+                ? ''
+                : selectionStatus === 'pending'
+                  ? 'Finding a different selection. Your current films are still available.'
+                  : selectionStatus === 'error'
+                    ? 'New films could not be loaded. Your current selection is still available. Try New Selection again.'
+                    : selectionStatus === 'partial_empty'
+                      ? authenticated
+                        ? 'Some movie sources were unavailable. No new films were found in this partial selection. Your current films are still available; try New Selection again.'
+                        : 'Some discovery sources were unavailable. Your current films are still available; try New Selection again.'
+                      : selectionStatus === 'window_empty'
+                        ? 'No new films in this window. Try New Selection to explore the next source page. Your current films are still available.'
+                        : 'Bounded exploration is exhausted. Your current films are still available.'}
+            </span>
           </p>
         ) : null}
-        <p className={s.attribution}>
-          Movie data and artwork from{' '}
-          <a
-            href="https://www.themoviedb.org/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Image
-              src="/images/brands/tmdb.svg"
-              alt="TMDB - The Movie Database"
-              width={120}
-              height={10}
-              unoptimized
-              className={s.attributionLogo}
-            />
-          </a>
-          . This product uses the TMDB API but is not endorsed or certified by
-          TMDB.
-        </p>
       </main>
-    </div>
+    </StandardShell>
   );
 }
 
@@ -755,14 +772,16 @@ function Lens({
               {film.reasonText}
             </p>
             <div className={s.featureActions}>
-              <Link
-                className={s.primary}
-                id="for-you-explore-film"
-                prefetch={false}
-                href={`/movies/${film.movie.id}`}
-              >
-                Explore film <ArrowRight size={16} aria-hidden="true" />
-              </Link>
+              <Button variant="primary" size="context" asChild>
+                <Link
+                  className={s.primary}
+                  id="for-you-explore-film"
+                  prefetch={false}
+                  href={`/movies/${film.movie.id}`}
+                >
+                  Explore film <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </Button>
               <MembershipActions
                 movieId={film.movie.id}
                 title={film.movie.title}
@@ -856,7 +875,20 @@ function Lens({
             disabled={selectionDisabled}
             aria-busy={selectionPending}
           >
-            {selectionPending ? 'Finding films…' : 'New Selection'}
+            <span className="inline-grid">
+              <span
+                className={`col-start-1 row-start-1 ${selectionPending ? 'invisible' : ''}`}
+                aria-hidden={selectionPending}
+              >
+                New Selection
+              </span>
+              <span
+                className={`col-start-1 row-start-1 ${selectionPending ? '' : 'invisible'}`}
+                aria-hidden={!selectionPending}
+              >
+                Finding films…
+              </span>
+            </span>
           </Button>
         </footer>
       </div>

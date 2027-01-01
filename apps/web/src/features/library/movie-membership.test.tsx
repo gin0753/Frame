@@ -316,7 +316,7 @@ it('sets and edits the shared optional date from detail controls', async () => {
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: '2020-02-29' },
   });
-  await events.click(screen.getByRole('button', { name: 'Save date' }));
+  await events.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(member.viewedOn).toBe('2020-02-29');
   await events.click(
@@ -325,7 +325,7 @@ it('sets and edits the shared optional date from detail controls', async () => {
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: '2021-01-01' },
   });
-  await events.click(screen.getByRole('button', { name: 'Save date' }));
+  await events.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(member.viewedOn).toBe('2021-01-01'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(libraryClient.patch).toHaveBeenCalledTimes(2);
@@ -347,6 +347,10 @@ it('clears and cancels the shared optional date from detail controls', async () 
     screen.getByRole('button', { name: 'Edit viewing date: Film 7' }),
   );
   await events.click(screen.getByRole('button', { name: 'Clear date' }));
+  expect(screen.getByRole('textbox', { name: /Or enter a date/ })).toHaveValue(
+    '',
+  );
+  await events.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(member.viewedOn).toBeNull());
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await events.click(
@@ -404,7 +408,7 @@ it.each(['watchlist', 'favorites', 'watched'] as const)(
       );
     await events.click(screen.getByRole('menuitem', { name: 'Viewing date' }));
     expect(screen.getByRole('textbox')).toHaveValue('2020-02-29');
-    expect(screen.getByRole('button', { name: 'Save date' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await events.keyboard('{Escape}');
     await waitFor(() => expect(more).toHaveFocus());
     expect(libraryClient.patch).not.toHaveBeenCalled();

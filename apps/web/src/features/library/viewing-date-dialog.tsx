@@ -1,4 +1,5 @@
-﻿'use client';
+'use client';
+import { Button } from '@/components/ui/button';
 import { useId, useState } from 'react';
 import { libraryPatchSchema } from '@frame/contracts';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -125,128 +126,156 @@ export function ViewingDateDialog({
           >
             <X size={18} />
           </Dialog.Close>
-          <div className={styles.calendarNav}>
-            <button
-              type="button"
-              onClick={() => move(-1)}
-              aria-label="Previous month"
-              disabled={unavailable || (year === 1 && month === 0)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <label>
-              <span className="sr-only">Month</span>
-              <select
-                value={month}
-                disabled={unavailable}
-                onChange={(e) => setMonth(Number(e.target.value))}
+          <div className={styles.calendarBody}>
+            <div className={styles.calendarNav}>
+              <Button
+                size="context"
+                variant="ghost"
+                type="button"
+                onClick={() => move(-1)}
+                aria-label="Previous month"
+                disabled={unavailable || (year === 1 && month === 0)}
               >
-                {Array.from({ length: 12 }, (_, i) => (
-                  <option value={i} key={i}>
-                    {new Intl.DateTimeFormat(undefined, {
-                      month: 'long',
-                      timeZone: 'UTC',
-                    }).format(new Date(Date.UTC(2020, i, 1)))}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="sr-only">Year</span>
-              <select
-                value={year}
-                disabled={unavailable}
-                onChange={(e) => setYear(Number(e.target.value))}
-              >
-                {Array.from({ length: limit }, (_, i) => limit - i).map((n) => (
-                  <option value={n} key={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={() => move(1)}
-              aria-label="Next month"
-              disabled={unavailable || (year === limit && month === 11)}
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-          <div
-            className={styles.calendarGrid}
-            role="group"
-            aria-label={`${new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utcDate(year, month, 1))} dates`}
-          >
-            <div className={styles.weekday}>S</div>
-            <div className={styles.weekday}>M</div>
-            <div className={styles.weekday}>T</div>
-            <div className={styles.weekday}>W</div>
-            <div className={styles.weekday}>T</div>
-            <div className={styles.weekday}>F</div>
-            <div className={styles.weekday}>S</div>
-            {Array.from({ length: first }, (_, i) => (
-              <span key={`blank${i}`} />
-            ))}
-            {Array.from({ length: days }, (_, i) => {
-              const day = iso(year, month, i + 1);
-              return (
-                <button
-                  type="button"
-                  key={day}
-                  disabled={unavailable || day > today}
-                  aria-label={formatViewingDate(day)}
-                  aria-pressed={day === draft}
-                  onClick={() => {
-                    setDraft(day);
-                    setError('');
-                  }}
+                <ChevronLeft size={18} />
+              </Button>
+              <label>
+                <span className="sr-only">Month</span>
+                <select
+                  value={month}
+                  disabled={unavailable}
+                  onChange={(e) => setMonth(Number(e.target.value))}
                 >
-                  {i + 1}
-                </button>
-              );
-            })}
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <option value={i} key={i}>
+                      {new Intl.DateTimeFormat(undefined, {
+                        month: 'long',
+                        timeZone: 'UTC',
+                      }).format(new Date(Date.UTC(2020, i, 1)))}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="sr-only">Year</span>
+                <select
+                  value={year}
+                  disabled={unavailable}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                >
+                  {Array.from({ length: limit }, (_, i) => limit - i).map(
+                    (n) => (
+                      <option value={n} key={n}>
+                        {n}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <Button
+                size="context"
+                variant="ghost"
+                type="button"
+                onClick={() => move(1)}
+                aria-label="Next month"
+                disabled={unavailable || (year === limit && month === 11)}
+              >
+                <ChevronRight size={18} />
+              </Button>
+            </div>
+            <div
+              className={styles.calendarGrid}
+              role="group"
+              aria-label={`${new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utcDate(year, month, 1))} dates`}
+            >
+              <div className={styles.weekday}>S</div>
+              <div className={styles.weekday}>M</div>
+              <div className={styles.weekday}>T</div>
+              <div className={styles.weekday}>W</div>
+              <div className={styles.weekday}>T</div>
+              <div className={styles.weekday}>F</div>
+              <div className={styles.weekday}>S</div>
+              {Array.from({ length: first }, (_, i) => (
+                <span key={`blank${i}`} aria-hidden="true" />
+              ))}
+              {Array.from({ length: days }, (_, i) => {
+                const day = iso(year, month, i + 1);
+                return (
+                  <button
+                    type="button"
+                    key={day}
+                    disabled={unavailable || day > today}
+                    aria-label={formatViewingDate(day)}
+                    aria-pressed={day === draft}
+                    onClick={() => {
+                      setDraft(day);
+                      setError('');
+                    }}
+                  >
+                    {i + 1}
+                  </button>
+                );
+              })}
+              {Array.from({ length: 42 - first - days }, (_, i) => (
+                <span key={`trailing${i}`} aria-hidden="true" />
+              ))}
+            </div>
+            <label className={styles.manualDate}>
+              Or enter a date <span>YYYY-MM-DD</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="YYYY-MM-DD"
+                value={draft}
+                disabled={unavailable}
+                aria-invalid={!!error}
+                aria-describedby={error ? errorId : undefined}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  setError('');
+                }}
+              />
+            </label>
+            {error && (
+              <p role="alert" id={errorId} className={styles.dateError}>
+                {error}
+              </p>
+            )}
           </div>
-          <label className={styles.manualDate}>
-            Or enter a date <span>YYYY-MM-DD</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="YYYY-MM-DD"
-              value={draft}
-              disabled={unavailable}
-              aria-invalid={!!error}
-              aria-describedby={error ? errorId : undefined}
-              onChange={(e) => {
-                setDraft(e.target.value);
+          <div className={styles.dateButtons}>
+            <Button
+              size="context"
+              variant="link"
+              type="button"
+              disabled={unavailable || !draft}
+              onClick={() => {
+                setDraft('');
                 setError('');
               }}
-            />
-          </label>
-          {error && (
-            <p role="alert" id={errorId} className={styles.dateError}>
-              {error}
-            </p>
-          )}
-          <div className={styles.dateButtons}>
-            <button type="button" disabled={busy} onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={unavailable || value === null}
-              onClick={() => void save('')}
             >
               Clear date
-            </button>
-            <button
-              type="button"
-              disabled={unavailable || unchanged}
-              onClick={() => void save()}
-            >
-              {busy ? 'Saving…' : 'Save date'}
-            </button>
+            </Button>
+            <div className={styles.dateCommitActions}>
+              <Button
+                size="context"
+                variant="secondary"
+                type="button"
+                disabled={busy}
+                onClick={onClose}
+              >
+                Cancel
+              </Button>
+              <Button
+                aria-busy={busy}
+                size="context"
+                variant="primary"
+                type="button"
+                disabled={unavailable || unchanged}
+                onClick={() => void save()}
+                loadingLabel={'Saving…'}
+              >
+                {'Save'}
+              </Button>
+            </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import { useId } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import s from './community.module.css';
@@ -25,7 +27,9 @@ export function SpoilerContent({
         <span>
           <Icon size={15} aria-hidden="true" /> Contains spoilers
         </span>
-        <button
+        <Button
+          size="context"
+          variant="link"
           type="button"
           aria-label={revealed ? 'Hide spoilers' : `Reveal ${kind}`}
           aria-expanded={revealed}
@@ -33,7 +37,7 @@ export function SpoilerContent({
           onClick={() => disclose(!revealed)}
         >
           {revealed ? 'Hide' : 'Reveal'}
-        </button>
+        </Button>
       </div>
       <div id={contentId}>
         {revealed && <p className={`${s.body} ${s.spoilerBody}`}>{body}</p>}

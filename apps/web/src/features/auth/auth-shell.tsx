@@ -498,10 +498,12 @@ export function AuthShell({
                 </motion.div>
               ))}
             </div>
-            <button
+            <Button
+              variant="secondary"
+              size="context"
               ref={buttonRef}
               type="button"
-              className={styles.cta}
+              className={`${styles.cta} border-0! bg-transparent!`}
               onClick={() => onMode(next)}
               aria-label={next === 'register' ? 'Create an account' : 'Sign in'}
             >
@@ -530,7 +532,7 @@ export function AuthShell({
                   </motion.span>
                 ))}
               </span>
-            </button>
+            </Button>
           </div>
           <div className={styles.visualBottom}>
             <span>CURATED FOR THE CURIOUS</span>
@@ -693,6 +695,10 @@ export function AuthShell({
                       </div>
                     )}
                     <Button
+                      aria-busy={
+                        pending === scene ||
+                        (!comparison && authState.status === 'loading')
+                      }
                       type="submit"
                       disabled={
                         pending !== null ||
@@ -716,6 +722,13 @@ export function AuthShell({
                         Checking your account…
                       </span>
                     )}
+                  </form>
+                  <div className={styles.formFeedback}>
+                    <span
+                      className={styles.feedbackSizer}
+                      aria-hidden="true"
+                      data-reserve="We could not complete this request. Try signing in or resetting your password."
+                    />
                     {pending === scene && (
                       <p role="status" className={styles.feedback}>
                         Please wait…
@@ -726,24 +739,31 @@ export function AuthShell({
                         {feedback[scene].message}
                       </p>
                     )}
-                  </form>
+                  </div>
                   <p className={styles.switch}>
                     {register ? 'Already have an account?' : 'New to FRAME?'}{' '}
-                    <button type="button" onClick={() => onMode(next)}>
+                    <Button
+                      size="context"
+                      variant="link"
+                      type="button"
+                      onClick={() => onMode(next)}
+                    >
                       {register ? 'Sign in' : 'Create an account'}{' '}
                       <span aria-hidden="true">→</span>
-                    </button>
+                    </Button>
                   </p>
                   {!comparison && authState.status === 'unavailable' && (
                     <div role="alert" className={styles.disclaimer}>
                       We can’t check your account right now.{' '}
-                      <button
+                      <Button
+                        size="context"
+                        variant="link"
                         type="button"
                         className={styles.retry}
                         onClick={() => void revalidate()}
                       >
                         Try again
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </motion.div>

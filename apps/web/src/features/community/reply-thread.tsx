@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import { useCallback, useId, useRef, useState, type Ref } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -177,7 +181,9 @@ export function ReplyThread({
   return (
     <div className={s.discussion}>
       <div className={s.discussionActions}>
-        <button
+        <Button
+          size="context"
+          variant="ghost"
           type="button"
           ref={toggle}
           className={s.engagementAction}
@@ -203,7 +209,7 @@ export function ReplyThread({
             ) : (
               <ChevronDown size={13} aria-hidden="true" />
             ))}
-        </button>
+        </Button>
         {review.state === 'PUBLISHED' && !review.isOwn && (
           <ReportAction
             kind="REVIEW"
@@ -220,17 +226,21 @@ export function ReplyThread({
         className={s.replyThread}
       >
         {open && count > 0 && query.isPending && (
-          <p role="status">Loading replies…</p>
+          <p role="status">
+            <LoadingText>Loading replies…</LoadingText>
+          </p>
         )}
         {query.isError && (
           <div role="alert">
             <p>Replies are temporarily unavailable.</p>
-            <button
+            <Button
+              size="context"
+              variant="link"
               className={modal.textButton}
               onClick={() => void query.refetch()}
             >
               Try replies again
-            </button>
+            </Button>
           </div>
         )}
         {replies.map((reply) => (
@@ -283,7 +293,9 @@ export function ReplyThread({
               !(editing && editing !== 'new' && editing.id === reply.id) && (
                 <div className={s.replyActions}>
                   {review.state === 'PUBLISHED' && (
-                    <button
+                    <Button
+                      size="context"
+                      variant="link"
                       className={modal.textButton}
                       disabled={!!editing || busy}
                       data-reply-edit={reply.id}
@@ -293,9 +305,11 @@ export function ReplyThread({
                       }}
                     >
                       Edit reply
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button
+                    size="context"
+                    variant="destructive-ghost"
                     className={`${modal.textButton} ${modal.destructiveText}`}
                     disabled={!!editing || busy}
                     onClick={(event) => {
@@ -304,21 +318,23 @@ export function ReplyThread({
                     }}
                   >
                     Delete reply
-                  </button>
+                  </Button>
                 </div>
               )}
           </article>
         ))}
         {query.hasNextPage && (
-          <button
+          <Button
+            size="context"
+            variant="secondary"
             className={modal.secondary}
             disabled={query.isFetching}
+            aria-busy={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
+            loadingLabel={'Loading replies…'}
           >
-            {query.isFetchingNextPage
-              ? 'Loading replies…'
-              : 'Load more replies'}
-          </button>
+            {'Load more replies'}
+          </Button>
         )}
         {review.state === 'DELETED' ? (
           <p className={s.replyGuidance}>
@@ -326,14 +342,18 @@ export function ReplyThread({
           </p>
         ) : authenticated ? (
           identity.isPending ? (
-            <p role="status">Checking your public identity…</p>
+            <p role="status">
+              <LoadingText>Checking your public identity…</LoadingText>
+            </p>
           ) : identity.isError ? (
-            <button
+            <Button
+              size="context"
+              variant="link"
               className={modal.textButton}
               onClick={() => void identity.refetch()}
             >
               Try public identity again
-            </button>
+            </Button>
           ) : !identity.data.communityDisplayName ? (
             <p className={s.replyGuidance}>
               <Link href="/profile">
@@ -349,7 +369,9 @@ export function ReplyThread({
               submissionChange={submissionChange}
             />
           ) : (
-            <button
+            <Button
+              size="context"
+              variant="link"
               className={modal.textButton}
               disabled={!!editing || busy || query.isError}
               onClick={() => {
@@ -358,7 +380,7 @@ export function ReplyThread({
               }}
             >
               Write a reply
-            </button>
+            </Button>
           )
         ) : state.status === 'unauthenticated' ? (
           <Link

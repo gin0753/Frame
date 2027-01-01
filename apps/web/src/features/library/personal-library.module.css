@@ -1,12 +1,4 @@
 /* Production adaptation of the frozen C+B2 Collector's Gallery geometry. */
-.page {
-  min-height: 100vh;
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  background: #101113;
-  color: #f4f2ee;
-}
 .main {
   max-width: 1440px;
   margin: auto;
@@ -14,13 +6,8 @@
   padding: 2.28rem clamp(1.25rem, 5vw, 5rem) 0;
 }
 .stage {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
+  flex: 1;
   padding-bottom: 3rem;
-}
-.stage > :global(.site-header-page) {
-  background: transparent;
 }
 .layout {
   display: grid;
@@ -33,7 +20,7 @@
 }
 .sideNav {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--header-height) + 1rem);
   padding-top: 2rem;
   display: flex;
   flex-direction: column;
@@ -153,13 +140,7 @@
   font-size: 0.75rem;
 }
 .headingActions button {
-  border: 1px solid #ffffff30;
-  background: #1c1b1db3;
-  color: #e6ddd5;
   padding-inline: 0.85rem;
-}
-.headingActions button:hover:not(:disabled) {
-  background: #ffffff0c;
 }
 .selectionToolbar button:hover:not(:disabled),
 .operationNotice button:hover:not(:disabled),
@@ -211,14 +192,12 @@
   background: var(--surface);
   padding-inline: 0.9rem;
 }
-.headingActions .destructiveAction,
 .selectionToolbar .destructiveAction {
   color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
 }
-.headingActions .destructiveAction:hover:not(:disabled),
 .selectionToolbar .destructiveAction:hover:not(:disabled) {
   color: color-mix(in srgb, var(--destructive) 60%, var(--text-primary));
   background: transparent;
@@ -382,8 +361,9 @@
   line-height: 1.6;
 }
 .genreWarning {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   gap: 0.65rem;
   padding: 0.65rem 0.8rem;
   margin: 0 0 1.2rem;
@@ -398,13 +378,11 @@
   flex: none;
 }
 .genreWarning button {
-  margin-left: auto;
+  grid-column: 2;
+  justify-self: start;
+  border-radius: 6px;
   min-height: 44px;
-  padding: 0 0.6rem;
-  color: #efc49f;
-}
-.genreWarning button:disabled {
-  opacity: 0.6;
+  padding: 0.5rem 0.9rem;
 }
 .fetchStatus {
   position: fixed;
@@ -418,6 +396,9 @@
 }
 .fetchStatus:empty {
   display: none;
+}
+.pagination[data-pending='true'] {
+  visibility: hidden;
 }
 .grid {
   display: grid;
@@ -814,8 +795,8 @@
     background-position: -200% 0;
   }
 }
-.page a:focus-visible,
-.page button:focus-visible,
+.main a:focus-visible,
+.main button:focus-visible,
 .menuItem:focus-visible {
   outline: 2px solid #e8b78f;
   outline-offset: 3px;
@@ -868,12 +849,52 @@
   color: var(--text-primary);
   padding: 0.8rem;
 }
+.calendarDialog {
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 448px);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  overflow: hidden;
+}
+.calendarDialog > :is(h2, p, .dateButtons) {
+  flex-shrink: 0;
+}
+.calendarBody {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 4px;
+  margin: -4px;
+}
+.calendarDialog p {
+  margin: 0.5rem 0 1rem;
+}
 .dateButtons {
   display: flex;
   justify-content: flex-end;
   gap: 0.7rem;
   flex-wrap: wrap;
   margin-top: 1.5rem;
+}
+.dateCommitActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  margin-left: auto;
+}
+.calendarDialog .dateButtons {
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.calendarDialog .dateCommitActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 .dateButtons button {
   min-height: 44px;
@@ -941,21 +962,26 @@
 }
 .calendarGrid {
   display: grid;
+  grid-template-rows: 20px repeat(6, 44px);
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
 .calendarGrid button,
 .calendarGrid .weekday {
-  height: 40px;
+  height: 44px;
   display: grid;
   place-items: center;
   font-size: 0.78rem;
 }
 .calendarGrid .weekday {
+  height: 20px;
   color: var(--text-secondary);
   font-size: 0.67rem;
 }
 .calendarGrid button {
+  width: 44px;
+  max-width: 100%;
+  justify-self: center;
   border-radius: 50%;
   color: var(--text-primary);
 }
@@ -967,7 +993,8 @@
   color: var(--canvas);
 }
 .calendarDialog .manualDate {
-  margin-top: 1.2rem;
+  margin-top: 0.75rem;
+  gap: 0.375rem;
   grid-template-columns: 1fr auto;
   color: var(--text-primary);
 }
@@ -979,6 +1006,13 @@
   grid-column: 1 / -1;
   min-width: 0;
   border-radius: 4px;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+}
+@media (max-width: 480px) {
+  .dateDialog.calendarDialog {
+    padding: 1rem;
+  }
 }
 .calendarDialog .dateError {
   color: var(--text-primary);
@@ -1045,13 +1079,15 @@
     min-height: 8rem;
   }
 }
-@media (max-width: 380px) {
+@media (max-width: 480px) {
   .collectionHeading .headingActions {
     grid-column: 1 / -1;
     grid-row: 3;
     justify-content: flex-start;
     margin-top: 0.6rem;
   }
+}
+@media (max-width: 380px) {
   .dateDialog {
     padding: 1.2rem;
   }

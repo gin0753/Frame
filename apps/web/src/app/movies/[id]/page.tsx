@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Play, ArrowUpRight, UserRound } from 'lucide-react';
@@ -43,7 +44,7 @@ export default async function MovieDetailPage({ params }: Props) {
     return (
       <>
         <Header context="detail" />
-        <Sidebar className={styles.rail} />
+        <Sidebar className={styles.rail} showAccount />
         <main id="main" className={styles.state}>
           <p className={styles.eyebrow}>FRAME / FILM</p>
           <h1>
@@ -53,13 +54,18 @@ export default async function MovieDetailPage({ params }: Props) {
           </h1>
           <p>Please try again shortly.</p>
           <form action={`/movies/${id}`} method="get">
-            <button className={styles.action} type="submit">
+            <Button
+              size="context"
+              variant="secondary"
+              className={styles.action}
+              type="submit"
+            >
               Try again
-            </button>
+            </Button>
           </form>
           <a href="/discover">Explore films</a>
         </main>
-        <Footer homeHref="/" showAssetCredits={false} />
+        <Footer homeHref="/#top" showAssetCredits={false} />
       </>
     );
   const m = result.movie;
@@ -101,7 +107,7 @@ export default async function MovieDetailPage({ params }: Props) {
   return (
     <>
       <Header context="detail" />
-      <Sidebar className={styles.rail} />
+      <Sidebar className={styles.rail} showAccount />
       <main id="main" className={styles.main}>
         <section className={styles.hero} aria-labelledby="film-title">
           <div className={styles.backdrop}>
@@ -135,10 +141,12 @@ export default async function MovieDetailPage({ params }: Props) {
               <p className={styles.rating}>No TMDB rating available</p>
             )}
             {m.trailerUrl && (
-              <a className={styles.action} href={m.trailerUrl}>
-                <Play size={16} aria-hidden="true" /> Watch official trailer{' '}
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
+              <Button variant="primary" size="context" asChild>
+                <a className={styles.action} href={m.trailerUrl}>
+                  <Play size={16} aria-hidden="true" /> Watch official trailer{' '}
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </a>
+              </Button>
             )}
             <MembershipActions
               movieId={m.id}
@@ -248,7 +256,7 @@ export default async function MovieDetailPage({ params }: Props) {
           </a>
         </div>
       </main>
-      <Footer homeHref="/" showAssetCredits={false} />
+      <Footer homeHref="/#top" showAssetCredits={false} />
     </>
   );
 }

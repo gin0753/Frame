@@ -25,5 +25,12 @@ export function useReviewsHistory(query: ReviewHistoryQuery) {
   return useQuery({
     ...reviewHistoryOptions(deps, query),
     enabled: !!deps.scope.userId,
+    placeholderData: (previous, previousQuery) =>
+      !!deps.scope.userId &&
+      ratingKeys
+        .reviews(deps.scope)
+        .every((part, index) => previousQuery?.queryKey[index] === part)
+        ? previous
+        : undefined,
   });
 }

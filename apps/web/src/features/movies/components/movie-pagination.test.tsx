@@ -101,11 +101,20 @@ it.each([
       'Enter a whole page from 1 to 500.',
     );
     expect(screen.getByText('of 500')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Go' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Go' })).toHaveAttribute(
+      'data-variant',
+      'primary',
+    );
     expect(screen.queryByText('Whole page, 1–500.')).toBeNull();
     expect(container.querySelectorAll('[aria-current="page"]')).toHaveLength(2);
     expect(
       container.querySelector('[aria-current="page"]'),
     ).toHaveAccessibleName('Current page, 8');
+    expect(container.querySelector('[aria-current="page"]')).toHaveAttribute(
+      'data-variant',
+      'selected',
+    );
     for (const link of screen.getAllByRole('link', {
       name: 'Page 7',
     }))

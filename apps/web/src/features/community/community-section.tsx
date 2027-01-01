@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText, Spinner } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
@@ -63,6 +67,13 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
   const query = useInfiniteQuery({
     ...communityOptions(deps, movieId, sort),
     enabled: state.status === 'unauthenticated' || authenticated,
+    placeholderData: (previous, previousQuery) =>
+      (state.status === 'unauthenticated' || authenticated) &&
+      communityKeys
+        .movie(deps.scope, movieId)
+        .every((part, index) => previousQuery?.queryKey[index] === part)
+        ? previous
+        : undefined,
   });
   const summary = query.data?.pages[0];
   const reviews = [
@@ -84,10 +95,17 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
           Community reviews
         </h2>
         {authenticated && (
-          <button
+          <Button
+            size="context"
+            variant="secondary"
             type="button"
             className={s.primary}
-            disabled={!summary || query.isError || summary.viewerReviewHidden}
+            disabled={
+              !summary ||
+              query.isError ||
+              query.isPlaceholderData ||
+              summary.viewerReviewHidden
+            }
             aria-describedby={
               summary?.viewerReviewHidden
                 ? `community-${movieId}-moderation`
@@ -103,12 +121,20 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
               : summary?.viewerReview
                 ? 'Edit your public review'
                 : 'Write a public review'}
-          </button>
+          </Button>
         )}
       </div>
       <div className={s.ratings}>
         <div>
-          <span>FRAME COMMUNITY</span>
+          <span>
+            FRAME COMMUNITY
+            <span
+              className={`ml-2 inline-flex align-middle ${query.isFetching && summary ? '' : 'invisible'}`}
+              aria-hidden="true"
+            >
+              <Spinner />
+            </span>
+          </span>
           <strong>
             {summary ? (
               summary.average === null ? (
@@ -158,12 +184,19 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
         ) : state.status === 'unavailable' ? (
           <p>
             Your account could not be checked.{' '}
-            <button type="button" onClick={() => void revalidate()}>
+            <Button
+              size="context"
+              variant="link"
+              type="button"
+              onClick={() => void revalidate()}
+            >
               Check account again
-            </button>
+            </Button>
           </p>
         ) : !authenticated ? (
-          <p role="status">Checking your account…</p>
+          <p role="status">
+            <LoadingText>Checking your account…</LoadingText>
+          </p>
         ) : summary?.viewerReviewHidden ? (
           <p id={`community-${movieId}-moderation`}>
             Your public review is hidden by moderation. Another review for this
@@ -190,7 +223,10 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
           aria-label="Sort community reviews"
         >
           {(['top', 'latest'] as const).map((value) => (
-            <button
+            <Button
+              size="context"
+              variant="ghost"
+              className="border-0! bg-transparent!"
               key={value}
               type="button"
               aria-pressed={sort === value}
@@ -198,7 +234,7 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
               onClick={(event) => changeSort(value, event.currentTarget)}
             >
               {value === 'top' ? 'Top' : 'Latest'}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -219,9 +255,15 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
             Community reviews are temporarily unavailable. Your film details and
             private Journal are still available.
           </p>
-          <button type="button" onClick={() => void query.refetch()}>
+          <Button
+            size="context"
+            variant="secondary"
+            className="min-h-11 rounded-md px-4"
+            type="button"
+            onClick={() => void query.refetch()}
+          >
             Try community again
-          </button>
+          </Button>
         </div>
       )}
       {summary && !query.isError && reviews.length === 0 && (
@@ -230,7 +272,15 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
           <p>No community reviews yet. Share what stayed with you.</p>
         </div>
       )}
-      <div aria-busy={query.isFetching}>
+      <span className="sr-only" role="status">
+        {query.isPlaceholderData && query.isFetching
+          ? 'Updating community reviews…'
+          : ''}
+      </span>
+      <div
+        aria-busy={query.isFetching}
+        inert={query.isPlaceholderData || undefined}
+      >
         {reviews.map((review) => (
           <CommunityReviewCard
             key={review.id}
@@ -265,14 +315,18 @@ function Section({ movieId, title, artwork, tmdbAverage, tmdbCount }: Props) {
       </div>
       {query.hasNextPage && (
         <div className={s.loadMore}>
-          <button
+          <Button
+            size="context"
+            variant="secondary"
             type="button"
             className={s.secondary}
             disabled={query.isFetching}
+            aria-busy={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
+            loadingLabel={'Loading more…'}
           >
-            {query.isFetchingNextPage ? 'Loading more…' : 'Load more reviews'}
-          </button>
+            {'Load more reviews'}
+          </Button>
         </div>
       )}
       {editor && authenticated && (

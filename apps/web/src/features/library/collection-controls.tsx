@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import { Search, RotateCcw, AlertTriangle } from 'lucide-react';
 import {
   libraryCollectionQuerySchema,
@@ -129,7 +133,9 @@ export function CollectionControls({
           fields.genreId ||
           fields.sort !== 'updated' ||
           query.page !== '1') && (
-          <button
+          <Button
+            size="context"
+            variant="link"
             disabled={disabled}
             className={styles.reset}
             type="button"
@@ -137,11 +143,15 @@ export function CollectionControls({
           >
             <RotateCcw size={14} aria-hidden="true" />
             Reset
-          </button>
+          </Button>
         )}
       </form>
       <p role="status" className={styles.fetchStatus}>
-        {form.updating && !form.error ? 'Updating collection filters…' : ''}
+        {form.updating && !form.error ? (
+          <LoadingText>Updating collection filters…</LoadingText>
+        ) : (
+          ''
+        )}
       </p>
       {form.error && (
         <p role="alert" className={styles.outage}>
@@ -155,19 +165,27 @@ export function CollectionControls({
           role="status"
         >
           <AlertTriangle size={16} aria-hidden="true" />
-          <span>
-            Genre filtering is temporarily unavailable. You can still search and
-            sort your films.
-            {genreRetry === 'failed' && ' Genre options are still unavailable.'}
-          </span>
+          <div>
+            <p>
+              Genre filtering is temporarily unavailable. You can still search
+              and sort your films.
+            </p>
+            {genreRetry === 'failed' && (
+              <p>Genre options are still unavailable.</p>
+            )}
+          </div>
           {retryGenres && (
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               type="button"
               disabled={genreRetry === 'pending'}
+              aria-busy={genreRetry === 'pending'}
               onClick={() => void retryGenres()}
+              loadingLabel={'Retrying…'}
             >
-              {genreRetry === 'pending' ? 'Retrying…' : 'Retry'}
-            </button>
+              {'Retry'}
+            </Button>
           )}
         </div>
       )}

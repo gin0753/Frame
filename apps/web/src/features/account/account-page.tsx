@@ -1,11 +1,12 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useMotionPreference } from '@/state/motion-preference';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, KeyRound, LockKeyhole } from 'lucide-react';
-import { Header } from '@/components/layout/header';
-import { Footer } from '@/components/layout/footer';
+import { StandardShell } from '@/components/layout/standard-shell';
 import { Avatar } from '@/components/identity/avatar';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/provider';
@@ -30,8 +31,7 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
   }, [state.status, router, deletionOpen]);
   const account = view === 'account';
   return (
-    <div className={styles.page}>
-      <Header context="account" />
+    <StandardShell context="account" className={styles.page}>
       <div className={styles.stage}>
         <AccountAtmosphere
           paused={dialogOpen || deletionOpen}
@@ -52,11 +52,13 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
                     : 'Sign in to your personal space.'}
               </h1>
               <p role="status">
-                {state.status === 'loading'
-                  ? 'Checking your account…'
-                  : state.status === 'unavailable'
-                    ? 'We couldn’t reach your account. Your details are safely out of view.'
-                    : 'Taking you to sign in…'}
+                {state.status === 'loading' ? (
+                  <LoadingText>Checking your account…</LoadingText>
+                ) : state.status === 'unavailable' ? (
+                  'We couldn’t reach your account. Your details are safely out of view.'
+                ) : (
+                  'Taking you to sign in…'
+                )}
               </p>
               {state.status === 'unavailable' && (
                 <Button onClick={() => void revalidate()}>Try again</Button>
@@ -261,8 +263,7 @@ export function AccountPage({ view }: { view: 'profile' | 'account' }) {
             </div>
           )}
         </main>
-        <Footer homeHref="/#discover" showAssetCredits={false} />
       </div>
-    </div>
+    </StandardShell>
   );
 }

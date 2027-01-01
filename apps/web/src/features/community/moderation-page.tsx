@@ -1,10 +1,13 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import Link from 'next/link';
 import { useCallback, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { communityModerationTargetSchema } from '@frame/contracts';
-import { Header } from '@/components/layout/header';
-import { Footer } from '@/components/layout/footer';
+import { StandardShell } from '@/components/layout/standard-shell';
 import { ToastNotice } from '@/components/ui/deletion-notice';
 import { useAuth } from '../auth/provider';
 import { useJournalDeps } from '../ratings/hooks';
@@ -30,9 +33,8 @@ const views: Record<View, string> = {
 export function ModerationPage() {
   const { state, scope, revalidate } = useAuth();
   return (
-    <>
-      <Header context="account" />
-      <main id="main" className={s.page}>
+    <StandardShell context="account">
+      <main id="main" className={`${s.page} w-full flex-1`}>
         <h1 className={s.title}>Community moderation</h1>
         {state.status === 'authenticated' ? (
           <Workspace key={`${scope.userId}:${scope.generation}`} />
@@ -45,19 +47,22 @@ export function ModerationPage() {
         ) : state.status === 'unavailable' ? (
           <p role="alert">
             Your account could not be checked.{' '}
-            <button
+            <Button
+              size="context"
+              variant="link"
               className={modal.textButton}
               onClick={() => void revalidate()}
             >
               Try account again
-            </button>
+            </Button>
           </p>
         ) : (
-          <p role="status">Checking your account…</p>
+          <p role="status">
+            <LoadingText>Checking your account…</LoadingText>
+          </p>
         )}
       </main>
-      <Footer homeHref="/" showAssetCredits={false} />
-    </>
+    </StandardShell>
   );
 }
 function Workspace() {
@@ -195,7 +200,9 @@ function Workspace() {
       </p>
       <div className={s.toolbar} role="group" aria-label="Moderation queues">
         {(Object.keys(views) as View[]).map((value) => (
-          <button
+          <Button
+            size="context"
+            variant="secondary"
             type="button"
             className={modal.secondary}
             key={value}
@@ -208,24 +215,30 @@ function Workspace() {
             }}
           >
             {views[value]}
-          </button>
+          </Button>
         ))}
       </div>
       <h2 ref={heading} tabIndex={-1}>
         {views[view]}
       </h2>
-      {query.isPending && <p role="status">Loading moderation queue…</p>}
+      {query.isPending && (
+        <p role="status">
+          <LoadingText>Loading moderation queue…</LoadingText>
+        </p>
+      )}
       {(query.isError || error) && (
         <div role="alert">
           <p>{error || 'The moderation queue is unavailable.'}</p>
-          <button
+          <Button
+            size="context"
+            variant="secondary"
             type="button"
             className={modal.secondary}
             disabled={busy}
             onClick={() => void query.refetch()}
           >
             Refresh queue
-          </button>
+          </Button>
         </div>
       )}
       {data && !query.isError && (
@@ -251,7 +264,9 @@ function Workspace() {
                 {report.details && <p className={s.body}>{report.details}</p>}
                 <TargetContent target={report.target} />
                 <div className={s.actions}>
-                  <button
+                  <Button
+                    size="context"
+                    variant="secondary"
                     className={modal.secondary}
                     disabled={busy}
                     onClick={() =>
@@ -259,8 +274,10 @@ function Workspace() {
                     }
                   >
                     Dismiss report
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    size="context"
+                    variant="destructive-ghost"
                     className={`${modal.textButton} ${modal.destructiveText}`}
                     disabled={busy}
                     onClick={(event) =>
@@ -271,7 +288,7 @@ function Workspace() {
                     }
                   >
                     Hide content
-                  </button>
+                  </Button>
                 </div>
               </article>
             ))}
@@ -284,13 +301,15 @@ function Workspace() {
               >
                 <TargetContent target={target} />
                 <div className={s.actions}>
-                  <button
+                  <Button
+                    size="context"
+                    variant="secondary"
                     className={modal.primary}
                     disabled={busy}
                     onClick={() => void mutate('restore', target)}
                   >
                     Restore content
-                  </button>
+                  </Button>
                 </div>
               </article>
             ))}
@@ -316,24 +335,28 @@ function Workspace() {
               </article>
             ))}
           <div className={s.pagination} aria-label="Moderation pagination">
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               className={modal.secondary}
               disabled={offset === 0 || busy || query.isFetching}
               onClick={() => setOffset((value) => Math.max(0, value - 10))}
             >
               Previous
-            </button>
+            </Button>
             <span className={s.muted}>
               {data.total} {data.total === 1 ? 'item' : 'items'} · Page{' '}
               {Math.floor(offset / 10) + 1}
             </span>
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               className={modal.secondary}
               disabled={offset + 10 >= data.total || busy || query.isFetching}
               onClick={() => setOffset((value) => value + 10)}
             >
               Next
-            </button>
+            </Button>
           </div>
         </>
       )}

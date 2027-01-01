@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import { useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { LibraryRemoval } from '@frame/contracts';
@@ -74,26 +76,30 @@ export function RemovalDialog({
             </div>
           </Dialog.Description>
           <div className={styles.dateButtons}>
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               ref={cancel}
               type="button"
               disabled={pending}
               onClick={close}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
+              aria-busy={pending}
+              size="context"
+              variant="destructive"
               className={styles.destructiveAction}
               type="button"
               disabled={disabled}
               onClick={confirm}
+              loadingLabel={'Removing…'}
             >
-              {pending
-                ? 'Removing…'
-                : count !== undefined
-                  ? `Remove ${count} ${count === 1 ? 'film' : 'films'}`
-                  : 'Clear collection'}
-            </button>
+              {count !== undefined
+                ? `Remove ${count} ${count === 1 ? 'film' : 'films'}`
+                : 'Clear collection'}
+            </Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

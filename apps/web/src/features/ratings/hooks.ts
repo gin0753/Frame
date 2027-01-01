@@ -47,5 +47,12 @@ export function useRatingsHistory(query: JournalHistoryQuery) {
   return useQuery({
     ...historyOptions(deps, query),
     enabled: !!deps.scope.userId,
+    placeholderData: (previous, previousQuery) =>
+      !!deps.scope.userId &&
+      ratingKeys
+        .histories(deps.scope)
+        .every((part, index) => previousQuery?.queryKey[index] === part)
+        ? previous
+        : undefined,
   });
 }

@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import Link from 'next/link';
 import type { Ref } from 'react';
 import type { ReplyEditorHandle } from './reply-editor';
@@ -89,7 +91,9 @@ export function CommunityReviewCard({
               <Heart size={15} aria-hidden="true" /> {review.likeCount}
             </Link>
           ) : (
-            <button
+            <Button
+              size="context"
+              variant="ghost"
               type="button"
               className={s.engagementAction}
               aria-label={review.isLiked ? 'Unlike review' : 'Like review'}
@@ -108,7 +112,7 @@ export function CommunityReviewCard({
                 aria-hidden="true"
               />{' '}
               {review.likeCount}
-            </button>
+            </Button>
           ))}
         <ReplyThread
           movieId={movieId}

@@ -1,4 +1,7 @@
 'use client';
+import { Spinner } from '@/components/ui/loading-indicator';
+import { Button } from '@/components/ui/button';
+
 import { useRef, useState, useSyncExternalStore } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
@@ -52,31 +55,39 @@ function Control({ historyRecord, focusFallbackId, ...film }: Props) {
     <div className={historyRecord ? s.historyActions : s.control}>
       {historyRecord ? (
         <>
-          <button
+          <Button
+            size="context"
+            variant="link"
             type="button"
             className={s.historyRead}
             aria-label={`Read full review of ${film.title}`}
             onClick={(event) => start(event, 'read')}
           >
             Read full review
-          </button>
-          <button
+          </Button>
+          <Button
+            size="context"
+            variant="link"
             type="button"
             aria-label={`Edit review of ${film.title}`}
             onClick={(event) => start(event, 'edit')}
           >
             Edit review
-          </button>
-          <button
+          </Button>
+          <Button
+            size="context"
+            variant="destructive-ghost"
             type="button"
             aria-label={`Delete review of ${film.title}`}
             onClick={(event) => start(event, 'delete')}
           >
             Delete review
-          </button>
+          </Button>
         </>
       ) : (
-        <button
+        <Button
+          size="context"
+          variant="secondary"
           type="button"
           className={rating.action}
           disabled={
@@ -87,7 +98,11 @@ function Control({ historyRecord, focusFallbackId, ...film }: Props) {
           }
           onClick={(event) => start(event, record ? 'read' : 'edit')}
         >
-          <PenLine size={16} aria-hidden="true" />
+          {loading && !anonymous && !unavailable ? (
+            <Spinner />
+          ) : (
+            <PenLine size={16} aria-hidden="true" />
+          )}
           {anonymous || unavailable
             ? 'Write a review'
             : loading
@@ -95,14 +110,20 @@ function Control({ historyRecord, focusFallbackId, ...film }: Props) {
               : record
                 ? 'Your review'
                 : 'Write a review'}
-        </button>
+        </Button>
       )}
       {failed && result.available && (
         <div className={rating.feedback} role="alert">
-          Your review is unavailable.{' '}
-          <button type="button" onClick={() => void result.refetch()}>
+          <p>Your review is unavailable.</p>
+          <Button
+            size="context"
+            variant="secondary"
+            className={rating.recoveryAction}
+            type="button"
+            onClick={() => void result.refetch()}
+          >
             Try again
-          </button>
+          </Button>
         </div>
       )}
       {mode && (
@@ -137,9 +158,14 @@ function Control({ historyRecord, focusFallbackId, ...film }: Props) {
                   : 'Sign in to write a private review. Nothing will be saved automatically.'}
               </Dialog.Description>
               {unavailable ? (
-                <button type="button" onClick={() => void revalidate()}>
+                <Button
+                  size="context"
+                  variant="link"
+                  type="button"
+                  onClick={() => void revalidate()}
+                >
                   Check account again
-                </button>
+                </Button>
               ) : (
                 <Link
                   href={`/login?next=${encodeURIComponent(authReturnDestination('?next=' + encodeURIComponent(window.location.pathname + window.location.search)))}`}

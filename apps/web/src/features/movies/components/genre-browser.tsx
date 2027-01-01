@@ -1,9 +1,10 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { MoviePreview } from '../model';
 import { MovieCard } from './movie-card';
-import { cn } from '@/lib/utils';
 import { GalleryMemberships } from '@/features/library/gallery-memberships';
 
 export function GenreBrowser({
@@ -66,19 +67,18 @@ export function GenreBrowser({
           aria-label="Filter films by genre"
         >
           {genres.map((item) => (
-            <button
+            <Button
+              size="context"
+              variant={selectedGenres.includes(item) ? 'selected' : 'control'}
               key={item}
               aria-label={item === 'Science fiction' ? 'Sci-fi' : item}
-              className={cn(
-                'genre-filter',
-                selectedGenres.includes(item) && 'genre-selected',
-              )}
+              className="genre-filter"
               aria-pressed={selectedGenres.includes(item)}
               aria-controls="genre-results"
               onClick={() => selectGenre(item)}
             >
               {item === 'Science fiction' ? 'Sci-fi' : item}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -91,13 +91,15 @@ export function GenreBrowser({
           </span>
         </p>
         {genres.length > 0 && (
-          <button
+          <Button
+            size="context"
+            variant="link"
             onClick={() => selectGenre()}
             disabled={!selectedGenres.length}
             className="reset-filter"
           >
             Show all films
-          </button>
+          </Button>
         )}
       </div>
       <details ref={results} className="genre-disclosure" open>

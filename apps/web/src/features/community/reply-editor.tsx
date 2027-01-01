@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { communityReplyInputSchema } from '@frame/contracts';
 import type { CommunityReply } from './client';
@@ -124,7 +126,9 @@ export function ReplyEditor({
           <p id={`${id}-help`}>{length.toLocaleString('en-US')} / 1,000</p>
         </div>
         <div className={s.replyActions}>
-          <button
+          <Button
+            size="context"
+            variant="link"
             ref={cancelButton}
             type="button"
             disabled={busy}
@@ -132,14 +136,18 @@ export function ReplyEditor({
             onClick={requestCancel}
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            aria-busy={busy}
+            size="context"
+            variant="primary"
             type="submit"
             disabled={busy || !parsed.success}
             className={modal.primary}
+            loadingLabel={'Saving…'}
           >
-            {busy ? 'Saving…' : reply ? 'Save reply' : 'Publish reply'}
-          </button>
+            {reply ? 'Save reply' : 'Publish reply'}
+          </Button>
         </div>
       </form>
       {discard && (

@@ -99,7 +99,7 @@ it('uses the accepted parameters while retaining the still during initialization
   expect(state.props).toMatchObject({
     imageSrc: `${artwork.src}?frame_webgl=1`,
     grid: 32,
-    strength: 0.02,
+    strength: 0.01,
     radius: 0.18,
     mode: 'drag',
     idle: 0,

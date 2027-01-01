@@ -1,4 +1,6 @@
 'use client';
+import { LoadingText } from '@/components/ui/loading-indicator';
+
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMotionValue } from 'motion/react';
@@ -236,7 +238,9 @@ export function EmailExperience({ mode }: { mode: Mode }) {
               {title}
             </h1>
             {available === null ? (
-              <p role="status">Checking email availability…</p>
+              <p role="status">
+                <LoadingText>Checking email availability…</LoadingText>
+              </p>
             ) : available === 'unavailable' ? (
               <>
                 <p role="alert">
@@ -353,7 +357,9 @@ export function EmailExperience({ mode }: { mode: Mode }) {
                                 aria-describedby="email-help email-error"
                                 aria-invalid={!!error}
                               />
-                              <button
+                              <Button
+                                size="context"
+                                variant="ghost"
                                 type="button"
                                 aria-label={`${visible ? 'Hide' : 'Show'} passwords`}
                                 aria-pressed={visible}
@@ -365,7 +371,7 @@ export function EmailExperience({ mode }: { mode: Mode }) {
                                 ) : (
                                   <Eye size={18} />
                                 )}
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         ),
@@ -401,22 +407,31 @@ export function EmailExperience({ mode }: { mode: Mode }) {
                     id="email-error"
                     className={styles.error}
                   >
-                    {error}
+                    <span
+                      className={styles.errorSizer}
+                      aria-hidden="true"
+                      data-reserve="We couldn’t confirm the result. Try signing in or request a fresh link when email is available."
+                    />
+                    <span>{error}</span>
                   </p>
                   <Button
+                    aria-busy={busy}
                     type="submit"
                     disabled={busy}
                     className={styles.submit}
+                    loadingLabel={
+                      <>
+                        Please wait… <ArrowRight size={17} aria-hidden="true" />
+                      </>
+                    }
                   >
-                    {busy
-                      ? 'Please wait…'
-                      : action
-                        ? mode === 'verify'
-                          ? 'Verify & set password'
-                          : 'Save new password'
-                        : mode === 'check'
-                          ? 'Resend verification link'
-                          : 'Send recovery link'}{' '}
+                    {action
+                      ? mode === 'verify'
+                        ? 'Verify & set password'
+                        : 'Save new password'
+                      : mode === 'check'
+                        ? 'Resend verification link'
+                        : 'Send recovery link'}{' '}
                     <ArrowRight size={17} aria-hidden="true" />
                   </Button>
                   {busy && (

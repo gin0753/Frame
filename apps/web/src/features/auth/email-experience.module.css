@@ -3,14 +3,14 @@
   align-items: center;
   gap: 0.6rem;
   min-height: 28px;
-  color: var(--text-secondary);
+  color: var(--accent-champagne);
   font-size: 0.75rem;
   letter-spacing: normal;
   pointer-events: auto;
   border-radius: 2px;
 }
 .back:hover {
-  color: var(--text-primary);
+  color: var(--selection-foreground);
 }
 .panel > p:not(:first-of-type) {
   color: var(--text-secondary);
@@ -69,12 +69,20 @@
   color: var(--text-secondary);
 }
 .error {
+  display: grid;
   color: #efb2a6;
   font-size: 0.83rem;
   line-height: 1.7;
 }
-.error:empty {
-  display: none;
+.error > span {
+  grid-area: 1 / 1;
+}
+.errorSizer {
+  visibility: hidden;
+  pointer-events: none;
+}
+.errorSizer::before {
+  content: attr(data-reserve);
 }
 .submit {
   width: 100%;
@@ -86,7 +94,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  color: var(--accent);
+  color: var(--accent-champagne);
   font-size: 0.8125rem;
   min-height: 44px;
   margin-top: 0.75rem;
@@ -108,7 +116,23 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--accent);
+  color: var(--accent-champagne);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.back,
+.textLink,
+.inlineLink {
+  transition: color var(--motion-fast) var(--motion-ease);
+}
+.textLink:is(:hover, :focus-visible),
+.inlineLink:is(:hover, :focus-visible) {
+  color: var(--selection-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .back,
+  .textLink,
+  .inlineLink {
+    transition: none;
+  }
 }

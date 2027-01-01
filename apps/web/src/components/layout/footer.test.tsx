@@ -14,30 +14,25 @@ it('keeps TMDB attribution when local film-asset credits are not applicable', ()
   expect(screen.queryByText(/Imagery © Blender Foundation/)).toBeNull();
 });
 
-it('groups one wordmark and tagline, offers real destinations and keeps a quiet factual closing', () => {
+it('keeps the wordmark, tagline and legal links without redundant navigation', () => {
   const { rerender } = render(<Footer />);
   expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
   const brand = screen.getByRole('link', { name: 'FRAME home' });
-  expect(brand).toHaveAttribute('href', '#discover');
+  expect(brand).toHaveAttribute('href', '#top');
   expect(brand.parentElement).toContainElement(
     screen.getByText(/For the love of the/),
   );
-  const nav = screen.getByRole('navigation', { name: 'Footer navigation' });
-  expect(
-    within(nav)
-      .getAllByRole('link')
-      .map((link) => link.getAttribute('href')),
-  ).toEqual(['/discover', '/search', '/library']);
+  expect(screen.queryByRole('navigation')).toBeNull();
   expect(screen.getByText(/\u00a9 2026 FRAME/)).toBeVisible();
   expect(
     screen.getByRole('link', { name: 'Third-party notices' }),
   ).toHaveAttribute('href', '/third-party-notices.txt');
   expect(screen.queryByText('An independent eye on cinema.')).toBeNull();
   expect(screen.queryByText('CURATED WITH INTENTION')).toBeNull();
-  rerender(<Footer homeHref="/#discover" />);
+  rerender(<Footer homeHref="/#top" />);
   expect(screen.getByRole('link', { name: 'FRAME home' })).toHaveAttribute(
     'href',
-    '/#discover',
+    '/#top',
   );
 });
 

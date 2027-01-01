@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import styles from './search.module.css';
@@ -23,7 +25,10 @@ export function SearchField({
       if (input.current) input.current.value = value;
       setHasValue(!!value);
       pending = false;
-      if (button) button.disabled = false;
+      if (button) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      }
     };
     const submit = (event: Event) => {
       if (pending) {
@@ -31,7 +36,10 @@ export function SearchField({
         return;
       }
       pending = true;
-      if (button) button.disabled = true;
+      if (button) {
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+      }
     };
     if (input.current) input.current.value = value;
     form?.addEventListener('submit', submit);
@@ -58,7 +66,9 @@ export function SearchField({
       <noscript>
         <style>{`.${styles.clear} { display: none; }`}</style>
       </noscript>
-      <button
+      <Button
+        size="context"
+        variant="ghost"
         type="button"
         className={styles.clear}
         aria-label="Clear search"
@@ -72,7 +82,7 @@ export function SearchField({
         }}
       >
         <X size={16} aria-hidden="true" />
-      </button>
+      </Button>
     </>
   );
 }

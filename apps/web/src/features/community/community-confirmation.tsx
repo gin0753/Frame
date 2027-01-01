@@ -1,4 +1,6 @@
 'use client';
+import { Button } from '@/components/ui/button';
+
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
 import { Copy, Trash2, TriangleAlert, EyeOff } from 'lucide-react';
@@ -6,8 +8,15 @@ import modal from '../reviews/review.module.css';
 import s from './community.module.css';
 
 export type ConfirmationKind =
-  'discard' | 'copy' | 'delete' | 'deleteReply' | 'hide';
+  'discard' | 'copy' | 'delete' | 'deleteReply' | 'deletePrivate' | 'hide';
 const confirmations = {
+  deletePrivate: {
+    title: 'Delete review?',
+    description: 'Delete this private review? This cannot be undone.',
+    action: 'Delete review',
+    icon: Trash2,
+    destructive: true,
+  },
   hide: {
     title: 'Hide this content?',
     description:
@@ -55,6 +64,7 @@ export function CommunityConfirmation({
   accept,
   restoreFocus,
   cancelLabel = 'Keep editing',
+  status,
 }: {
   kind: ConfirmationKind;
   busy: boolean;
@@ -62,6 +72,7 @@ export function CommunityConfirmation({
   accept: () => void;
   restoreFocus: () => void;
   cancelLabel?: string;
+  status?: string;
 }) {
   const safeAction = useRef<HTMLButtonElement>(null);
   const content = confirmations[kind],
@@ -104,8 +115,15 @@ export function CommunityConfirmation({
           <Dialog.Description className={s.confirmationDescription}>
             {content.description}
           </Dialog.Description>
+          {status && (
+            <p className={modal.status} role="status">
+              {status}
+            </p>
+          )}
           <div className={s.confirmationButtons}>
-            <button
+            <Button
+              size="context"
+              variant="secondary"
               type="button"
               ref={safeAction}
               className={modal.secondary}
@@ -113,15 +131,18 @@ export function CommunityConfirmation({
               onClick={cancel}
             >
               {cancelLabel}
-            </button>
-            <button
+            </Button>
+            <Button
+              aria-busy={busy}
+              size="context"
+              variant={content.destructive ? 'destructive' : 'primary'}
               type="button"
               className={`${modal.primary} ${content.destructive ? modal.destructive : ''}`}
               disabled={busy}
               onClick={accept}
             >
               {content.action}
-            </button>
+            </Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

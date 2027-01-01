@@ -1,4 +1,8 @@
 'use client';
+import { LoadingText, Spinner } from '@/components/ui/loading-indicator';
+
+import { Button } from '@/components/ui/button';
+
 import Link from 'next/link';
 import { Film } from 'lucide-react';
 import type { ReviewHistoryQuery } from '@frame/contracts';
@@ -15,7 +19,7 @@ export function ReviewsHistory({ query }: { query: ReviewHistoryQuery }) {
   const result = useReviewsHistory(query);
   const data = result.data;
   return (
-    <section aria-labelledby="reviews-heading">
+    <section aria-labelledby="reviews-heading" aria-busy={result.isFetching}>
       <div className={library.collectionHeading}>
         <div>
           <h2 id="reviews-heading" tabIndex={-1}>
@@ -23,34 +27,55 @@ export function ReviewsHistory({ query }: { query: ReviewHistoryQuery }) {
             {data && (
               <span className={library.headingCount}>{data.totalResults}</span>
             )}
+            <span
+              className={`ml-2 inline-flex align-middle ${result.isFetching && data ? '' : 'invisible'}`}
+              aria-hidden="true"
+            >
+              <Spinner />
+            </span>
           </h2>
           <p>The moments that stayed with you.</p>
         </div>
       </div>
+      <span role="status" className="sr-only">
+        {result.isPlaceholderData && result.isFetching
+          ? 'Updating your reviews. Previous results remain visible.'
+          : ''}
+      </span>
       <div className={s.toolbar}>
         <span>YOUR PRIVATE JOURNAL</span>
         <span>Recently updated</span>
       </div>
       {result.isPending ? (
         <div role="status" aria-label="Loading reviews">
-          Loading your reviews…
+          <LoadingText>Loading your reviews…</LoadingText>
         </div>
       ) : result.isError && !data ? (
         <div className={library.message} role="alert">
           <h3>Your reviews are taking a moment.</h3>
           <p>We could not load your journal.</p>
-          <button type="button" onClick={() => void result.refetch()}>
+          <Button
+            size="context"
+            variant="link"
+            type="button"
+            onClick={() => void result.refetch()}
+          >
             Try again
-          </button>
+          </Button>
         </div>
       ) : data ? (
         <>
           {result.isError && (
             <p role="alert">
               We could not refresh your reviews.{' '}
-              <button type="button" onClick={() => void result.refetch()}>
+              <Button
+                size="context"
+                variant="link"
+                type="button"
+                onClick={() => void result.refetch()}
+              >
                 Try again
-              </button>
+              </Button>
             </p>
           )}
           {!data.items.length ? (
@@ -73,7 +98,10 @@ export function ReviewsHistory({ query }: { query: ReviewHistoryQuery }) {
               </div>
             </div>
           ) : (
-            <div className={s.editorial}>
+            <div
+              className={s.editorial}
+              inert={result.isPlaceholderData || undefined}
+            >
               {data.items.map((item) => {
                 const title = item.movie?.title ?? `Movie #${item.tmdbMovieId}`;
                 const poster = item.movie
@@ -154,10 +182,15 @@ export function ReviewsHistory({ query }: { query: ReviewHistoryQuery }) {
             </div>
           )}
           {data.totalPages > 1 && (
-            <nav className={library.pagination} aria-label="Review pages">
+            <nav
+              className={library.pagination}
+              aria-label="Review pages"
+              inert={result.isPlaceholderData || undefined}
+            >
               {data.page > 1 && (
                 <Link
                   href={reviewsHref({ ...query, page: String(data.page - 1) })}
+                  scroll={false}
                 >
                   Previous
                 </Link>
@@ -168,6 +201,7 @@ export function ReviewsHistory({ query }: { query: ReviewHistoryQuery }) {
               {data.page < Math.min(data.totalPages, 500) && (
                 <Link
                   href={reviewsHref({ ...query, page: String(data.page + 1) })}
+                  scroll={false}
                 >
                   Next
                 </Link>
@@ -176,7 +210,9 @@ export function ReviewsHistory({ query }: { query: ReviewHistoryQuery }) {
           )}
         </>
       ) : (
-        <p role="status">Loading your reviews…</p>
+        <p role="status">
+          <LoadingText>Loading your reviews…</LoadingText>
+        </p>
       )}
     </section>
   );

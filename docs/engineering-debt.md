@@ -1,6 +1,18 @@
 # Engineering debt and integration gates
 
-Updated 30 December 2026. Stage 10.5 is Owner-accepted and CLOSED as **PASS**; overall Stage 10 is CLOSED as **PASS WITH CONDITIONS**. FRAME V1 local product development and integration are complete; **production remains NO-GO**. The [release register](production-release-gates.md#consolidated-register) is the single authoritative production checklist and classification. This document retains engineering debt, conditions and evidence; it is not a second release checklist. Recommendation behavior, accepted visuals, scroll/snap correctness and security boundaries remain frozen. Stage 11 planning is approved; execution, deployment and activation are not authorized.
+Updated 1 January 2027. Stage 10.5 is Owner-accepted and CLOSED as **PASS**; overall Stage 10 is CLOSED as **PASS WITH CONDITIONS**. FRAME V1 local product development and integration are complete; **production remains NO-GO**. The [release register](production-release-gates.md#consolidated-register) is the single authoritative production checklist and classification. This document retains engineering debt, conditions and evidence; it is not a second release checklist. Recommendation behavior, accepted visuals, scroll/snap correctness and security boundaries remain frozen. Stage 11 planning is approved; execution, deployment and activation are not authorized.
+
+## Stage 10.6 closure and retained boundaries
+
+**Stage 10.6B CLOSED - PASS, Owner accepted 1 January 2027.** The [accepted visual/UX baseline](visual-ux-integration.md#stage-106b-closure---pass) includes the final content-based Library buttons and equal-width Calendar actions. Full diff review and local commit are authorized; accepted automated/browser evidence is reused without redundant verification. Earlier failed submissions and corrected collector/fixture evidence remain historical records.
+
+- Stage 10.6A is already committed at `01a591e`, with Owner real Google acceptance. Retain the additive `20261230000000_oauth_destination` migration in Stage 11 requirements. No outstanding OAuth backend/configuration fix remains in the working tree.
+- The five earlier web failures were stale fixtures: four Homepage cases lacked the real AuthProvider/LibraryProvider wrappers, and the backdrop test expected 0.02 instead of the accepted 0.01 strength. Their recorded 51/51 recheck passes; no production renderer or provider lifecycle was changed to satisfy them. The separate pre-existing `auth-di.test.cjs` registration failure remains unchanged: it sends the obsolete password-bearing payload and expects immediate registration.
+- The accepted final dialog campaign records 111 focused passing cases, real API/database null-date persistence with Watched retained, and deleted disposable records. Final micro-polish and the Library width follow-up were visually checked only; they do not imply a fresh full-suite/type/lint campaign. Retain all recorded fixture, emulation, provider availability, live-owner versus synthetic-browser and historical timing limitations.
+- Session/catalog reliability incidents, unreproduced Similar validation, Genre input latency FAIL, physical-device/AT/native-contrast/real-GPU/deployed/load coverage and all release checklist obligations remain unresolved to the extent already documented. Stage 10.6A closes its specific origin/identity/redirect defect, not every historical OAuth/availability observation.
+- Registration original-tab continuity was investigated/proposed only. It requires separate approval of a server-backed, browser-bound verified continuation; no endpoint, schema, cross-tab credential sharing or registration logic was implemented in Stage 10.6B.
+
+Production stays **NO-GO**. No push, deployment, Community activation, production configuration change, Stage 10.6C or Stage 11 execution is authorized. The authoritative release checklist below remains unchanged.
 
 ## Current release blockers
 
