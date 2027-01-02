@@ -43,6 +43,7 @@ export class MutationGuard implements CanActivate {
       | 'email-verify'
       | 'email-reset'
       | 'email-consume'
+      | 'email-status'
     >(AUTH_THROTTLE, context.getHandler());
     if (!policy) return true;
     const now = Date.now();
@@ -72,14 +73,16 @@ export class MutationGuard implements CanActivate {
     )
       throw new UnauthorizedException();
     const email = emailAddressRequestSchema.safeParse(
-      policy === 'register' ? { email: request.body?.email } : request.body,
+      policy === 'register' || policy === 'email-verify'
+        ? { email: request.body?.email }
+        : request.body,
     );
     const emailKey = email.success
       ? createHash('sha256').update(email.data.email).digest('hex')
       : undefined;
     const limits: Array<[string, number]> = policy.startsWith('email-')
       ? [
-          [`${policy}:address:${address}`, 10],
+          [`${policy}:address:${address}`, policy === 'email-status' ? 60 : 10],
           ...(emailKey
             ? [[`${policy}:email:${emailKey}`, 3] as [string, number]]
             : []),

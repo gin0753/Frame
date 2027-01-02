@@ -40,6 +40,7 @@ export class AuthError extends Error {
     readonly kind: AuthErrorKind,
     readonly validation?: AuthValidationError,
     readonly code?: ApiError['error']['code'],
+    readonly transaction?: string,
   ) {
     super('Authentication request failed.');
     this.name = 'AuthError';
@@ -121,8 +122,13 @@ async function request(
   try {
     const body: unknown = await response.json();
     if (path === authContracts.register.path) {
-      registrationResponseSchema.parse(body);
-      throw new AuthError('verification-pending');
+      const pending = registrationResponseSchema.parse(body);
+      throw new AuthError(
+        'verification-pending',
+        undefined,
+        undefined,
+        pending.transaction,
+      );
     }
     return authContracts.me.response.parse(body);
   } catch (error) {

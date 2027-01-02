@@ -2,6 +2,8 @@ import {
   emailContracts,
   emailStatusSchema,
   emailVerificationResponseSchema,
+  registrationStatusSchema,
+  registrationCompletedSchema,
 } from '@frame/contracts';
 import { AuthError } from './client';
 
@@ -54,8 +56,36 @@ export const emailClient = {
     const result = await request('availability', undefined, signal);
     return !!result && 'available' in result && result.available;
   },
-  send(name: 'forgot' | 'resend', email: string, signal?: AbortSignal) {
-    return request(name, { email }, signal);
+  send(
+    name: 'forgot' | 'resend',
+    email: string,
+    signal?: AbortSignal,
+    next?: string,
+  ) {
+    return request(
+      name,
+      { email, ...(name === 'resend' && next ? { next } : {}) },
+      signal,
+    );
+  },
+  async registrationStatus(transaction: string, signal?: AbortSignal) {
+    return registrationStatusSchema.parse(
+      await request('registrationStatus', { transaction }, signal),
+    );
+  },
+  async verifyRegistration(token: string, signal?: AbortSignal) {
+    return registrationStatusSchema.parse(
+      await request('registrationVerify', { token }, signal),
+    );
+  },
+  async completeRegistration(
+    transaction: string,
+    password: string,
+    signal?: AbortSignal,
+  ) {
+    return registrationCompletedSchema.parse(
+      await request('registrationComplete', { transaction, password }, signal),
+    );
   },
   async consume(
     name: 'verify' | 'reset',

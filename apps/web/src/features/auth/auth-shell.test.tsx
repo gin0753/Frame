@@ -323,6 +323,7 @@ describe('authentication forms', () => {
     expect(context.register).toHaveBeenCalledWith({
       displayName: 'Film Fan',
       email: 'a@example.com',
+      next: '/',
     });
   });
   it('keeps verified registration conflicts inline without redundant contextual actions', async () => {

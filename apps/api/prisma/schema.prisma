@@ -15,6 +15,7 @@ model User {
   emailVerifiedAt            DateTime?                  @db.Timestamptz(3)
   emailVerificationRequired  Boolean                    @default(false)
   emailActionTokens          EmailActionToken[]
+  registrationTransactions   RegistrationTransaction[]
   passwordHash               String?
   displayName                String
   communityDisplayName       String?
@@ -32,6 +33,23 @@ model User {
   communityReviewLikes       CommunityReviewLike[]
   communityReports           CommunityReport[]
   communityModerationActions CommunityModerationAudit[]
+}
+
+model RegistrationTransaction {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash        String    @unique @db.Char(64)
+  browserHash      String    @db.Char(64)
+  credentialDigest String    @db.Char(64)
+  next             String    @default("/")
+  expiresAt        DateTime  @db.Timestamptz(3)
+  verifiedAt       DateTime? @db.Timestamptz(3)
+  completedAt      DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 enum CommunityContentState {

@@ -1,4 +1,5 @@
 import { Provider } from 'react-redux';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { makeAppStore, makeQueryClient } from '@/state/store';
 import { registrationEmailRemembered } from '@/state/feedback';
 import { StateProvider } from '@/state/provider';
@@ -8,6 +9,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { EmailExperience } from './email-experience';
 import { emailClient } from './email-client';
 import { AuthError } from './client';
+const auth = vi.hoisted(() => ({
+  state: { status: 'unauthenticated' } as import('./slice').AuthState,
+  revalidate: vi.fn(),
+}));
 vi.mock('./auth-ambient', () => ({ AuthAmbient: () => null }));
 // Distinguish Next client navigation from intentional document-policy exits.
 vi.mock('next/link', () => ({
@@ -19,6 +24,12 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('./provider', () => ({
   useAuth: () => ({
+    state: auth.state,
+    revalidate: auth.revalidate,
+    completeRegistration: (transaction: string, password: string) =>
+      emailClient
+        .completeRegistration(transaction, password)
+        .then((result) => result.next),
     confirmEmailAction: (
       purpose: 'verify' | 'reset',
       token: string,
@@ -30,14 +41,44 @@ vi.mock('./provider', () => ({
   }),
 }));
 vi.mock('./email-client', () => ({
-  emailClient: { available: vi.fn(), send: vi.fn(), consume: vi.fn() },
+  emailClient: {
+    available: vi.fn(),
+    send: vi.fn(),
+    consume: vi.fn(),
+    verifyRegistration: vi.fn(),
+    registrationStatus: vi.fn(),
+    completeRegistration: vi.fn(),
+  },
 }));
+const transaction = '22222222-2222-4222-8222-222222222222';
 beforeEach(() => {
   vi.resetAllMocks();
+  auth.state = { status: 'unauthenticated' };
+  auth.revalidate.mockResolvedValue(undefined);
   history.replaceState(null, '', '/forgot-password');
   vi.mocked(emailClient.available).mockResolvedValue(true);
   vi.mocked(emailClient.send).mockResolvedValue({ status: 'accepted' });
   vi.mocked(emailClient.consume).mockResolvedValue(undefined);
+  vi.mocked(emailClient.verifyRegistration).mockResolvedValue({
+    transaction,
+    status: 'verified',
+    next: '/for-you',
+  });
+  vi.mocked(emailClient.registrationStatus).mockResolvedValue({
+    transaction,
+    status: 'verified',
+    next: '/for-you',
+  });
+  vi.mocked(emailClient.completeRegistration).mockResolvedValue({
+    next: '/for-you',
+    user: {
+      id: transaction,
+      email: 'test@example.com',
+      displayName: 'Test',
+      avatarUrl: null,
+      authentication: { providers: ['password'], canChangePassword: true },
+    },
+  });
 });
 it.each(['forgot', 'check', 'verify', 'reset'] as const)(
   'uses the shared full-screen authentication composition in %s mode',
@@ -117,6 +158,11 @@ it('requests recovery with generic eligibility feedback and prevents duplicate s
 it('captures a fragment privately, waits for explicit confirmation, and supports visible passwords', async () => {
   history.replaceState(null, '', '/verify-email#token=' + 'a'.repeat(43));
   render(<EmailExperience mode="verify" />);
+  await screen.findByRole('button', { name: /Verify email/ });
+  expect(emailClient.verifyRegistration).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Verify email/ }));
+  await continueInVerificationTab();
   await screen.findByLabelText('New password');
   expect(location.hash).toBe('');
   expect(emailClient.consume).not.toHaveBeenCalled();
@@ -132,10 +178,10 @@ it('captures a fragment privately, waits for explicit confirmation, and supports
     screen.getAllByRole('button', { name: 'Show passwords' })[0],
   );
   expect(screen.getByLabelText('New password')).toHaveAttribute('type', 'text');
-  await userEvent.click(screen.getByRole('button', { name: /Verify & set/ }));
-  await screen.findByRole('status');
-  expect(emailClient.consume).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('status')).toHaveTextContent('existing sessions');
+  await userEvent.click(screen.getByRole('button', { name: /Set password/ }));
+  await screen.findByRole('heading', { name: 'Welcome to FRAME.' });
+  expect(emailClient.completeRegistration).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('status')).toHaveTextContent('account is ready');
 });
 it('invalid or absent tokens offer a new link without calling the action', async () => {
   render(<EmailExperience mode="reset" />);
@@ -199,6 +245,10 @@ it('shows the accepted registration success and Start exploring only after expli
     },
   });
   render(<EmailExperience mode="verify" />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: /Verify email/ }),
+  );
+  await continueInVerificationTab();
   await screen.findByLabelText('New password');
   expect(emailClient.consume).not.toHaveBeenCalled();
   expect(screen.queryByText('ACCOUNT CREATED')).not.toBeInTheDocument();
@@ -210,7 +260,7 @@ it('shows the accepted registration success and Start exploring only after expli
     screen.getByLabelText('Confirm password'),
     'synthetic owner password',
   );
-  await userEvent.click(screen.getByRole('button', { name: /Verify & set/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Set password/ }));
   await screen.findByRole('heading', { name: 'Welcome to FRAME.' });
   expect(
     screen.getByRole('link', { name: /Start exploring/ }),
@@ -221,7 +271,7 @@ it('shows the accepted registration success and Start exploring only after expli
   );
   expect(screen.getByRole('link', { name: /Start exploring/ })).toHaveAttribute(
     'href',
-    '/',
+    '/for-you',
   );
   expect(screen.getByRole('link', { name: /Start exploring/ })).toHaveAttribute(
     'data-slot',
@@ -236,10 +286,14 @@ it('shows the accepted registration success and Start exploring only after expli
 });
 it('does not display registration success or Start exploring after session issuance fails', async () => {
   history.replaceState(null, '', '/verify-email#token=' + 'a'.repeat(43));
-  vi.mocked(emailClient.consume).mockRejectedValue(
+  vi.mocked(emailClient.completeRegistration).mockRejectedValue(
     new AuthError('unavailable'),
   );
   render(<EmailExperience mode="verify" />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: /Verify email/ }),
+  );
+  await continueInVerificationTab();
   await screen.findByLabelText('New password');
   await userEvent.type(
     screen.getByLabelText('New password'),
@@ -249,7 +303,7 @@ it('does not display registration success or Start exploring after session issua
     screen.getByLabelText('Confirm password'),
     'synthetic owner password',
   );
-  await userEvent.click(screen.getByRole('button', { name: /Verify & set/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Set password/ }));
   await screen.findByRole('alert');
   expect(screen.queryByText('ACCOUNT CREATED')).not.toBeInTheDocument();
   expect(
@@ -260,6 +314,222 @@ it('does not display registration success or Start exploring after session issua
 function render(ui: React.ReactNode) {
   return renderBase(ui, { wrapper: StateProvider });
 }
+async function continueInVerificationTab() {
+  await screen.findByRole('heading', { name: 'Email verified.' });
+  expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: /Continue here instead/ }),
+  );
+  expect(await screen.findByLabelText('New password')).toHaveFocus();
+}
+it('keeps fresh-link recovery from the original password step on registration resend', async () => {
+  history.replaceState(null, '', `/check-email?transaction=${transaction}`);
+  render(<EmailExperience mode="check" />);
+  await screen.findByLabelText('New password');
+  expect(screen.queryByText('Need a fresh link?')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText('Already have an account?'),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('link', { name: /sign in/i }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('link', { name: /reset your password/i }),
+  ).not.toBeInTheDocument();
+  vi.mocked(emailClient.completeRegistration).mockRejectedValueOnce(
+    new AuthError('validation'),
+  );
+  await userEvent.type(
+    screen.getByLabelText('New password'),
+    'synthetic owner password',
+  );
+  await userEvent.type(
+    screen.getByLabelText('Confirm password'),
+    'synthetic owner password',
+  );
+  await userEvent.click(screen.getByRole('button', { name: /Set password/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'invalid, expired or already used',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: /Need a fresh link/ }),
+  );
+  expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  await userEvent.type(
+    await screen.findByLabelText('Email address'),
+    'pending@example.test',
+  );
+  vi.mocked(emailClient.send).mockResolvedValueOnce({
+    status: 'accepted',
+    transaction: '33333333-3333-4333-8333-333333333333',
+  });
+  vi.mocked(emailClient.registrationStatus).mockResolvedValue({
+    status: 'pending',
+    transaction: '33333333-3333-4333-8333-333333333333',
+    next: '/for-you',
+  });
+  await userEvent.click(
+    screen.getByRole('button', { name: /Resend verification link/ }),
+  );
+  expect(emailClient.send).toHaveBeenLastCalledWith(
+    'resend',
+    'pending@example.test',
+    expect.any(AbortSignal),
+    '/for-you',
+  );
+  expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  expect(emailClient.consume).not.toHaveBeenCalled();
+});
+
+it('Request another link resubmits recovery for the same email and prevents duplicate sends', async () => {
+  render(<EmailExperience mode="forgot" />);
+  await userEvent.type(
+    await screen.findByLabelText('Email address'),
+    'reader@example.test',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: /Send recovery link/ }),
+  );
+  const again = await screen.findByRole('button', {
+    name: /Request another link/,
+  });
+  let resolve!: () => void;
+  vi.mocked(emailClient.send).mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = () => done({ status: 'accepted' });
+      }),
+  );
+  await userEvent.dblClick(again);
+  expect(emailClient.send).toHaveBeenCalledTimes(2);
+  expect(emailClient.send).toHaveBeenLastCalledWith(
+    'forgot',
+    'reader@example.test',
+    expect.any(AbortSignal),
+    undefined,
+  );
+  expect(again).toBeDisabled();
+  expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
+  await act(async () => resolve());
+  expect(again).toBeEnabled();
+  vi.mocked(emailClient.send).mockRejectedValueOnce(
+    new AuthError('rate-limited'),
+  );
+  await userEvent.click(again);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Too many requests',
+  );
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'eligible password account',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: /Use another email address/ }),
+  );
+  expect(await screen.findByLabelText('Email address')).toHaveValue(
+    'reader@example.test',
+  );
+});
+
+it.each(['verify', 'reset'] as const)(
+  'keeps %s link recovery on its independent route',
+  async (mode) => {
+    render(<EmailExperience mode={mode} />);
+    expect(
+      await screen.findByRole('link', { name: /Request a new link/ }),
+    ).toHaveAttribute(
+      'href',
+      mode === 'verify' ? '/check-email' : '/forgot-password',
+    );
+    expect(emailClient.send).not.toHaveBeenCalled();
+  },
+);
+
+it('restores verified confirmation on refresh without automatically showing the fallback password form', async () => {
+  history.replaceState(null, '', `/verify-email?transaction=${transaction}`);
+  render(<EmailExperience mode="verify" />);
+  await screen.findByRole('heading', { name: 'Email verified.' });
+  expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'original registration tab',
+  );
+  expect(emailClient.verifyRegistration).not.toHaveBeenCalled();
+  await continueInVerificationTab();
+});
+
+it.each([false, true])(
+  'reconciles other-tab completion against the actual session before offering continuation (matches=%s)',
+  async (matches) => {
+    history.replaceState(null, '', `/verify-email?transaction=${transaction}`);
+    vi.mocked(emailClient.registrationStatus).mockResolvedValue({
+      transaction,
+      status: 'completed',
+      next: '/for-you',
+      userId: transaction,
+    });
+    let finish!: () => void;
+    auth.revalidate.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<EmailExperience mode="verify" />);
+    await screen.findByRole('heading', { name: 'Registration complete.' });
+    await screen.findByText('Checking your sign-in...');
+    expect(
+      screen.queryByRole('link', {
+        name: /Continue to FRAME|Continue to sign in/,
+      }),
+    ).not.toBeInTheDocument();
+    auth.state = {
+      status: 'authenticated',
+      user: {
+        id: matches ? transaction : '11111111-1111-4111-8111-111111111111',
+        email: 'reader@example.test',
+        displayName: 'Reader',
+        avatarUrl: null,
+        authentication: { providers: ['password'], canChangePassword: true },
+      },
+    };
+    await act(async () => finish());
+    const link = await screen.findByRole('link', {
+      name: matches ? /Continue to FRAME/ : /Continue to sign in/,
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      matches ? '/for-you' : '/login?next=%2Ffor-you',
+    );
+    expect(emailClient.completeRegistration).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  },
+);
+
+it('reuses Welcome without waiting-screen sign-in/recovery links after original-tab completion', async () => {
+  history.replaceState(null, '', `/check-email?transaction=${transaction}`);
+  render(<EmailExperience mode="check" />);
+  await screen.findByLabelText('New password');
+  await userEvent.type(
+    screen.getByLabelText('New password'),
+    'synthetic owner password',
+  );
+  await userEvent.type(
+    screen.getByLabelText('Confirm password'),
+    'synthetic owner password',
+  );
+  await userEvent.click(screen.getByRole('button', { name: /Set password/ }));
+  await screen.findByRole('heading', { name: 'Welcome to FRAME.' });
+  expect(screen.queryByText(/Already have an account/)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('link', { name: /^Sign in$/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('link', { name: /reset your password/ }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Start exploring/ })).toHaveAttribute(
+    'href',
+    '/for-you',
+  );
+});
 
 it('uses conditional registration copy, offers recovery, and consumes an in-memory email handoff', async () => {
   const client = makeQueryClient();
@@ -267,7 +537,9 @@ it('uses conditional registration copy, offers recovery, and consumes an in-memo
   store.dispatch(registrationEmailRemembered('reader@example.test'));
   renderBase(
     <Provider store={store}>
-      <EmailExperience mode="check" />
+      <QueryClientProvider client={client}>
+        <EmailExperience mode="check" />
+      </QueryClientProvider>
     </Provider>,
   );
   await screen.findByLabelText('Email address');
@@ -280,7 +552,7 @@ it('uses conditional registration copy, offers recovery, and consumes an in-memo
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      "If your email is eligible for registration, you'll receive a verification link shortly.",
+      /If your email is eligible for registration, you'll receive a verification link shortly./,
     ),
   ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /^Sign in$/ })).toHaveAttribute(
@@ -298,13 +570,14 @@ it('uses conditional registration copy, offers recovery, and consumes an in-memo
     'resend',
     'reader@example.test',
     expect.any(AbortSignal),
+    undefined,
   );
   expect(await screen.findByRole('status')).toHaveTextContent(
     'If this address is eligible and delivery succeeds',
   );
   expect(
-    screen.getByRole('link', { name: /Request another link/ }),
-  ).toBeInTheDocument();
+    screen.getByRole('button', { name: /Resend verification link/ }),
+  ).toBeEnabled();
   expect(
     screen.getByRole('link', { name: /reset your password/ }),
   ).toBeInTheDocument();

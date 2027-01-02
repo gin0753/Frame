@@ -294,6 +294,10 @@ const registrationPassword = loginPassword
 export const registerRequestSchema = z.strictObject({
   email: authEmail,
   displayName: displayNameSchema,
+  next: z
+    .string()
+    .refine((value) => validatedAuthDestination(value) !== null)
+    .optional(),
 });
 export const loginRequestSchema = z.strictObject({
   email: authEmail,
@@ -406,6 +410,7 @@ export type EmailAddressRequest = z.infer<typeof emailAddressRequestSchema>;
 export type EmailActionRequest = z.infer<typeof emailActionRequestSchema>;
 export const registrationPendingSchema = z.strictObject({
   status: z.literal('verification_pending'),
+  transaction: z.uuid().optional(),
 });
 export const registrationResponseSchema = registrationPendingSchema;
 export const emailVerificationResponseSchema = z.discriminatedUnion('status', [
@@ -417,13 +422,59 @@ export const emailVerificationResponseSchema = z.discriminatedUnion('status', [
 ]);
 export const emailAcceptedSchema = z.strictObject({
   status: z.literal('accepted'),
+  transaction: z.uuid().optional(),
+});
+export const registrationResendSchema = emailAddressRequestSchema.extend({
+  next: registerRequestSchema.shape.next,
 });
 export const emailStatusSchema = z.strictObject({
   available: z.boolean(),
   verified: z.boolean(),
   passwordAccount: z.boolean(),
 });
+export const registrationReferenceSchema = z.strictObject({
+  transaction: z.uuid(),
+});
+export const registrationStatusSchema = z.strictObject({
+  transaction: z.uuid(),
+  status: z.enum(['pending', 'verified', 'completed']),
+  next: z.string().refine((value) => validatedAuthDestination(value) !== null),
+  userId: z.uuid().optional(),
+});
+export const registrationProofSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+export const registrationCompletionSchema = registrationReferenceSchema.extend({
+  password: registrationPassword,
+});
+export const registrationCompletedSchema = authResponseSchema.extend({
+  next: registrationStatusSchema.shape.next,
+});
 export const emailContracts = {
+  registrationStatus: {
+    method: 'post',
+    path: '/api/v1/auth/registration/status',
+    operationId: 'registrationStatus',
+    request: registrationReferenceSchema,
+    response: registrationStatusSchema,
+    successStatus: 200,
+  },
+  registrationVerify: {
+    method: 'post',
+    path: '/api/v1/auth/registration/verify',
+    operationId: 'verifyRegistration',
+    request: registrationProofSchema,
+    response: registrationStatusSchema,
+    successStatus: 200,
+  },
+  registrationComplete: {
+    method: 'post',
+    path: '/api/v1/auth/registration/complete',
+    operationId: 'completeRegistration',
+    request: registrationCompletionSchema,
+    response: registrationCompletedSchema,
+    successStatus: 200,
+  },
   availability: {
     method: 'get',
     path: '/api/v1/auth/email/availability',
@@ -442,7 +493,7 @@ export const emailContracts = {
     method: 'post',
     path: '/api/v1/auth/email/resend',
     operationId: 'resendVerification',
-    request: emailAddressRequestSchema,
+    request: registrationResendSchema,
     response: emailAcceptedSchema,
     successStatus: 202,
   },

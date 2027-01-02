@@ -41,7 +41,7 @@ export function authOriginRedirects(
       statusCode: 303,
       missing,
     },
-    ...['/login', '/register', '/api/v1/auth/google/:path+'].map((source) => ({
+    ...['/login', '/register', '/check-email', '/verify-email', '/api/v1/auth/google/:path+'].map((source) => ({
       source,
       destination: `${origin.origin}${source}`,
       statusCode: 303,

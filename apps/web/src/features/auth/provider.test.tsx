@@ -5,7 +5,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './provider';
 import { authClient, AuthError } from './client';
 import { emailClient } from './email-client';
-vi.mock('./email-client', () => ({ emailClient: { consume: vi.fn() } }));
+vi.mock('./email-client', () => ({
+  emailClient: {
+    consume: vi.fn(),
+    completeRegistration: vi.fn(),
+    registrationStatus: vi.fn(),
+  },
+}));
 
 vi.mock('./client', async (original) => {
   const actual = await original<typeof import('./client')>();
@@ -33,6 +39,71 @@ const input = {
   email: user.email,
   displayName: 'A',
 };
+function CompleteRegistrationView({
+  finished,
+  failed,
+}: {
+  finished: (next: string) => void;
+  failed: () => void;
+}) {
+  const { completeRegistration } = useAuth();
+  return (
+    <button
+      onClick={() =>
+        void completeRegistration(
+          '22222222-2222-4222-8222-222222222222',
+          'disposable password',
+        )
+          .then(finished)
+          .catch(failed)
+      }
+    >
+      complete registration
+    </button>
+  );
+}
+it.each([false, true])(
+  'reconciles duplicate completion only when the current session matches its exact transaction identity (matches=%s)',
+  async (matches) => {
+    const selected = {
+      ...user,
+      id: '22222222-2222-4222-8222-222222222222',
+      displayName: 'Selected Account',
+    };
+    vi.mocked(authClient.me)
+      .mockResolvedValueOnce({ user })
+      .mockResolvedValue({ user: matches ? selected : user });
+    vi.mocked(emailClient.completeRegistration).mockRejectedValue(
+      new AuthError('validation'),
+    );
+    vi.mocked(emailClient.registrationStatus).mockResolvedValue({
+      transaction: selected.id,
+      status: 'completed',
+      next: '/library',
+      userId: selected.id,
+    });
+    const finished = vi.fn(),
+      failed = vi.fn();
+    render(
+      <AuthProvider>
+        <View />
+        <CompleteRegistrationView finished={finished} failed={failed} />
+      </AuthProvider>,
+    );
+    await screen.findByText('A');
+    await userEvent.click(screen.getByText('complete registration'));
+    await waitFor(() =>
+      expect(matches ? finished : failed).toHaveBeenCalledTimes(1),
+    );
+    if (matches) {
+      expect(finished).toHaveBeenCalledWith('/library');
+      await screen.findByText('Selected Account');
+    } else {
+      expect(finished).not.toHaveBeenCalled();
+      expect(screen.queryByText('Selected Account')).not.toBeInTheDocument();
+    }
+  },
+);
 function EmailActionView({
   purpose = 'reset',
 }: {

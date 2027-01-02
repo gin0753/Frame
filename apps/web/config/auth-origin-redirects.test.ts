@@ -12,6 +12,11 @@ it('redirects noncanonical auth entry to the configured origin before rendering 
   expect(rules[0].missing?.[0].value).toBe('127\\.0\\.0\\.1:3000');
   expect(rules[0].destination).toBe('http://127.0.0.1:3000/register');
   expect(rules[1].destination).toBe('http://127.0.0.1:3000/login');
+  for (const route of ['/check-email', '/verify-email']) {
+    expect(rules.find((rule) => rule.source === route)?.destination).toBe(
+      `http://127.0.0.1:3000${route}`,
+    );
+  }
 });
 it.each([
   'http://example.com',

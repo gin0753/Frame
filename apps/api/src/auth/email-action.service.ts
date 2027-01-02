@@ -5,7 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { RegisterRequest } from '@frame/contracts';
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { performance } from 'node:perf_hooks';
 import { DatabaseService } from '../database/database.service';
@@ -23,6 +23,7 @@ import { projectPublicUser, publicUserSelect } from '../common/public-user';
 const digest = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 type Purpose = 'verify' | 'reset';
+type Continuation = { id: string; browser: string; next: string };
 // Legacy pending credentials remain supported, but Google-only and verified
 // accounts cannot acquire or replace a password through registration.
 function credentialSnapshot(
@@ -114,8 +115,13 @@ export class EmailActionService {
       throw new ServiceUnavailableException();
     }
   }
-  register(input: RegisterRequest) {
-    return this.database('register', () => this.registerAccount(input));
+  register(input: RegisterRequest, browser?: string) {
+    const continuation = browser
+      ? { id: randomUUID(), browser, next: input.next ?? '/' }
+      : undefined;
+    return this.database('register', () =>
+      this.registerAccount(input, continuation),
+    );
   }
   consume(token: string, purpose: Purpose, password: string) {
     return this.database('consume', () =>
@@ -134,7 +140,10 @@ export class EmailActionService {
     if (!this.db.client) throw new ServiceUnavailableException();
     return this.db.client;
   }
-  private async registerAccount(input: RegisterRequest) {
+  private async registerAccount(
+    input: RegisterRequest,
+    continuation?: Continuation,
+  ) {
     const started = performance.now();
     if (!this.delivery.available) throw new ServiceUnavailableException();
     // A conflict never changes an existing credential, display name or ownership.
@@ -163,8 +172,11 @@ export class EmailActionService {
         if (existing?.emailVerifiedAt)
           throw new RegistrationConflictException();
       });
-    await this.requestEmail(input.email, 'verify', started);
-    return { status: 'verification_pending' as const };
+    await this.requestEmail(input.email, 'verify', started, continuation);
+    return {
+      status: 'verification_pending' as const,
+      ...(continuation ? { transaction: continuation.id } : {}),
+    };
   }
   request(email: string, purpose: Purpose) {
     return this.requestEmail(email, purpose, performance.now());
@@ -241,7 +253,12 @@ export class EmailActionService {
     }
     if (++this.budget.count > 90) throw new HttpException('Rate limited', 429);
   }
-  private async requestEmail(email: string, purpose: Purpose, started: number) {
+  private async requestEmail(
+    email: string,
+    purpose: Purpose,
+    started: number,
+    continuation?: Continuation,
+  ) {
     if (!this.delivery.available) throw new ServiceUnavailableException();
     // Reserve equally before lookup; leave headroom below the free daily quota.
     this.reserveDelivery();
@@ -305,7 +322,27 @@ export class EmailActionService {
             create: { userId: user.id, purpose, ...data },
             update: data,
           });
+          if (purpose === 'verify') {
+            // A successfully delivered resend invalidates every older grant,
+            // including one whose mailbox proof has already been exchanged.
+            await tx.registrationTransaction.deleteMany({
+              where: { userId: user.id },
+            });
+            if (continuation)
+              await tx.registrationTransaction.create({
+                data: {
+                  id: continuation.id,
+                  userId: user.id,
+                  tokenHash: data.tokenHash,
+                  browserHash: digest(continuation.browser),
+                  credentialDigest: data.credentialDigest,
+                  next: continuation.next,
+                  expiresAt: data.expiresAt,
+                },
+              });
+          }
           await tx.$executeRaw`DELETE FROM "EmailActionToken" WHERE id IN (SELECT id FROM "EmailActionToken" WHERE "expiresAt" < clock_timestamp() ORDER BY "expiresAt" LIMIT 100 FOR UPDATE SKIP LOCKED)`;
+          await tx.$executeRaw`DELETE FROM "RegistrationTransaction" WHERE id IN (SELECT id FROM "RegistrationTransaction" WHERE "expiresAt" < clock_timestamp() ORDER BY "expiresAt" LIMIT 100 FOR UPDATE SKIP LOCKED)`;
         });
       });
     } finally {
@@ -353,6 +390,9 @@ export class EmailActionService {
         },
       });
       await tx.emailActionToken.deleteMany({ where: { userId: user.id } });
+      await tx.registrationTransaction.deleteMany({
+        where: { userId: user.id },
+      });
       await tx.session.deleteMany({ where: { userId: user.id } });
       if (
         purpose === 'verify' &&
@@ -367,6 +407,157 @@ export class EmailActionService {
         });
         return { token, user: projectPublicUser(current) };
       }
+    });
+  }
+  resendRegistration(email: string, browser: string, next: string) {
+    const continuation = { id: randomUUID(), browser, next };
+    return this.requestEmail(
+      email,
+      'verify',
+      performance.now(),
+      continuation,
+    ).then(() => ({
+      status: 'accepted' as const,
+      transaction: continuation.id,
+    }));
+  }
+  registrationStatus(id: string, browser: string | undefined) {
+    return this.database('registration_status', async () => {
+      if (!browser) throw new EmailActionException();
+      const client = this.client();
+      const value = await client.registrationTransaction.findUnique({
+        where: { id },
+      });
+      if (!value || value.browserHash !== digest(browser))
+        throw new EmailActionException();
+      return client.$transaction(async (tx) => {
+        await lockActiveUser(tx, value.userId, this.db.schema);
+        const rows = await tx.$queryRaw<
+          Array<{ id: string }>
+        >`SELECT id FROM "RegistrationTransaction" WHERE id = ${id}::uuid AND "browserHash" = ${digest(browser)} AND "expiresAt" > clock_timestamp()`;
+        const current = await tx.registrationTransaction.findUnique({
+          where: { id },
+        });
+        if (rows.length !== 1 || !current) throw new EmailActionException();
+        return {
+          transaction: id,
+          status: current.completedAt
+            ? ('completed' as const)
+            : current.verifiedAt
+              ? ('verified' as const)
+              : ('pending' as const),
+          next: current.next,
+          ...(current.verifiedAt ? { userId: current.userId } : {}),
+        };
+      });
+    });
+  }
+  verifyRegistration(token: string, browser: string) {
+    return this.database('registration_verify', async () => {
+      if (!this.delivery.available) throw new ServiceUnavailableException();
+      const client = this.client(),
+        tokenHash = digest(token);
+      const snapshot = await client.emailActionToken.findUnique({
+        where: { tokenHash },
+      });
+      if (!snapshot || snapshot.purpose !== 'verify')
+        throw new EmailActionException();
+      return client.$transaction(async (tx) => {
+        await lockActiveUser(tx, snapshot.userId, this.db.schema);
+        await tx.$queryRaw`SELECT id FROM "EmailActionToken" WHERE "tokenHash" = ${tokenHash} FOR UPDATE`;
+        const eligible = await tx.$queryRaw<
+          Array<{ id: string }>
+        >`SELECT id FROM "EmailActionToken" WHERE "tokenHash" = ${tokenHash} AND purpose = 'verify' AND "expiresAt" > clock_timestamp()`;
+        const user = await tx.user.findUniqueOrThrow({
+          where: { id: snapshot.userId },
+        });
+        if (
+          eligible.length !== 1 ||
+          credentialSnapshot(user, 'verify') !== snapshot.credentialDigest
+        )
+          throw new EmailActionException();
+        // Only mailbox proof can transfer authorization to a different browser.
+        // The original browser's secret no longer matches after such a transfer.
+        const value = await tx.registrationTransaction.upsert({
+          where: { tokenHash },
+          create: {
+            userId: user.id,
+            tokenHash,
+            browserHash: digest(browser),
+            credentialDigest: snapshot.credentialDigest,
+            expiresAt: snapshot.expiresAt,
+            verifiedAt: new Date(),
+          },
+          update: { browserHash: digest(browser), verifiedAt: new Date() },
+        });
+        await tx.emailActionToken.delete({ where: { id: snapshot.id } });
+        return {
+          transaction: value.id,
+          status: 'verified' as const,
+          next: value.next,
+          userId: user.id,
+        };
+      });
+    });
+  }
+  completeRegistration(
+    id: string,
+    browser: string | undefined,
+    password: string,
+  ) {
+    return this.database('registration_complete', async () => {
+      if (!this.delivery.available) throw new ServiceUnavailableException();
+      if (!browser) throw new EmailActionException();
+      const client = this.client();
+      const snapshot = await client.registrationTransaction.findUnique({
+        where: { id },
+      });
+      if (
+        !snapshot ||
+        snapshot.browserHash !== digest(browser) ||
+        !snapshot.verifiedAt ||
+        snapshot.completedAt
+      )
+        throw new EmailActionException();
+      const hash = await this.auth.hashPassword(password);
+      return client.$transaction(async (tx) => {
+        await lockActiveUser(tx, snapshot.userId, this.db.schema);
+        const eligible = await tx.$queryRaw<
+          Array<{ id: string }>
+        >`SELECT id FROM "RegistrationTransaction" WHERE id = ${id}::uuid AND "browserHash" = ${digest(browser)} AND "verifiedAt" IS NOT NULL AND "completedAt" IS NULL AND "expiresAt" > clock_timestamp() FOR UPDATE`;
+        const user = await tx.user.findUniqueOrThrow({
+          where: { id: snapshot.userId },
+        });
+        if (
+          eligible.length !== 1 ||
+          credentialSnapshot(user, 'verify') !== snapshot.credentialDigest
+        )
+          throw new EmailActionException();
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            passwordHash: hash,
+            emailVerifiedAt: new Date(),
+            emailVerificationRequired: false,
+          },
+        });
+        await tx.emailActionToken.deleteMany({ where: { userId: user.id } });
+        await tx.registrationTransaction.deleteMany({
+          where: { userId: user.id, id: { not: id } },
+        });
+        await tx.registrationTransaction.update({
+          where: { id },
+          data: { completedAt: new Date() },
+        });
+        await tx.session.deleteMany({ where: { userId: user.id } });
+        const token = sessionToken();
+        await createSession(tx, user.id, token);
+        const current = await tx.user.findUniqueOrThrow({
+          where: { id: user.id },
+          select: publicUserSelect,
+        });
+        return { token, user: projectPublicUser(current), next: snapshot.next };
+      });
     });
   }
   private async accountStatus(id: string) {

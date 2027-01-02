@@ -298,7 +298,7 @@ function generateOpenApi() {
       path: contract.path,
       operationId: contract.operationId,
       description:
-        'Email-first registration accepts only display name and email. New and pending registrations return verification_pending without a session; explicit mailbox verification and password establishment complete pending registration with a fresh session. An existing verified email returns 409 EMAIL_ALREADY_REGISTERED without sending verification mail or changing the account. This intentionally discloses verified-account existence only on registration; sign-in failures, recovery and standalone resend remain generic. Registration is unavailable when email delivery is disabled. Unsafe browser requests require exact Origin, application/json and X-Frame-Client: web. Cookie-backed authentication uses private, no-store responses. Successful login creates fresh independent sessions without revoking prior sessions. Logout revokes only the session presented in its cookie. Sessions expire after a fixed seven days.',
+        'Email-first registration accepts display name, email and an optional validated browsing destination. New and pending registrations return verification_pending with an opaque transaction locator and browser-binding cookie, without a session. Explicit mailbox verification authorizes browser-bound password establishment; atomic completion returns the exact user and transaction destination with a fresh session. An existing verified email returns 409 EMAIL_ALREADY_REGISTERED without sending verification mail or changing the account. This intentionally discloses verified-account existence only on registration; sign-in failures, recovery and standalone resend remain generic. Registration is unavailable when email delivery is disabled. Unsafe browser requests require exact Origin, application/json and X-Frame-Client: web. Cookie-backed authentication uses private, no-store responses. Successful login creates fresh independent sessions without revoking prior sessions. Logout revokes only the session presented in its cookie. Sessions expire after a fixed seven days.',
       ...(name === 'me' ? { security: [{ SessionCookie: [] }] } : {}),
       ...('request' in contract
         ? {
@@ -319,7 +319,7 @@ function generateOpenApi() {
       path: contract.path,
       operationId: contract.operationId,
       description:
-        'Email action links use fragments; GET never consumes a token. Delivery-disabled mode returns 503 on requests/actions. Mailbox proof requires explicit password replacement and prior-session revocation. Pending registration verification atomically issues one fresh session and returns registered with the canonical user; other verification returns verified without a cookie. Recovery never issues a session. Requests acknowledge receipt without confirming eligibility or delivery, including expected provider failures; only eligible accounts receive mail. Exact Origin, JSON and X-Frame-Client required on POST. Independent process-local address/email limits apply.',
+        'Email action links use fragments; GET never consumes a token. Delivery-disabled mode returns 503 on requests/actions. Registration verification explicitly exchanges single-use mailbox proof for an expiring HttpOnly-browser-bound continuation, without a session. Verification in another browser transfers the continuation to that browser; submitting an email alone never authorizes setup. Status and completion require both the opaque transaction reference and its browser binding. Completion atomically replaces the credential, revokes prior sessions and issues one session with the exact canonical user and validated transaction-bound destination. Resend invalidates older links and continuation grants. Legacy combined verification remains supported; recovery never issues a session. Requests acknowledge receipt without confirming eligibility or delivery. Exact Origin, JSON and X-Frame-Client required on POST. Independent process-local address/email limits apply.',
       ...(name === 'status' ? { security: [{ SessionCookie: [] }] } : {}),
       ...('request' in contract
         ? {
@@ -337,7 +337,14 @@ function generateOpenApi() {
             'Email action result; never returns raw tokens or credentials.',
           headers: {
             ...privateHeaders,
-            ...(name === 'verify' ? { 'Set-Cookie': cookieHeader } : {}),
+            ...([
+              'verify',
+              'registrationComplete',
+              'registrationVerify',
+              'resend',
+            ].includes(name)
+              ? { 'Set-Cookie': cookieHeader }
+              : {}),
           },
           ...('response' in contract
             ? { content: { 'application/json': { schema: contract.response } } }

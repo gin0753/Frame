@@ -19,14 +19,25 @@ import {
   type EmailActionRequest,
   userContracts,
   emailVerificationResponseSchema,
+  registrationReferenceSchema,
+  registrationProofSchema,
+  registrationCompletionSchema,
+  registrationResendSchema,
+  registrationStatusSchema,
+  registrationCompletedSchema,
 } from '@frame/contracts';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { EmailActionService } from './email-action.service';
 import { MutationGuard, AUTH_THROTTLE } from './mutation.guard';
 import { SessionGuard, type AuthenticatedRequest } from './session.guard';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuthConfig } from './auth.config';
 import { setSessionCookie } from './session-cookie';
+import {
+  ensureRegistrationBrowser,
+  registrationBrowser,
+  setRegistrationBrowser,
+} from './registration-cookie';
 
 @Controller()
 export class EmailActionController {
@@ -34,6 +45,64 @@ export class EmailActionController {
     @Inject(EmailActionService) private readonly actions: EmailActionService,
     @Inject(AuthConfig) private readonly config: AuthConfig,
   ) {}
+  @Post('auth/registration/status')
+  @HttpCode(200)
+  @UseGuards(MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'email-status')
+  @Header('Cache-Control', 'private, no-store')
+  async registrationStatus(
+    @Body(new ZodValidationPipe(registrationReferenceSchema))
+    input: { transaction: string },
+    @Req() request: Request,
+  ) {
+    return registrationStatusSchema.parse(
+      await this.actions.registrationStatus(
+        input.transaction,
+        registrationBrowser(request, this.config),
+      ),
+    );
+  }
+  @Post('auth/registration/verify')
+  @HttpCode(200)
+  @UseGuards(MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'email-consume')
+  @Header('Cache-Control', 'private, no-store')
+  async registrationVerify(
+    @Body(new ZodValidationPipe(registrationProofSchema))
+    input: { token: string },
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const browser = ensureRegistrationBrowser(request, this.config);
+    const body = registrationStatusSchema.parse(
+      await this.actions.verifyRegistration(input.token, browser),
+    );
+    setRegistrationBrowser(response, this.config, browser);
+    return body;
+  }
+  @Post('auth/registration/complete')
+  @HttpCode(200)
+  @UseGuards(MutationGuard)
+  @SetMetadata(AUTH_THROTTLE, 'email-consume')
+  @Header('Cache-Control', 'private, no-store')
+  async registrationComplete(
+    @Body(new ZodValidationPipe(registrationCompletionSchema))
+    input: { transaction: string; password: string },
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.actions.completeRegistration(
+      input.transaction,
+      registrationBrowser(request, this.config),
+      input.password,
+    );
+    const body = registrationCompletedSchema.parse({
+      user: result.user,
+      next: result.next,
+    });
+    setSessionCookie(response, this.config, result.token);
+    return body;
+  }
   @Post('me/deletion-challenge')
   @HttpCode(204)
   @UseGuards(SessionGuard, MutationGuard)
@@ -68,11 +137,20 @@ export class EmailActionController {
   @UseGuards(MutationGuard)
   @SetMetadata(AUTH_THROTTLE, 'email-verify')
   @Header('Cache-Control', 'private, no-store')
-  resend(
-    @Body(new ZodValidationPipe(emailAddressRequestSchema))
-    input: EmailAddressRequest,
+  async resend(
+    @Body(new ZodValidationPipe(registrationResendSchema))
+    input: EmailAddressRequest & { next?: string },
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.actions.request(input.email, 'verify');
+    const browser = ensureRegistrationBrowser(request, this.config);
+    const body = await this.actions.resendRegistration(
+      input.email,
+      browser,
+      input.next ?? '/',
+    );
+    setRegistrationBrowser(response, this.config, browser);
+    return body;
   }
   @Post('auth/password/forgot')
   @HttpCode(202)

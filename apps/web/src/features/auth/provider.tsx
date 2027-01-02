@@ -36,6 +36,10 @@ type AuthContextValue = {
   invalidate: (scope: AuthScope) => void;
   login: (input: LoginRequest) => Promise<void>;
   register: (input: RegisterRequest) => Promise<void>;
+  completeRegistration: (
+    transaction: string,
+    password: string,
+  ) => Promise<string>;
   logout: () => Promise<void>;
   revalidate: () => Promise<void>;
   updateProfile: (input: UpdateProfileRequest) => Promise<void>;
@@ -283,6 +287,38 @@ function AuthController({ children }: { children: React.ReactNode }) {
           // A recoverable action failure must not leave that aborted read loading forever.
           void revalidate();
           throw error;
+        }
+      },
+      completeRegistration: async (transaction, password) => {
+        let next = '/';
+        try {
+          await mutate(async (signal) => {
+            try {
+              const result = await emailClient.completeRegistration(
+                transaction,
+                password,
+                signal,
+              );
+              next = result.next;
+              return { status: 'authenticated', user: result.user };
+            } catch (failure) {
+              // A concurrent tab or a lost completion response can already have
+              // established a session. Only the exact completed transaction's
+              // identity can reconcile that outcome; an unrelated session cannot.
+              const receipt = await emailClient
+                .registrationStatus(transaction, signal)
+                .catch(() => null);
+              if (receipt?.status !== 'completed') throw failure;
+              const current = await authClient.me(signal).catch(() => null);
+              if (!current || current.user.id !== receipt.userId) throw failure;
+              next = receipt.next;
+              return { status: 'authenticated', user: current.user };
+            }
+          }, 'password');
+          return next;
+        } catch (failure) {
+          void revalidate();
+          throw failure;
         }
       },
       updateProfile: (input) => {

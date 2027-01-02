@@ -9,6 +9,35 @@ const user = {
   authentication: { providers: ['password'], canChangePassword: true },
 };
 afterEach(() => vi.unstubAllGlobals());
+it('keeps verification resend and password recovery endpoints independent', async () => {
+  const fetch = vi
+    .fn()
+    .mockImplementation(async () =>
+      Response.json({ status: 'accepted' }, { status: 202 }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  await emailClient.send(
+    'resend',
+    'pending@example.test',
+    undefined,
+    '/for-you',
+  );
+  await emailClient.send('forgot', 'password@example.test');
+  expect(fetch).toHaveBeenNthCalledWith(
+    1,
+    '/api/v1/auth/email/resend',
+    expect.objectContaining({
+      body: JSON.stringify({ email: 'pending@example.test', next: '/for-you' }),
+    }),
+  );
+  expect(fetch).toHaveBeenNthCalledWith(
+    2,
+    '/api/v1/auth/password/forgot',
+    expect.objectContaining({
+      body: JSON.stringify({ email: 'password@example.test' }),
+    }),
+  );
+});
 it('accepts only the explicit verification response contract and sends credentials same-origin', async () => {
   const fetch = vi
     .fn()

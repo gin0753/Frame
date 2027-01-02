@@ -13,6 +13,7 @@ function fixture() {
   };
   const calls = { send: 0, cleanup: 0, publish: 0 };
   const tx = {
+    registrationTransaction: { deleteMany: async () => ({ count: 0 }) },
     $queryRaw: async () => [{ id: user.id }],
     user: { findUniqueOrThrow: async () => user },
     emailActionToken: {

@@ -227,6 +227,7 @@ export function AuthShell({
         ? registerRequestSchema.safeParse({
             email: draft.email,
             displayName: draft.displayName,
+            next: authReturnDestination(window.location.search),
           })
         : loginRequestSchema.safeParse({
             email: draft.email,
@@ -265,6 +266,7 @@ export function AuthShell({
           registerRequestSchema.parse({
             email: draft.email,
             displayName: draft.displayName,
+            next: authReturnDestination(window.location.search),
           }),
         );
       else
@@ -298,7 +300,11 @@ export function AuthShell({
         }
         if (kind === 'verification-pending') {
           dispatch(registrationEmailRemembered(parsed.data.email));
-          router.push('/check-email');
+          router.push(
+            error instanceof AuthError && error.transaction
+              ? `/check-email?transaction=${encodeURIComponent(error.transaction)}`
+              : '/check-email',
+          );
           return;
         }
         const message =

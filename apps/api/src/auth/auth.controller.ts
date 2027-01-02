@@ -33,6 +33,10 @@ import {
 } from './session.guard';
 
 import { EmailActionService } from './email-action.service';
+import {
+  ensureRegistrationBrowser,
+  setRegistrationBrowser,
+} from './registration-cookie';
 @Controller()
 export class AuthController {
   constructor(
@@ -46,8 +50,15 @@ export class AuthController {
   @Header('Cache-Control', 'private, no-store')
   async register(
     @Body(new ZodValidationPipe(registerRequestSchema)) input: RegisterRequest,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return registrationResponseSchema.parse(await this.email.register(input));
+    const browser = ensureRegistrationBrowser(request, this.config);
+    const body = registrationResponseSchema.parse(
+      await this.email.register(input, browser),
+    );
+    setRegistrationBrowser(response, this.config, browser);
+    return body;
   }
   @Post('auth/login')
   @SetMetadata(AUTH_THROTTLE, 'login')
