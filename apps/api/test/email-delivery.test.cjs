@@ -58,10 +58,17 @@ test('trusted fragment links and action-only templates use the configured bounda
     const token = 'a'.repeat(43);
     await mail.send('reader@example.test', 'verify', token);
     await mail.send('reader@example.test', 'reset', token);
+    await mail.send('reader@example.test', 'delete', 'aB3_dE6-fG9x');
     assert.equal(sent[0].url, 'http://127.0.0.1:8025/api/v1/send');
     assert.ok(sent[0].body.Text.includes('/verify-email#token=' + token));
     assert.ok(sent[0].body.HTML.includes('24 hours'));
     assert.ok(sent[1].body.HTML.includes('/reset-password#token=' + token));
+    assert.equal(sent[0].body.Subject, 'Verify your email — FRAME');
+    assert.equal(sent[1].body.Subject, 'Reset your password — FRAME');
+    assert.equal(sent[2].body.Subject, 'Confirm account deletion — FRAME');
+    assert.ok(sent[2].body.Text.includes('aB3_dE6-fG9x'));
+    assert.ok(sent[2].body.HTML.includes('10 minutes'));
+    assert.ok(!sent[2].body.HTML.includes('href='));
     assert.equal(sent[0].init.redirect, 'error');
   }));
 test('optional Resend uses fixed HTTPS endpoint; missing config, redirects and provider errors are sanitized', () =>
@@ -85,4 +92,18 @@ test('optional Resend uses fixed HTTPS endpoint; missing config, redirects and p
       observed.init.headers.Authorization,
       'Bearer synthetic-test-key',
     );
+    global.fetch = async (url, init) => {
+      observed = { url, init };
+      return new Response('{}');
+    };
+    for (const purpose of ['verify', 'reset', 'delete']) {
+      await mail.send('reader@example.test', purpose, 'synthetic-token');
+      const payload = JSON.parse(observed.init.body);
+      assert.equal(payload.from, 'FRAME <hello@example.test>');
+      assert.deepEqual(payload.to, ['reader@example.test']);
+      assert.ok(payload.subject.endsWith('— FRAME'));
+      assert.ok(payload.html.includes('<!doctype html>'));
+      assert.ok(payload.text.includes('FRAME'));
+      assert.equal(observed.init.redirect, 'error');
+    }
   }));

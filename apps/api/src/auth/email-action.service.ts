@@ -12,6 +12,7 @@ import { DatabaseService } from '../database/database.service';
 import { AuthService } from './auth.service';
 import { EmailDelivery } from './email-delivery.service';
 import { lockActiveUser } from './user-lock';
+import { EMAIL_ACTION_LIFETIME_MS } from './email-policy';
 import {
   EmailActionException,
   RegistrationConflictException,
@@ -215,7 +216,7 @@ export class EmailActionService {
         ),
         sessionId,
         attempts: 0,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        expiresAt: new Date(Date.now() + EMAIL_ACTION_LIFETIME_MS.delete),
       };
       await tx.emailActionToken.upsert({
         where: { userId_purpose: { userId, purpose: 'delete' } },
@@ -296,9 +297,7 @@ export class EmailActionService {
           const data = {
             tokenHash: digest(token),
             credentialDigest: snapshot.credentialDigest,
-            expiresAt: new Date(
-              Date.now() + (purpose === 'verify' ? 86400000 : 1800000),
-            ),
+            expiresAt: new Date(Date.now() + EMAIL_ACTION_LIFETIME_MS[purpose]),
           };
           // Publish after acknowledgement. Failed sends preserve existing links.
           await tx.emailActionToken.upsert({

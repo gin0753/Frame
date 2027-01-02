@@ -2,7 +2,9 @@
 
 **Baseline:** 2026-10-23 · **Status:** Stage 0.3 documentation-frozen; approved 2026-10-23 · **Release:** One bounded V1, then freeze
 
-## Current execution status - 1 January 2027
+## Current execution status - 2 January 2027
+
+**Transactional email refinement CLOSED - PASS, Owner visual and functional acceptance confirmed 2 January 2027.** The [accepted email refinement](transactional-email-refinement.md) unifies verification, recovery and deletion emails, separates templates from delivery, and shares the unchanged token lifetimes between issuance and expiry copy. Accepted automated/API/Mailpit desktop/mobile evidence is retained and reused without repeating passed checks. The local closure commit is limited to this refinement; separate registration-continuation working-tree changes and all existing verification limitations, migration requirements and production blockers remain preserved. No push, deployment, production configuration change or Stage 10.6C work is authorized.
 
 **Stage 10.6B CLOSED - PASS, Owner accepted 1 January 2027.** The complete approved visual and interaction integration is accepted, including the final Library content-based button widths. The local closure commit is authorized. The [accepted visual/UX baseline](visual-ux-integration.md#stage-106b-closure---pass) records the final shared shells, navigation, Footer, avatars, semantic buttons, loading/layout stability and dialog/date behavior. Historical submissions, failures, corrected fixtures, screenshot evidence and verification limitations remain in that report. Accepted evidence is reused without repeating passed tests.
 
